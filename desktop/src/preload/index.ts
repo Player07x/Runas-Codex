@@ -208,4 +208,53 @@ bridge.vtt.collaboration = {state:()=>invoke(VTT.collaborationState),command:com
 
 bridge.notify = (title, body) => invoke(IPC.appNotify, title, body)
 
+// 1.10 (U126, ADR 0040): a sincronização com os aparelhos pareados. A rede e o disco ficam no processo principal.
+bridge.sync = {
+  identity: () => invoke(IPC.syncIdentity),
+  forVault: () => invoke(IPC.syncForVault),
+  loadState: (session, scope, name) => invoke(IPC.syncLoadState, session, scope, name),
+  saveState: (session, scope, name, text) => invoke(IPC.syncSaveState, session, scope, name, text),
+  list: (session) => invoke(IPC.syncList, session),
+  hash: (session, paths) => invoke(IPC.syncHash, session, paths),
+  download: (session, file, target, expected) => invoke(IPC.syncDownload, session, file, target, expected),
+  copy: (session, from, to, hash, expectedFrom, expected) => invoke(IPC.syncCopy, session, from, to, hash, expectedFrom, expected),
+  trash: (session, path, expected) => invoke(IPC.syncTrash, session, path, expected),
+  keep: (session, file) => invoke(IPC.syncKeep, session, file),
+  listen: (session) => invoke(IPC.syncListen, session),
+  close: (session) => invoke(IPC.syncClose, session),
+  announce: (message) => invoke(IPC.syncAnnounce, message),
+  onBeacon: (listener) => {
+    const handler = (_event: unknown, message: string, host: string) => listener(message, host)
+    ipcRenderer.on(IPC.syncBeacon, handler)
+    void invoke(IPC.syncHear, true)
+    return () => {
+      ipcRenderer.removeListener(IPC.syncBeacon, handler)
+      void invoke(IPC.syncHear, false)
+    }
+  },
+  serve: (handler) => {
+    const listener = (_event: unknown, incoming: { id: number; session: number; request: Parameters<typeof handler>[1] }) => {
+      void handler(incoming.session, incoming.request).then(
+        (reply) => invoke(IPC.syncReply, incoming.id, reply),
+        () => invoke(IPC.syncReply, incoming.id, null),
+      ).catch(() => undefined)
+    }
+    ipcRenderer.on(IPC.syncIncoming, listener)
+    return () => {
+      ipcRenderer.removeListener(IPC.syncIncoming, listener)
+    }
+  },
+  request: (target, request) => invoke(IPC.syncRequest, target, request),
+  addresses: () => invoke(IPC.syncAddresses),
+  setTimer: (id, ms) => invoke(IPC.syncTimerSet, id, ms),
+  clearTimer: (id) => invoke(IPC.syncTimerClear, id),
+  onTimer: (listener) => {
+    const handler = (_event: unknown, id: number) => listener(id)
+    ipcRenderer.on(IPC.syncTimer, handler)
+    return () => {
+      ipcRenderer.removeListener(IPC.syncTimer, handler)
+    }
+  },
+}
+
 contextBridge.exposeInMainWorld("runasCodex", bridge)

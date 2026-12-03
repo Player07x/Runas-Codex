@@ -2852,3 +2852,27 @@ As capturas de como ficou (ícones do sistema, barra lateral nas paletas e o cel
   atualizações”), e a atualização termina com a 1.9.1 em Configurações › Privacidade e atualizações.
 - [ ] Conferir na 1.9.1 instalada a seção “Ajustes de 28/11 (Ignorar Escuridão e andar com WASD)” acima, com a sala
   aberta e jogadores de verdade (desktop e Android).
+
+## Atualização 1.10 — C: sincronização no desktop
+
+Depende das telas (PR E). O que segue precisa de dois computadores (o notebook Linux e o desktop Windows) com a mesma
+versão instalada, na mesma rede.
+
+- [ ] Windows: na primeira vez que a sincronização liga (Configurações › Sincronização › Adicionar aparelho), o
+  firewall pergunta. Permitir em rede privada; depois disso o notebook acha o desktop na lista da rede.
+- [ ] Parear pela lista da rede: o código de 6 dígitos é o mesmo nas duas telas; a primeira rodada traz as notas, os
+  anexos e as mesas para os dois lados, e as preferências do Obsidian (`.obsidian`) não viajam.
+- [ ] Link do QR: no Linux, abrir um link `runas://parear?…` (por exemplo, colado no navegador) abre o app instalado,
+  já em Configurações › Sincronização, pareando como convidado; com o app já aberto, a janela vem para a frente. O
+  mesmo no Windows.
+- [ ] Bandeja: com “Continuar na bandeja ao fechar a janela” ligado, fechar a janela no desktop e editar uma nota no
+  notebook. Em poucos segundos a edição chega ao desktop (abrir a janela para conferir), sem esperar minutos.
+- [ ] Anexo grande (uns 200 MB): desligar o Wi-Fi no meio da cópia e ligar de novo. A rodada seguinte continua de onde
+  parou (o pedaço fica em `~/.config/runas-codex/sincronizacao/parciais` ou `%APPDATA%\runas-codex\sincronizacao\parciais`)
+  e o arquivo chega inteiro.
+- [ ] Trocar de cofre em Configurações › Cofre com um par por perto: nada do cofre novo aparece no par, e nada do par
+  cai no cofre novo (outro cofre só sincroniza depois de parear de novo com ele).
+- [ ] Cofre em somente leitura: a rodada não grava e mostra “Cofre em somente leitura”.
+- [ ] Pela VPN (Tailscale ligado nos dois e a opção da VPN ligada nos dois): com um aparelho fora da rede de casa, o
+  link do QR leva também o endereço 100.x do Tailscale e o pareamento passa por ele; depois, “Sincronizar agora”
+  alcança o outro. (Pelo Tailscale o farol não passa: o par é achado pelo endereço lembrado do pareamento.)

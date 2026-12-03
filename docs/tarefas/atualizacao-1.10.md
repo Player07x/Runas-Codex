@@ -140,6 +140,34 @@ usado pela plataforma em memória). Cada casca implementa `SyncShell` (`app/src/
 `SyncVault.trash` e `keep` precisam aceitar os dados das mesas (`.runas/mesas/…`): a versão que perde um conflito ali
 vai para a `.trash` do cofre.
 
+**C entregue assim** (`desktop/src/main/sync/`, `app/src/platform/electron-sync.ts`):
+
+- `identity.ts`: chave EC P-256 e certificado X.509 autoassinado montado em DER no próprio código (o Node não cria
+  certificados; nenhuma dependência nova), CN fixo “Runas-Codex” (o nome do aparelho não vai no certificado), em
+  `userData/sincronizacao/aparelho.json` com modo 0600. Id do aparelho = SHA-256 do DER, igual no Android (o fio entre
+  as cascas está combinado com o PR D).
+- `transport.ts`: servidor `https` só TLS 1.3, certificado do cliente obrigatório e conexão fora das faixas privadas
+  fechada antes do TLS; cliente com keep-alive por par que confere a impressão digital **antes** de mandar qualquer
+  byte do pedido. Arquivo por hash com `Range` (`parseByteRange`), 409 se o disco mudou desde a varredura.
+- `files.ts`: lista o cofre inteiro (sem entrar em `.git` e `.trash`, que nunca viajam), SHA-256 em lote, `.parcial`
+  em `userData/sincronizacao/parciais/` (retoma com `Range`, tenta de novo se a conexão cair, confere tamanho e
+  SHA-256), cópia local conferida, lixeira e `keep` aceitando `.runas/mesas/…` (pela área das mesas, como a
+  importação de pacotes). A função nova ao lado da gravação segura é `publishVerifiedFile` (`vault.ts`).
+- `beacon.ts`: broadcast IPv4 (geral e dirigido de cada interface da rede local ou da VPN) a cada 30 s; ouve em
+  30211 com `reuseAddr` e descarta datagrama grande ou em excesso.
+- `host.ts` (`SyncHost`, sem Electron) junta tudo; `desktop-sync.ts` liga à janela principal pelo IPC (só ela; as
+  janelas de nota não), confere cada parâmetro e entrega o link `runas://parear` (`deep-links.ts`) como o evento
+  `runas-codex:parear`.
+- **Mudança do plano (núcleo):** `SyncShell` ganhou dois ganchos opcionais, usados pelo `SyncService.open`:
+  `forVault()` prende cada serviço a uma sessão do cofre aberto (depois de trocar de cofre, o que o serviço antigo
+  ainda pedir é recusado, para nada dele cair no cofre novo) e `timers`, o relógio do processo principal. É assim que
+  “quem dispara a rodada é o processo principal”: as esperas, o aviso aos pares e a rodada periódica vencem no
+  processo principal, que não desacelera com a janela na bandeja, e só então chamam o motor na janela.
+- Testes em `desktop/tests/sync-*.test.ts`, inclusive dois `SyncService` de verdade pareando e sincronizando por TLS
+  no loopback (notas, anexos, mesas, edição, lixeira, conflito), e o `--smoke` confere a casca dentro do Electron.
+- **Fica para depois:** o farol não usa IPv6 nem multicast, e o Tailscale não leva broadcast: pela VPN, o par é achado
+  pelo endereço lembrado do pareamento (endereço digitado à mão é do G). Sincronizar com o app fechado continua fora.
+
 ### E · telas (U128) e F · conflitos (U129)
 
 Maquete antes. Configurações › Sincronização (aparelhos, adicionar, esquecer, endereços extras, “Incluir as mesas do

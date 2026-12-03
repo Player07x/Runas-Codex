@@ -1,4 +1,5 @@
 import type { IncomingRequest, SyncIdentity, SyncReply, SyncRequest, SyncResponse } from "./protocol"
+import type { Timers } from "./service"
 import type { DeviceId, FileStat, SyncFile } from "./types"
 
 /**
@@ -53,4 +54,14 @@ export interface SyncShell {
   request(target: SyncTarget, request: SyncRequest): Promise<SyncResponse>
   /** IPs deste aparelho na rede local e na VPN, para o QR. */
   addresses(): Promise<string[]>
+  /**
+   * Opcional (desktop, PR C): uma casca presa ao cofre aberto agora. O serviço de cada cofre usa a sua; depois de trocar
+   * de cofre, o que o serviço do cofre anterior ainda pedir é recusado, para nada dele cair no cofre novo.
+   */
+  forVault?(): Promise<SyncShell>
+  /**
+   * Opcional (desktop, PR C): o relógio das esperas e da rodada periódica. No desktop é o do processo principal, que não
+   * desacelera com a janela escondida na bandeja.
+   */
+  readonly timers?: Timers
 }

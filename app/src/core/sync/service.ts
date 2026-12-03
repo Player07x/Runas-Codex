@@ -148,11 +148,13 @@ export class SyncService {
   private readonly random: RandomBytes
 
   private constructor(private readonly shell: SyncShell, readonly identity: SyncIdentity, private engine: SyncEngine, private devices: Map<DeviceId, PairedDevice>, private folder: string | null, private options: SyncServiceOptions) {
-    this.timers = options.timers ?? systemTimers
+    this.timers = options.timers ?? shell.timers ?? systemTimers
     this.random = options.random ?? systemRandom
   }
 
   static async open(shell: SyncShell, options: SyncServiceOptions): Promise<SyncService> {
+    // Desktop: tudo o que este serviço pedir fica preso ao cofre aberto agora (PR C).
+    shell = (await shell.forVault?.()) ?? shell
     const identity = await shell.identity()
     const devices = parseDevices(await shell.loadState("device", "aparelhos"))
     const folder = parseFolder(await shell.loadState("vault", "pasta"))
