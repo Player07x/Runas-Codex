@@ -5,6 +5,7 @@ import { Shell } from "./components/Shell"
 import { ToastProvider } from "./components/ui"
 import { ReminderSync } from "./platform/ReminderSync"
 import { VaultProvider } from "./platform/VaultProvider"
+import { SyncProvider } from "./components/sync/SyncProvider"
 import { Home } from "./screens/Home"
 import { NotesScreen } from "./screens/NotesScreen"
 import { AgendaScreen } from "./screens/agenda/AgendaScreen"
@@ -97,20 +98,22 @@ export function App() {
   return (
     <VaultProvider>
       <ToastProvider>
-        <AppearanceRuntime />
-        <OnboardingRuntime />
-        <ReminderSync />
-        <Shell route={route} theme={theme} onToggleTheme={toggleTheme} fill={isFill(route)}>
-          {screen}
-        </Shell>
-        <CustomizationRuntime />
-        <ActiveRoom />
-        <DesktopTrayRuntime />
-        <AndroidRuntime />
-        <TasksRuntime />
-        {performanceProfiling && <PerformanceRuntime />}
-        <WriteCheckRuntime />
-        <ErrorReportRuntime />
+        <SyncProvider>
+          <AppearanceRuntime />
+          <OnboardingRuntime />
+          <ReminderSync />
+          <Shell route={route} theme={theme} onToggleTheme={toggleTheme} fill={isFill(route)}>
+            {screen}
+          </Shell>
+          <CustomizationRuntime />
+          <ActiveRoom />
+          <DesktopTrayRuntime />
+          <AndroidRuntime />
+          <TasksRuntime />
+          {performanceProfiling && <PerformanceRuntime />}
+          <WriteCheckRuntime />
+          <ErrorReportRuntime />
+        </SyncProvider>
       </ToastProvider>
     </VaultProvider>
   )
