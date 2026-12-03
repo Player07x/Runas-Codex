@@ -3,7 +3,7 @@ import { ImageFolderSettings } from "../components/vault/NoteImages"
 import { AccessibilitySettings, AppearanceSettings } from "../components/Appearance"
 import { DesktopTraySettings } from "../platform/DesktopTray"
 import { useEffect, useState, type ReactNode } from "react"
-import { Accessibility, Archive, Bell, ChevronLeft, CircleHelp, Dices, FileWarning, FolderOpen, Keyboard, Network, Palette, Plus, RefreshCw, ShieldCheck, Vault } from "lucide-react"
+import { Accessibility, Archive, Bell, ChevronLeft, FileWarning, FolderOpen, Keyboard, Network, Palette, Plus, RefreshCw, ShieldCheck, Vault } from "lucide-react"
 import { useNarrow } from "../components/editor/use-narrow"
 import { Modal, Switch, useToast } from "../components/ui"
 import { attachmentFolderLabel, unusedAttachments } from "../core/attachments"
@@ -12,6 +12,7 @@ import { installedMessage, updates, useUpdates } from "../lib/updates"
 import snippetCss from "../markdown/runas-codex.css?raw"
 import { PinRow } from "../components/vault/PinSettings"
 import { BackupSettings } from "../components/vault/BackupSettings"
+import { SyncSettings } from "../components/sync/SyncSettings"
 import { SyncConflictSettings } from "../components/vault/SyncConflicts"
 import { QuickCaptureSettings } from "../components/vault/QuickCaptureSettings"
 import { PropertiesDisplaySettings } from "../components/vault/PropertiesDisplaySettings"
@@ -111,6 +112,7 @@ export function SettingsScreen({ theme, onTheme }: { theme: string; onTheme: (th
         </Row>
       </SettingsCard>
     ) },
+    { id: "sincronizacao", title: "Sincronização", icon: <RefreshCw size={16} />, body: <SyncSettings /> },
     { id: "backups", title: "Backups", icon: <Archive size={16} />, body: <BackupSettings /> },
     { id: "conflitos", title: "Conflitos de sincronização", icon: <FileWarning size={16} />, body: <SyncConflictSettings /> },
     { id: "obsidian", title: "Obsidian e anexos", icon: <Network size={16} />, body: (
@@ -171,13 +173,6 @@ export function SettingsScreen({ theme, onTheme }: { theme: string; onTheme: (th
         <TasksSettingsCard />
       </>
     ) },
-    { id: "vtt", title: "Sala do VTT", icon: <Dices size={16} />, body: (
-      <SettingsCard icon={<Dices size={16} />} title="Sala do VTT">
-        <Row title="Conexão dos jogadores" hint="Abra uma mesa e configure o acesso no painel Sala. O endereço e o código só existem com a sala aberta.">
-          <a className="btn sm" href="#/vtt/criar">Abrir minhas mesas</a>
-        </Row>
-      </SettingsCard>
-    ) },
     { id: "privacidade", title: "Privacidade e atualizações", icon: <ShieldCheck size={16} />, body: (
       <SettingsCard icon={<ShieldCheck size={16} />} title="Privacidade e atualizações">
         <UpdateRow />
@@ -185,14 +180,6 @@ export function SettingsScreen({ theme, onTheme }: { theme: string; onTheme: (th
         <PinRow />
         <Row title="Relatório de problema" hint="Monta um relatório com a versão e os erros desta sessão. Você confere e edita antes; nada é enviado sozinho.">
           <ReportButton />
-        </Row>
-      </SettingsCard>
-    ) },
-    // A Ajuda tem tela própria (U119): o item do índice leva a /ajuda, e /config/ajuda/… continua funcionando.
-    { id: "ajuda", title: "Ajuda e exemplos", icon: <CircleHelp size={16} />, body: (
-      <SettingsCard icon={<CircleHelp size={16} />} title="Ajuda e exemplos">
-        <Row title="A Ajuda tem tela própria" hint="Tópicos, artigo e “Nesta página” lado a lado, e as notas de exemplo e o tour.">
-          <a className="btn sm" href="#/ajuda">Abrir a Ajuda</a>
         </Row>
       </SettingsCard>
     ) },
@@ -219,7 +206,7 @@ export function SettingsScreen({ theme, onTheme }: { theme: string; onTheme: (th
       <div className="settings-layout">
         <nav className="settings-index" aria-label="Seções das Configurações">
           {sections.map((item) => (
-            <a key={item.id} href={item.id === "ajuda" ? "#/ajuda" : `#/config/${item.id}`} aria-current={item.id === current ? "true" : undefined}>
+            <a key={item.id} href={`#/config/${item.id}`} aria-current={item.id === current ? "true" : undefined}>
               {item.icon}
               <span>{item.title}</span>
             </a>

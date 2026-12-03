@@ -56,6 +56,7 @@ export const SCREEN_PAGES: readonly SearchPage[] = [
   { key: "tela:aparencia", label: "Aparência", detail: "Configurações", route: "/config/aparencia" },
   { key: "tela:atalhos", label: "Atalhos", detail: "Configurações", route: "/config/editor" },
   { key: "tela:backups", label: "Backups", detail: "Configurações", route: "/config/backups" },
+  { key: "tela:sincronizacao", label: "Sincronização", detail: "Configurações", route: "/config/sincronizacao" },
   { key: "tela:ajuda", label: "Ajuda e notas de exemplo", detail: "Ajuda", route: "/ajuda" },
 ]
 
