@@ -216,6 +216,40 @@ export function createMemoryPlatform(onNotify?: (title: string, body: string) =>
     },
     // Aviso de atualização só com `?atualizacao-exemplo` (U90), para conferir a tela sem rede.
     ...demoUpdates(),
+    // 1.10 (U125): sincronização em memória, com um “Desktop de exemplo” na mesma aba (carregada só quando usada).
+    async syncShell() {
+      const { createBrowserSyncShell } = await import("./demo-sync")
+      const changed = (change: VaultChange) => { for (const listener of listeners) listener([change]) }
+      const stamp = () => (clock = Math.max(clock + 1, Date.now()))
+      const trashName = (name: string) => {
+        let destination = `.trash/${name}`, n = 1
+        while (files.has(destination)) destination = `.trash/${n++}-${name}`
+        return destination
+      }
+      return createBrowserSyncShell({
+        // Os anexos que vêm empacotados com o exemplo (só o endereço, sem bytes) não viajam.
+        list: () => [...files.keys()].filter(path => !files.get(path)!.assetUrl || files.get(path)!.bytes).map(entry),
+        read: async path => {
+          const file = files.get(path)
+          return !file || (file.assetUrl && !file.bytes) ? null : file.bytes ? file.bytes.slice() : new TextEncoder().encode(file.content)
+        },
+        stat: path => (files.has(path) ? { size: entry(path).size, mtime: entry(path).mtime } : null),
+        put: (path, bytes) => {
+          const text = new TextDecoder().decode(bytes), asText = /\.(md|canvas|json|css|txt|base)$/i.test(path) && new TextEncoder().encode(text).length === bytes.length
+          files.set(path, asText ? { content: text, mtime: stamp() } : { content: "", bytes: bytes.slice(), mtime: stamp() })
+          const result = entry(path)
+          if (!hidden(path)) changed({ type: "changed", entry: result })
+          return { size: result.size, mtime: result.mtime }
+        },
+        toTrash: path => {
+          files.set(trashName(path.slice(path.lastIndexOf("/") + 1)), files.get(path)!)
+          files.delete(path)
+          if (!hidden(path)) changed({ type: "deleted", path })
+        },
+        keepInTrash: (name, bytes) => { files.set(trashName(name), { content: "", bytes: bytes.slice(), mtime: stamp() }) },
+        readOnly: () => vault.readOnly,
+      })
+    },
   }
 }
 

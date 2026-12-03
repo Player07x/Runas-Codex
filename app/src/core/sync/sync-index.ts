@@ -79,8 +79,8 @@ export function toWire(record: SyncRecord | WireRecord): WireRecord {
 export function recordsSince(index: SyncIndex, since: number, includeWorlds: boolean, limit = Infinity): { records: WireRecord[]; seq: number; more: boolean } {
   const all = [...index.records.values()].filter(record => record.seq > since && syncPathStatus(record.path, includeWorlds).kind === "sync").sort((a, b) => a.seq - b.seq)
   if (all.length <= limit) return { records: all.map(toWire), seq: index.seq, more: false }
-  const page = all.slice(0, limit)
-  return { records: page.map(toWire), seq: page[page.length - 1].seq, more: true }
+  const page = all.slice(0, Math.max(1, limit))
+  return { records: page.map(toWire), seq: page[page.length - 1]!.seq, more: true }
 }
 
 const count = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0

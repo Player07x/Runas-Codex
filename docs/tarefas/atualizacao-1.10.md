@@ -31,11 +31,16 @@ S2 a S6 seguem a recomendação do plano, que o João aprovou ao mandar começar
 - **O núcleo decide, a casca transporta** (como a sala, ADR 0024). As regras ficam em `app/src/core/sync/`, TS puro
   e testado, iguais nos três sistemas. O Electron e o Android fazem só a conexão cifrada, o farol na rede local, o
   SHA-256 e a leitura e gravação dos arquivos.
+- **Pasta sincronizada:** ao parear, os dois aparelhos combinam um id de pasta para o cofre aberto (fica o do
+  anfitrião; se ele não tem, o do convidado; se nenhum tem, um novo). Fica fora do cofre, por aparelho. Só cofres com
+  a mesma pasta trocam arquivos: abrir outro cofre num aparelho não o mistura com o dos pares.
 - **Índice de sincronização por aparelho**, fora do cofre: caminho, tamanho, SHA-256, data, aparelho de origem e um
   **vetor de versões** por arquivo (um contador por aparelho, como no Syncthing). Comparando os vetores, sem relógio,
   dá para saber se uma versão contém a outra (baixar) ou se as duas mudaram em paralelo (conflito).
 - **Cada aparelho só puxa** (baixa) do outro e só grava no próprio disco. Uma rodada entre dois aparelhos é cada um
-  puxar do outro; com três aparelhos, cada par faz a sua rodada, e todos chegam ao mesmo cofre.
+  puxar do outro; com três aparelhos, cada par faz a sua rodada, e todos chegam ao mesmo cofre. Quem mudou avisa os
+  pares (`/changed`, com o número da última mudança); o par puxa se ainda não viu esse número. A primeira rodada com
+  um par recém-pareado só roda quando a pessoa manda (prévia e backup antes, no PR E).
 - **Conflito:** fica no lugar a versão com a data mais nova (empate: o id do aparelho de origem; depois o hash), e a
   outra vira `Nome.sync-conflict-AAAAMMDD-HHMMSS-APARELHO.ext` (hora em UTC, para o nome ser o mesmo em todos os
   aparelhos; `APARELHO` = os 7 primeiros caracteres do id). É o formato que o app já trata (ADR 0031). Apagado contra
@@ -56,7 +61,10 @@ S2 a S6 seguem a recomendação do plano, que o João aprovou ao mandar começar
   impressão digital fixada; só aparelhos pareados. O pareamento só fica aberto com a tela “Adicionar aparelho” aberta,
   usa um token de uso único e um código de 6 dígitos tirado das duas impressões digitais, conferido nas duas telas.
   Só endereços privados, de loopback e, com a opção ligada, da faixa da VPN (100.64.0.0/10 do Tailscale e as faixas
-  privadas que o ZeroTier usa). Chaves e índice ficam fora do cofre.
+  privadas que o ZeroTier usa). Chaves e índice ficam fora do cofre. O código sai das duas impressões digitais e de um
+  número sorteado de cada lado; o convidado manda só o SHA-256 do dele antes de ver o do anfitrião, para quem estiver no
+  meio da conexão não conseguir escolher números que façam os dois códigos baterem. O farol só leva o nome do aparelho
+  com “Adicionar aparelho” aberto.
 
 ## Itens
 
@@ -101,6 +109,23 @@ Mensagens sobre HTTPS (`/sync/v1/hello`, `/records?since=`, `/file/<sha256>?path
 de mudança), número do protocolo (“atualize o outro aparelho”), código de 6 dígitos, estado do pareamento e um
 transporte em memória para os testes e para o app no navegador (`memory-platform.ts`).
 
+**Entregue assim** (`app/src/core/sync/`):
+
+- `protocol.ts`: as rotas `POST /sync/v1/hello`, `GET /records?folder=&since=&index=&limit=`, `GET
+  /file/<sha256>?folder=&path=` (a casca atende o `Range` com `parseByteRange`), `POST /changed` e
+  `/pair/start|reveal|confirm|status`; o servidor na porta TCP 30210 (ou a seguinte livre) e o farol
+  (`beaconMessage`/`parseBeacon`, UDP 30211); a leitura estrita de cada mensagem e os motivos de recusa em português.
+  **Mudança do plano:** o aviso de mudança virou `POST /changed` em vez de `/events`: uma mensagem curta não segura
+  conexão aberta por par nas duas cascas e chega igual com a janela escondida.
+- `pairing.ts`: código, compromisso, token e o QR. **Mudança do plano:** o QR usa `runas://parear?…`, o esquema que o
+  app já registra para abrir notas (`deep-link.ts`), em vez de criar um segundo (`runas-codex://`); o Android ganha o
+  filtro de intenção no PR D.
+- `addresses.ts` (faixas aceitas), `devices.ts` (pares e pasta guardados fora do cofre), `shell.ts` (a interface
+  `SyncShell` que as cascas implementam) e `service.ts` (`SyncService`: atende os pares, faz as rodadas, avisa,
+  pareia nos dois papéis e expõe `status()` para as telas).
+- `memory.ts`: a casca em memória (rede, farol, servidores, aparelho fora da rede) usada pelos testes e, por
+  `Platform.syncShell()`, pelo app no navegador, onde um “Desktop de exemplo” aparece na lista e confirma sozinho.
+
 ### C · desktop (U126) e D · Android (U127)
 
 A casca faz só: certificado do aparelho, servidor e cliente TLS mútuo com a impressão digital fixada, farol UDP,
@@ -109,7 +134,9 @@ publicar com a versão esperada. **Regra 4:** esta tarefa autoriza acrescentar a
 “publicar arquivo baixado e conferido” (desktop e Android), que reaproveita a troca atômica e a versão esperada sem
 mudar as funções que existem. No desktop, só a janela principal roda o motor; com a janela escondida na bandeja, quem
 dispara a rodada é o processo principal (o Chromium desacelera os timers da janela escondida). O PR C tira
-`src/core/sync/engine.ts` da lista de espera do `app/src/orfaos.test.ts`, onde o PR A o deixou até a casca usá-lo.
+`src/core/sync/engine.ts` da lista de espera do `app/src/orfaos.test.ts` (feito já no PR B: o motor passou a ser
+usado pela plataforma em memória). Cada casca implementa `SyncShell` (`app/src/core/sync/shell.ts`) e a entrega por
+`Platform.syncShell()`.
 `SyncVault.trash` e `keep` precisam aceitar os dados das mesas (`.runas/mesas/…`): a versão que perde um conflito ali
 vai para a `.trash` do cofre.
 

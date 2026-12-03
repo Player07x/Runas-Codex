@@ -3,6 +3,7 @@ import type { Reminder } from "../core/agenda"
 import type { UpdateInfo, UpdateInstallResult } from "../core/updates"
 import type { BackupSchedule } from "../core/backup-schedule"
 import type { SyncConflict } from "../core/sync-conflicts"
+import type { SyncShell } from "../core/sync/shell"
 
 /**
  * Fronteira entre o app (igual nas três plataformas) e a casca nativa.
@@ -152,6 +153,11 @@ export interface Platform {
   thumbnailUrl?(path: string, width: number): string | null
   /** Lê um binário do cofre em pedaços, aguardando o consumo de cada um. */
   readBinaryStream?(path: string, write: (chunk: Uint8Array) => Promise<void>): Promise<void>
+  /**
+   * 1.10 (U125, ADR 0040): a casca da sincronização com os aparelhos pareados, para o cofre aberto (conexão TLS, farol
+   * na rede local, disco). Ausente onde ainda não existe (desktop no PR C, Android no PR D).
+   */
+  syncShell?(): Promise<SyncShell>
 }
 
 /** Destino de uma exportação em pedaços. `abort` apaga o que já foi escrito. */

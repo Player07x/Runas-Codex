@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { SyncEngine, type PullResult } from "./engine"
-import { MemorySyncStore, MemorySyncVault, sha256Hex } from "./test-helpers"
+import { directVault, MemorySyncStore, memoryVault, type MemorySyncVault, sha256Hex } from "./test-helpers"
 import type { DeviceId } from "./types"
 
 const A = "a".repeat(64), B = "b".repeat(64), C = "c".repeat(64)
@@ -11,8 +11,8 @@ async function setup(ids: DeviceId[], options: { includeWorlds?: Record<DeviceId
   let time = Date.UTC(2026, 11, 3, 12)
   const clock = () => (time += 1000)
   const devices = await Promise.all(ids.map(async id => {
-    const vault = new MemorySyncVault(id, network, clock), store = new MemorySyncStore()
-    const engine = await SyncEngine.open(id, vault, store, { includeWorlds: options.includeWorlds?.[id] ?? true, now: () => time, pageSize: options.pageSize, newId: () => `indice-${id[0]}-${time}` })
+    const vault = memoryVault(id, network, clock), store = new MemorySyncStore()
+    const engine = await SyncEngine.open(id, directVault(vault), store, { includeWorlds: options.includeWorlds?.[id] ?? true, now: () => time, pageSize: options.pageSize, newId: () => `indice-${id[0]}-${time}` })
     vault.onChange = () => engine.markDirty()
     return { id, vault, store, engine }
   }))
@@ -163,7 +163,7 @@ describe("motor da sincronização", () => {
     await sync(a, b)
     // O celular perde o índice (app reinstalado), mas a pasta continua lá, com um arquivo velho de volta.
     b.vault.write("b.md", "b")
-    const fresh = await SyncEngine.open(B, b.vault, new MemorySyncStore(), { includeWorlds: true, now: clock, newId: () => "novo" })
+    const fresh = await SyncEngine.open(B, directVault(b.vault), new MemorySyncStore(), { includeWorlds: true, now: clock, newId: () => "novo" })
     done(await fresh.pull(a.engine.asPeer()))
     done(await a.engine.pull(fresh.asPeer()))
     expect(a.vault.text("a.md")).toBe("a")
@@ -177,7 +177,7 @@ describe("motor da sincronização", () => {
     await sync(a, b)
     expect(Object.keys(b.vault.snapshot())).toHaveLength(10)
     // O notebook reinstalou o app: índice novo, mesmos arquivos.
-    const reset = await SyncEngine.open(A, a.vault, new MemorySyncStore(), { includeWorlds: true, now: Date.now, pageSize: 3, newId: () => "recriado" })
+    const reset = await SyncEngine.open(A, directVault(a.vault), new MemorySyncStore(), { includeWorlds: true, now: Date.now, pageSize: 3, newId: () => "recriado" })
     const calls: { since: number; first?: number }[] = []
     const result = done(await b.engine.pull({ device: A, records: async (since, index) => { const batch = await reset.records(since, index); calls.push({ since, first: (batch.records[0] as { seq?: number } | undefined)?.seq }); return batch } }))
     expect(calls[0].since).toBeGreaterThan(0)
@@ -200,7 +200,7 @@ describe("motor da sincronização", () => {
     const { devices: [a, b], clock } = await setup([A, B])
     a.vault.write("a.md", "a")
     await sync(a, b)
-    const reopened = await SyncEngine.open(B, b.vault, b.store, { includeWorlds: true, now: clock })
+    const reopened = await SyncEngine.open(B, directVault(b.vault), b.store, { includeWorlds: true, now: clock })
     expect(reopened.indexId).toBe(b.engine.indexId)
     const result = done(await reopened.pull(a.engine.asPeer()))
     expect(result.applied).toBe(0)
