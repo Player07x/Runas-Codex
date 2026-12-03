@@ -167,6 +167,28 @@ no menu principal. Sai no PR E; o endereço antigo `/config/ajuda/…` continua 
   `runas-codex:parear`) é do C e do D. Renomear este aparelho e contar arquivo a arquivo durante a rodada não entraram.
   O backup antes da primeira rodada é o de Configurações › Backups (o texto das notas).
 
+**F entregue assim:**
+
+- Conflito: a cópia do Runas-Codex (`Nome.sync-conflict-AAAAMMDD-HHMMSS-XXXXXXX`, sete hexadecimais maiúsculos) é
+  reconhecida antes da do Syncthing. Com os aparelhos conhecidos (este e os pareados), o aviso diz de qual aparelho ela
+  veio; sem conhecer o aparelho, só vale o id com 0, 1, 8 ou 9, que o id do Syncthing (base32) não tem, e as cópias do
+  Syncthing continuam como antes. A hora do nome é lida em UTC e mostrada na hora local; a lista avisa disso numa nota.
+- “Manter os arquivos” (`SyncService.keepFiles`): o núcleo não tinha como dizer isso ao motor. Agora a rodada aceita
+  `keep` e troca cada exclusão da lista por uma versão nova do arquivo daqui (`keepDeletions` em `plan.ts`): nada vai
+  para a lixeira, o resto da rodada entra normalmente e, na rodada seguinte, o par recebe os arquivos de volta.
+- “Mandar para a lixeira” (`allowDeletions`) aprova a lista conferida, não qualquer exclusão: se o par apagou mais coisa
+  nesse meio-tempo, pausa de novo com a lista nova. O botão ficou com o nome da tarefa; a maquete dizia “Pode apagar”.
+- Telas da pausa: aviso no topo (fora de Configurações › Sincronização) com “Ver a lista” numa janela; em
+  Configurações › Sincronização a lista abre embaixo do aviso.
+- Mesa aberta: o resultado da rodada diz o que ficou para depois (`postponed`); a linha de estado mostra “Mesa aberta ·
+  “X” recebe ao fechar” e Configurações › Sincronização, um aviso. A mesa fica segura (`components/sync/held-world.ts`)
+  desde que abre, na tela ou com a sala ligada, até chegar algo para ela com a pessoa fora e a sala desligada. Aí o
+  app fecha a mesa no VTT (`vtt.closeWorld()`) e só então roda de novo: o VTT guarda a mesa na memória e, ao gravar,
+  escreveria por cima do que chegou. Enquanto o nome e a pasta da mesa não chegam, todas as mesas ficam seguras. No
+  desktop, fechar a mesa também fecha a janela de jogador deste aparelho (anotado em `docs/04`).
+- Para conferir no navegador: `?sincronizacao-exemplo` no endereço faz o Desktop de exemplo trazer outra versão de
+  “Notas/Caderno.md”, apagar 63 notas depois da primeira rodada e mudar uma cena de cada mesa criada.
+
 ## Fora desta atualização
 
 Caixa na nuvem; mesclar sozinho edições em partes diferentes da mesma nota; sincronizar com o app do celular fechado;

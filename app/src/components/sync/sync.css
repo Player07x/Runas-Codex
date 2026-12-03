@@ -64,3 +64,15 @@
 .sync-list li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .sync-steps { display: grid; gap: 4px; margin: 0; padding-left: 20px; }
 .sync-details > summary { display: flex; align-items: center; min-height: 36px; cursor: pointer; }
+
+/* U129 — pausa da exclusão em massa (maquete “Estado”) e mesa aberta. */
+.sync-pause-banner { display: grid; gap: 8px; padding: 10px var(--space-page, 20px) 0; }
+.sync-pause { display: grid; gap: 6px; min-width: 0; }
+.sync-pause-details { padding: 0 4px; }
+.sync-pause-list { max-height: min(50vh, 420px); overflow-y: auto; overscroll-behavior: contain; }
+.sync-pause-list li > span { overflow-wrap: anywhere; }
+.sync-pause-lead { display: flex; align-items: center; gap: 8px; }
+.sync-pause-lead svg { color: var(--gold); flex: none; }
+@media (max-width: 640px) { .sync-pause-banner { padding: 8px 12px 0; } }
+.sync-pause-details > summary { gap: 6px; font-weight: 650; color: var(--cyan); }
+.sync-pause-details[open] .sync-chevron { transform: rotate(90deg); }

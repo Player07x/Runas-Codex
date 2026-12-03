@@ -173,6 +173,7 @@ export function Shell({ route, theme, onToggleTheme, fill, children }: { route: 
           </div>
         </header>
         <SyncConflictBanner />
+        <SyncPauseBanner />
         <main id="runas-main" tabIndex={-1} className={`content ${fill ? "fill" : ""}`}>{children}</main>
         <div className="sr-only" role="status">{announce}</div>
       </div>
@@ -401,3 +402,4 @@ import { useRef } from "react"
 import { useVaultCounts } from "../lib/vault-counts"
 import { SyncConflictBanner } from "./vault/SyncConflicts"
 import { NoticeBell } from "./notices/NoticeBell"
+import { SyncPauseBanner } from "./sync/SyncStatusLine"

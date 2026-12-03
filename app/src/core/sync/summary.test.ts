@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { PeerStatus, SyncStatus } from "./service"
-import { syncAt, syncSummary, syncWhen } from "./summary"
+import { deletionFolder, pauseText, syncAt, syncSummary, syncWhen } from "./summary"
 import type { DeviceId } from "./types"
 
 // Horas locais: o texto sai no fuso de quem usa, então o teste monta as datas no fuso da máquina.
@@ -90,5 +90,26 @@ describe("linha de estado da sincronização (U128)", () => {
 
   it("um erro antigo não esconde a rodada que está tentando de novo", () => {
     expect(syncSummary(status([peer("Celular", { error: "Conexão recusada", syncing: true })]), NOW)?.tone).toBe("run")
+  })
+
+  it("mesa aberta com mudanças esperando: diz qual mesa recebe ao fechar", () => {
+    const mesa = { title: "Ruínas de Kael", folder: ".runas/mesas/ruinas-de-kael-1a2b3c4d/" }
+    const esperando = peer("Desktop", { last: { applied: 3, deferred: 1, failed: [], postponed: [".runas/mesas/ruinas-de-kael-1a2b3c4d/cenas/c1.json"] } })
+    expect(syncSummary(status([esperando]), NOW, mesa)).toEqual({ tone: "run", title: "Mesa aberta", detail: "“Ruínas de Kael” recebe ao fechar", attention: false, icon: "mesa" })
+    // Mesa fechada, ou aberta sem nada esperando: a linha volta ao normal.
+    expect(syncSummary(status([esperando]), NOW)?.title).toBe("Sincronizado")
+    expect(syncSummary(status([peer("Desktop")]), NOW, mesa)?.title).toBe("Sincronizado")
+    // A pausa e a rodada vêm antes.
+    expect(syncSummary(status([{ ...esperando, syncing: true }]), NOW, mesa)?.title).toBe("Sincronizando")
+  })
+
+  it("pausa: diz quantos arquivos e a pasta onde está quase tudo", () => {
+    const reinos = Array.from({ length: 60 }, (_, n) => `Wikis/Reinos/Reino ${n}.md`)
+    const paths = [...reinos, "Notas/a.md", "Notas/b.md", "Notas/c.md"]
+    expect(deletionFolder(paths)).toEqual({ folder: "Wikis/Reinos", all: false })
+    expect(deletionFolder(reinos)).toEqual({ folder: "Wikis/Reinos", all: true })
+    expect(deletionFolder(["a.md", "Notas/b.md"])).toBeNull()
+    expect(pauseText(paths)).toBe("Ela mandaria 63 arquivos para a lixeira, quase todos de Wikis/Reinos. Pode ter sido de propósito, ou uma pasta apagada por engano no outro aparelho.")
+    expect(pauseText(["Notas/a.md"])).toBe("Ela mandaria 1 arquivo para a lixeira. Pode ter sido de propósito, ou uma pasta apagada por engano no outro aparelho.")
   })
 })
