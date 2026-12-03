@@ -307,6 +307,45 @@ describe("rodadas pela rede", () => {
     expect(peerOf(phone, NOTEBOOK)?.paused).toBeNull()
   })
 
+  it("“Manter os arquivos”: nada vai para a lixeira aqui e, na rodada seguinte, os arquivos voltam para o par", async () => {
+    const { notebook, phone } = await trio()
+    for (let i = 0; i < 60; i++) notebook.vault.write(`Wikis/Reinos/Reino ${i}.md`, `reino ${i}`)
+    await pair(notebook, phone)
+    await phone.service.firstSync(NOTEBOOK)
+    await notebook.service.firstSync(PHONE)
+    await settle(notebook, phone)
+    for (let i = 0; i < 60; i++) notebook.vault.remove(`Wikis/Reinos/Reino ${i}.md`)
+    await settle(notebook, phone)
+    expect(peerOf(phone, NOTEBOOK)?.paused).toHaveLength(60)
+    await phone.service.keepFiles(NOTEBOOK)
+    expect(peerOf(phone, NOTEBOOK)?.paused).toBeNull()
+    expect(phone.vault.trashed).toHaveLength(0)
+    await settle(notebook, phone)
+    expect(notebook.vault.text("Wikis/Reinos/Reino 7.md")).toBe("reino 7")
+    expect(notebook.vault.snapshot()).toEqual(phone.vault.snapshot())
+    expect(peerOf(notebook, PHONE)?.paused).toBeNull()
+  })
+
+  it("mesa aberta: o par diz o que ficou para depois, e ao fechar a próxima rodada traz", async () => {
+    const { notebook, phone } = await trio()
+    let open = true
+    phone.service.setOptions({ busy: path => open && path.startsWith(".runas/mesas/ruinas-de-kael-1a2b3c4d/") })
+    await pair(notebook, phone)
+    await phone.service.firstSync(NOTEBOOK)
+    await notebook.service.firstSync(PHONE)
+    const cena = ".runas/mesas/ruinas-de-kael-1a2b3c4d/cenas/c1.json"
+    notebook.vault.write(cena, "{}")
+    notebook.vault.write("Notas/Sessão 4.md", "chega já")
+    await settle(notebook, phone)
+    expect(phone.vault.text("Notas/Sessão 4.md")).toBe("chega já")
+    expect(phone.vault.files.has(cena)).toBe(false)
+    expect(peerOf(phone, NOTEBOOK)?.last?.postponed).toEqual([cena])
+    open = false
+    await phone.service.syncNow()
+    expect(phone.vault.text(cena)).toBe("{}")
+    expect(peerOf(phone, NOTEBOOK)?.last?.postponed).toEqual([])
+  })
+
   it("esquecer um par: ele deixa de ser atendido e, sem pares, o app para de escutar", async () => {
     const { notebook, phone } = await trio()
     await pair(notebook, phone)
@@ -315,5 +354,42 @@ describe("rodadas pela rede", () => {
     expect(notebook.service.status()).toMatchObject({ peers: [], listening: false })
     await phone.service.syncNow()
     expect(peerOf(phone, NOTEBOOK)?.error).toMatch(/não respondeu/)
+  })
+})
+
+describe("prévia da primeira rodada (U128)", () => {
+  it("conta pela rede sem baixar nada, avisa do Syncthing, e a primeira rodada faz o que a prévia disse", async () => {
+    const w = world()
+    const notebook = await w.device(NOTEBOOK, "Notebook", "linux", "192.168.0.11")
+    const phone = await w.device(PHONE, "Celular", "android", "192.168.0.40")
+    notebook.vault.write("Notas/Sessão 1.md", "do notebook")
+    notebook.vault.write("Notas/Igual.md", "mesmo texto")
+    notebook.vault.write("Notas/Briga.md", "versão do notebook")
+    phone.vault.write("Notas/Ideias.md", "do celular")
+    phone.vault.write("Notas/Igual.md", "mesmo texto")
+    phone.vault.write("Notas/Briga.md", "versão do celular")
+    phone.vault.write(".stfolder/syncthing-folder-1a2b.txt", "")
+    await pair(notebook, phone)
+    await settle(notebook, phone)
+    const before = phone.vault.snapshot()
+
+    const preview = await phone.service.preview(NOTEBOOK)
+    expect(preview).toMatchObject({
+      receive: { files: 1, bytes: new TextEncoder().encode("do notebook").length },
+      send: { files: 1, bytes: new TextEncoder().encode("do celular").length },
+      equal: 1,
+      conflicts: [{ path: "Notas/Briga.md", newer: "here" }],
+      trash: 0,
+      otherSync: "Syncthing",
+    })
+    expect(phone.vault.snapshot()).toEqual(before)
+    expect(peerOf(phone, NOTEBOOK)?.lastSync).toBeNull()
+    await expect(phone.service.preview(STRANGER)).rejects.toThrow(/não está pareado/)
+
+    await phone.service.firstSync(NOTEBOOK)
+    await settle(notebook, phone)
+    expect(phone.vault.text("Notas/Sessão 1.md")).toBe("do notebook")
+    expect(phone.vault.text("Notas/Briga.md")).toBe("versão do celular")
+    expect(Object.keys(phone.vault.snapshot()).filter(path => path.includes(".sync-conflict-"))).toHaveLength(1)
   })
 })

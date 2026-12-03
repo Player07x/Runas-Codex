@@ -33,6 +33,7 @@ import { requestAgendaAction } from "../lib/agenda-request"
 import { useTasksSettings } from "../lib/tasks"
 import { TaskQuickSearch } from "./tasks/TaskQuickSearch"
 import { UpdateBadge, UpdateNavItem } from "./UpdateNavItem"
+import { SyncBadge, SyncStatusLine } from "./sync/SyncStatusLine"
 import { vtt } from "../vtt/api"
 import type { WorldSummary } from "../vtt/shared/world"
 
@@ -144,7 +145,7 @@ export function Shell({ route, theme, onToggleTheme, fill, children }: { route: 
           <UpdateNavItem />
         </div>
         <div className="sidebar-foot">
-
+          <SyncStatusLine />
         </div>
       </ResizablePanel>
 
@@ -172,6 +173,7 @@ export function Shell({ route, theme, onToggleTheme, fill, children }: { route: 
           </div>
         </header>
         <SyncConflictBanner />
+        <SyncPauseBanner />
         <main id="runas-main" tabIndex={-1} className={`content ${fill ? "fill" : ""}`}>{children}</main>
         <div className="sr-only" role="status">{announce}</div>
       </div>
@@ -187,12 +189,14 @@ export function Shell({ route, theme, onToggleTheme, fill, children }: { route: 
           <Ellipsis size={18} />
           Mais
           <UpdateBadge />
+          <SyncBadge />
         </button>
       </nav>
 
       {more && (
         <Modal title="Mais" onClose={() => setMore(false)}>
           <div className="more-sheet" style={{ padding: 0 }}>
+            <SyncStatusLine onNavigate={() => setMore(false)} />
             {[...NAV.filter((item) => !bottom.includes(item.match)), ...TOOLS].map((item) => (
               <a key={item.route} className={`nav-link ${current === item.match ? "active" : ""}`} href={href(item.route)} onClick={() => setMore(false)} aria-current={current === item.match ? "page" : undefined}>
                 {item.icon}
@@ -398,3 +402,4 @@ import { useRef } from "react"
 import { useVaultCounts } from "../lib/vault-counts"
 import { SyncConflictBanner } from "./vault/SyncConflicts"
 import { NoticeBell } from "./notices/NoticeBell"
+import { SyncPauseBanner } from "./sync/SyncStatusLine"

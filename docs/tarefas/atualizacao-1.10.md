@@ -175,6 +175,48 @@ VTT”, “Sincronizar sozinho”), pareamento pelo QR (`runas-codex://parear?�
 lista da rede, prévia da primeira vez com backup antes, estado na barra lateral e no “Mais”. O aviso de conflitos
 ganha o provedor “Runas-Codex” com o nome do aparelho (a hora do nome está em UTC).
 
+**Maquete aprovada pelo João em 03/12:** [claude.ai/artifact/7kDdjyVEp1jwMQhxHdcNE9](https://claude.ai/artifact/7kDdjyVEp1jwMQhxHdcNE9)
+(computador, celular a 390 e 320 px, avisos de conflito e de pausa, estados da barra lateral). No mesmo dia ele pediu
+para tirar das Configurações as seções “Sala do VTT” e “Ajuda e exemplos”: só levavam a telas que já têm item próprio
+no menu principal. Sai no PR E; o endereço antigo `/config/ajuda/…` continua levando à Ajuda.
+
+**E entregue assim:**
+
+- Núcleo: `preview.ts` (a prévia da primeira rodada sem gravar nada: o que chega, o que vai, iguais, diferentes,
+  lixeira, e o aviso de Syncthing ou Obsidian Sync no cofre), `SyncService.preview()` e `summary.ts` (o texto e o tom
+  da linha de estado, na ordem pausa › erro › rodada › primeira rodada › ninguém por perto › em dia).
+- `components/sync/`: `SyncProvider` (liga o serviço ao cofre aberto; sem par, nada escuta a rede até a pessoa abrir
+  a tela; as opções “Sincronizar sozinho”, “Incluir as mesas do VTT” e a VPN ficam neste aparelho), `SyncSettings`,
+  `AddDeviceDialog` (QR e lista da rede, código de 6 dígitos), `FirstSyncDialog` (prévia, backup e a primeira rodada)
+  e `SyncStatusLine` (fim da barra lateral, topo do “Mais”, ponto no botão “Mais” quando precisa da pessoa).
+- **Fica para depois:** digitar o endereço de outro aparelho (para fixar o certificado é preciso saber o id antes) e
+  acrescentar ou testar endereços extras vão para o G; os botões da pausa (“Manter os arquivos”), o nome do aparelho
+  na cópia de conflito e o aviso de mesa aberta vão para o F; a casca entregar o link `runas://parear` à tela (evento
+  `runas-codex:parear`) é do C e do D. Renomear este aparelho e contar arquivo a arquivo durante a rodada não entraram.
+  O backup antes da primeira rodada é o de Configurações › Backups (o texto das notas).
+
+**F entregue assim:**
+
+- Conflito: a cópia do Runas-Codex (`Nome.sync-conflict-AAAAMMDD-HHMMSS-XXXXXXX`, sete hexadecimais maiúsculos) é
+  reconhecida antes da do Syncthing. Com os aparelhos conhecidos (este e os pareados), o aviso diz de qual aparelho ela
+  veio; sem conhecer o aparelho, só vale o id com 0, 1, 8 ou 9, que o id do Syncthing (base32) não tem, e as cópias do
+  Syncthing continuam como antes. A hora do nome é lida em UTC e mostrada na hora local; a lista avisa disso numa nota.
+- “Manter os arquivos” (`SyncService.keepFiles`): o núcleo não tinha como dizer isso ao motor. Agora a rodada aceita
+  `keep` e troca cada exclusão da lista por uma versão nova do arquivo daqui (`keepDeletions` em `plan.ts`): nada vai
+  para a lixeira, o resto da rodada entra normalmente e, na rodada seguinte, o par recebe os arquivos de volta.
+- “Mandar para a lixeira” (`allowDeletions`) aprova a lista conferida, não qualquer exclusão: se o par apagou mais coisa
+  nesse meio-tempo, pausa de novo com a lista nova. O botão ficou com o nome da tarefa; a maquete dizia “Pode apagar”.
+- Telas da pausa: aviso no topo (fora de Configurações › Sincronização) com “Ver a lista” numa janela; em
+  Configurações › Sincronização a lista abre embaixo do aviso.
+- Mesa aberta: o resultado da rodada diz o que ficou para depois (`postponed`); a linha de estado mostra “Mesa aberta ·
+  “X” recebe ao fechar” e Configurações › Sincronização, um aviso. A mesa fica segura (`components/sync/held-world.ts`)
+  desde que abre, na tela ou com a sala ligada, até chegar algo para ela com a pessoa fora e a sala desligada. Aí o
+  app fecha a mesa no VTT (`vtt.closeWorld()`) e só então roda de novo: o VTT guarda a mesa na memória e, ao gravar,
+  escreveria por cima do que chegou. Enquanto o nome e a pasta da mesa não chegam, todas as mesas ficam seguras. No
+  desktop, fechar a mesa também fecha a janela de jogador deste aparelho (anotado em `docs/04`).
+- Para conferir no navegador: `?sincronizacao-exemplo` no endereço faz o Desktop de exemplo trazer outra versão de
+  “Notas/Caderno.md”, apagar 63 notas depois da primeira rodada e mudar uma cena de cada mesa criada.
+
 ## Fora desta atualização
 
 Caixa na nuvem; mesclar sozinho edições em partes diferentes da mesma nota; sincronizar com o app do celular fechado;

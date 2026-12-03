@@ -2853,6 +2853,48 @@ As capturas de como ficou (ícones do sistema, barra lateral nas paletas e o cel
 - [ ] Conferir na 1.9.1 instalada a seção “Ajustes de 28/11 (Ignorar Escuridão e andar com WASD)” acima, com a sala
   aberta e jogadores de verdade (desktop e Android).
 
+## Sincronização 1.10 — telas (PR E)
+
+Dá para conferir já no navegador (`npm run dev`): lá a rede é de mentira e um “Desktop de exemplo” faz o papel do
+outro aparelho. Os aparelhos de verdade entram quando chegarem os PRs C (desktop) e D (Android).
+
+- [ ] Configurações: não há mais “Sala do VTT” nem “Ajuda e exemplos” (as duas têm item no menu principal);
+  o endereço antigo `#/config/ajuda` ainda leva à Ajuda. A busca acha “Sincronização”.
+- [ ] Configurações › Sincronização › “Adicionar aparelho”: aparecem o QR e, em “Na mesma rede”, o Desktop de exemplo.
+  “Parear” mostra o mesmo código de 6 dígitos para conferir; “Os números são iguais” termina em “Pareado com…”.
+- [ ] “Ver a prévia”: os quatro blocos (chegam, vão, iguais, diferentes) com as contas certas e “arquivo” no singular
+  quando é um só. “Fazer o backup e sincronizar” cria o backup em Configurações › Backups e a nota do Desktop de
+  exemplo aparece em Notas.
+- [ ] Linha de estado: no fim da barra lateral (só o ícone com a barra recolhida) e no topo do “Mais” no celular
+  (375 e 320 px). Antes da primeira rodada fica dourada, “Falta a primeira rodada”, com um ponto no botão “Mais”;
+  depois, “Sincronizado · agora · Desktop de exemplo”. Tocar nela abre Configurações › Sincronização.
+- [ ] “Esquecer” pede confirmação e tira o aparelho da lista; a linha de estado some quando não sobra nenhum par.
+
+## Sincronização 1.10 — conflitos, pausa e mesa aberta (PR F)
+
+No navegador, `npm run dev` com `?sincronizacao-exemplo` no endereço: o Desktop de exemplo traz outra versão de
+“Notas/Caderno.md”, apaga 63 notas depois da primeira rodada e muda uma cena de cada mesa criada.
+
+- [ ] Parear e fazer a primeira rodada: aparece “Duas versões de “Caderno””, com “a do aparelho Desktop de exemplo, de
+  01/10 às 09:00” no fuso de Brasília (o nome do arquivo diz 120000, em UTC). “Revisar” mostra o caminho da cópia e a
+  nota sobre a hora em UTC.
+- [ ] Logo depois a sincronização pausa: “Ela mandaria 63 arquivos para a lixeira, quase todos de Wikis/Reinos”, no
+  topo e em Configurações › Sincronização. “Ver a lista” mostra os 63 em ordem (Reino 2 antes de Reino 10).
+  “Manter os arquivos” tira a pausa e as notas ficam; recarregando e repetindo, “Mandar para a lixeira” põe as 63 na
+  `.trash`.
+- [ ] Criar uma mesa no VTT e ficar nela: a linha de estado diz “Mesa aberta · “X” recebe ao fechar”; ao sair, a cena
+  do Desktop chega. Com a sala ligada e a pessoa em Configurações: o aviso da mesa aparece e nada chega; desligando a
+  sala, chega em menos de um segundo.
+- [ ] Celular a 320 px: os avisos de conflito e de pausa e a janela da lista cabem sem rolar para o lado.
+- [ ] Três aparelhos de verdade (Linux, Windows e Android, depois dos PRs C e D): a mesma nota editada em dois com a
+  rede desligada vira cópia com o nome do outro aparelho e a hora certa no fuso local.
+- [ ] Apagar uma pasta com mais de 50 notas num aparelho: o outro pausa e mostra a lista. “Manter os arquivos” devolve
+  as notas ao primeiro na rodada seguinte; “Mandar para a lixeira” as põe na `.trash` do segundo.
+- [ ] Desktop e Android, mesa aberta na tela e com a sala ligada, outro aparelho muda uma cena dela: a mesa aberta não
+  muda; ao sair com a sala desligada, a cena nova aparece ao reabrir.
+- [ ] Desktop: com a janela de jogador aberta (também a de “Entrar Sala”) e algo chegando para a mesa, sair dela fecha a
+  janela de jogador junto. Ver se isso atrapalha o jogo.
+
 ## Atualização 1.10 — C: sincronização no desktop
 
 Depende das telas (PR E). O que segue precisa de dois computadores (o notebook Linux e o desktop Windows) com a mesma

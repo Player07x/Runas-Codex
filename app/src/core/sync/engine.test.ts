@@ -121,6 +121,42 @@ describe("motor da sincronização", () => {
     expect(b.vault.trashed).toHaveLength(60)
   })
 
+  it("“Manter os arquivos”: a exclusão em massa não entra, o resto da rodada sim, e os arquivos voltam para o outro", async () => {
+    const { devices: [a, b] } = await setup([A, B])
+    for (let n = 0; n < 60; n++) a.vault.write(`Wikis/Reinos/r${n}.md`, `reino ${n}`)
+    await sync(a, b)
+    for (let n = 0; n < 60; n++) a.vault.remove(`Wikis/Reinos/r${n}.md`)
+    a.vault.write("Notas/nova.md", "nova no outro aparelho")
+    const paused = await b.engine.pull(a.engine.asPeer())
+    if (paused.status !== "paused") throw new Error("devia pausar")
+    const kept = done(await b.engine.pull(a.engine.asPeer(), { keep: paused.deletions }))
+    expect(kept.applied).toBe(61)
+    expect(b.vault.trashed).toHaveLength(0)
+    expect(b.vault.text("Notas/nova.md")).toBe("nova no outro aparelho")
+    expect(Object.keys(b.vault.snapshot()).filter(path => path.startsWith("Wikis/"))).toHaveLength(60)
+    // Na rodada seguinte do outro aparelho, a versão daqui é mais nova que a exclusão de lá: os arquivos voltam.
+    done(await a.engine.pull(b.engine.asPeer()))
+    expect(a.vault.text("Wikis/Reinos/r7.md")).toBe("reino 7")
+    expect(a.vault.snapshot()).toEqual(b.vault.snapshot())
+    await sync(a, b)
+    expect(a.vault.snapshot()).toEqual(b.vault.snapshot())
+  })
+
+  it("“Mandar para a lixeira” vale para a lista conferida: se o outro apagou mais coisa, pausa de novo", async () => {
+    const { devices: [a, b] } = await setup([A, B])
+    for (let n = 0; n < 70; n++) a.vault.write(`Notas/n${n}.md`, `nota ${n}`)
+    await sync(a, b)
+    for (let n = 0; n < 60; n++) a.vault.remove(`Notas/n${n}.md`)
+    const first = await b.engine.pull(a.engine.asPeer())
+    if (first.status !== "paused") throw new Error("devia pausar")
+    for (let n = 60; n < 70; n++) a.vault.remove(`Notas/n${n}.md`) // apagou mais depois que a pessoa viu a lista
+    const again = await b.engine.pull(a.engine.asPeer(), { allowMassDeletion: first.deletions })
+    expect(again.status === "paused" && again.deletions).toHaveLength(70)
+    expect(b.vault.trashed).toHaveLength(0)
+    done(await b.engine.pull(a.engine.asPeer(), { allowMassDeletion: again.status === "paused" ? again.deletions : [] }))
+    expect(b.vault.trashed).toHaveLength(70)
+  })
+
   it("renomear uma pasta grande não dispara a proteção contra exclusão em massa", async () => {
     const { devices: [a, b] } = await setup([A, B])
     for (let n = 0; n < 60; n++) a.vault.write(`Velha/n${n}.md`, `nota ${n}`)
@@ -138,6 +174,7 @@ describe("motor da sincronização", () => {
     b.engine.setOptions({ busy: path => open && path.startsWith(".runas/mesas/m1/") })
     const first = done(await b.engine.pull(a.engine.asPeer()))
     expect(first.deferred).toBe(1)
+    expect(first.postponed).toEqual([cena])
     expect(b.vault.files.has(cena)).toBe(false)
     open = false
     await b.engine.pull(a.engine.asPeer())

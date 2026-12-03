@@ -1,4 +1,5 @@
-import { massDeletion, planPull, type NextRecord, type SyncAction } from "./plan"
+import { keepDeletions, massDeletion, planPull, type NextRecord, type SyncAction } from "./plan"
+import { latestRecords, previewPull, type SyncPreview } from "./preview"
 import { createIndex, deserializeIndex, parseWireRecord, recordsSince, scanIndex, serializeIndex, type ScanResult } from "./sync-index"
 import type { DeviceId, FileStat, SyncFile, SyncIndex, SyncProblem, SyncRecord, WireRecord } from "./types"
 
@@ -46,9 +47,20 @@ export interface EngineOptions {
 }
 
 export type PullResult =
-  | { status: "done"; applied: number; deferred: number; failed: { path: string; error: string }[]; problems: SyncProblem[] }
-  /** Exclusão em massa: nada foi aplicado; a tela pergunta e chama `pull` de novo com `allowMassDeletion`. */
+  /** `postponed`: os caminhos que ficaram para depois (mesa aberta), para a tela dizer qual mesa espera. */
+  | { status: "done"; applied: number; deferred: number; failed: { path: string; error: string }[]; problems: SyncProblem[]; postponed: string[] }
+  /** Exclusão em massa: nada foi aplicado; a tela pergunta e chama `pull` de novo com `allowMassDeletion` ou `keep`. */
   | { status: "paused"; deletions: string[] }
+
+export interface PullOptions {
+  /**
+   * A pessoa conferiu a lista da exclusão em massa e mandou seguir. `true` segue com qualquer exclusão; uma lista segue
+   * só se o que iria para a lixeira estiver nela (se o par apagou mais coisa depois, a rodada pausa de novo).
+   */
+  allowMassDeletion?: boolean | readonly string[]
+  /** “Manter os arquivos” (U129): estes caminhos não vão para a lixeira e voltam para o par na rodada seguinte dele. */
+  keep?: readonly string[]
+}
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
@@ -122,8 +134,21 @@ export class SyncEngine {
     return { device: this.device, records: (since, index) => this.records(since, index) }
   }
 
-  pull(peer: SyncPeer, options: { allowMassDeletion?: boolean } = {}): Promise<PullResult> {
-    return this.exclusive(() => this.pullNow(peer, options.allowMassDeletion ?? false))
+  pull(peer: SyncPeer, options: PullOptions = {}): Promise<PullResult> {
+    return this.exclusive(() => this.pullNow(peer, options))
+  }
+
+  /** A prévia da primeira rodada (U128): pede tudo o que o par tem e conta, sem gravar nada nem avançar o “já puxei”. */
+  preview(peer: SyncPeer): Promise<SyncPreview> {
+    return this.exclusive(async () => {
+      await this.scanNow(false)
+      const { incoming } = await fetchRecords(peer, 0, null)
+      return previewPull(this.index, incoming, this.planOptions())
+    })
+  }
+
+  private planOptions() {
+    return { includeWorlds: this.options.includeWorlds, maxFileSize: this.options.maxFileSize, busy: this.options.busy }
   }
 
   private now(): number { return this.options.now?.() ?? Date.now() }
@@ -149,33 +174,20 @@ export class SyncEngine {
     }
   }
 
-  private async pullNow(peer: SyncPeer, allowMassDeletion: boolean): Promise<PullResult> {
+  private async pullNow(peer: SyncPeer, options: PullOptions): Promise<PullResult> {
     if (peer.device === this.device) throw new Error("Um aparelho não sincroniza consigo mesmo.")
     await this.scanNow(false)
     const known = this.index.peers.get(peer.device)
-    let since = known?.seq ?? 0, indexId: string | null = known?.index ?? null
-    const incoming: WireRecord[] = []
-    for (let pages = 0; ; pages++) {
-      if (pages > 10_000) throw new Error("O outro aparelho mandou páginas demais.")
-      const batch = await peer.records(since, indexId)
-      if (batch.index !== indexId) incoming.length = 0 // índice novo do outro lado: a resposta já começa do zero
-      for (const raw of batch.records) {
-        const record = parseWireRecord(raw)
-        if (record) incoming.push(record)
-      }
-      since = batch.seq
-      indexId = batch.index
-      if (!batch.more) break
-    }
-
+    const { incoming, since, indexId } = await fetchRecords(peer, known?.seq ?? 0, known?.index ?? null)
     // Um caminho que mudou de novo entre uma página e outra chega duas vezes: vale o mais novo.
-    const latest = new Map<string, WireRecord>()
-    for (const record of incoming) if ((latest.get(record.path)?.seq ?? -1) < record.seq) latest.set(record.path, record)
-    const plan = planPull(this.index, [...latest.values()].sort((a, b) => a.seq - b.seq), { includeWorlds: this.options.includeWorlds, maxFileSize: this.options.maxFileSize, busy: this.options.busy })
-    if (!allowMassDeletion) {
+    let plan = planPull(this.index, latestRecords(incoming), this.planOptions())
+    if (options.keep?.length) plan = keepDeletions(plan, this.index, new Set(options.keep))
+    const allow = options.allowMassDeletion ?? false
+    if (allow !== true) {
       const live = [...this.index.records.values()].filter(record => record.hash !== null).length
       const deletions = massDeletion(plan, live)
-      if (deletions) return { status: "paused", deletions }
+      const approved = typeof allow === "object" ? new Set(allow) : null
+      if (deletions && !(approved && deletions.every(path => approved.has(path)))) return { status: "paused", deletions }
     }
 
     let stop = Infinity, applied = 0
@@ -195,7 +207,7 @@ export class SyncEngine {
     for (const problem of plan.problems) this.pullProblems.set(problem.path, problem)
     for (const step of plan.steps) if (!failed.some(item => item.path === step.path)) this.pullProblems.delete(step.path)
     await this.save()
-    return { status: "done", applied, deferred: plan.deferred.length, failed, problems: plan.problems }
+    return { status: "done", applied, deferred: plan.deferred.length, failed, problems: plan.problems, postponed: plan.deferred.map(item => item.path) }
   }
 
   private put(next: NextRecord, stat: FileStat | null): void {
@@ -238,5 +250,22 @@ export class SyncEngine {
 
   private async save(): Promise<void> {
     await this.store.save(serializeIndex(this.index))
+  }
+}
+
+/** Todas as páginas do par desde `since`. Índice novo do outro lado: a resposta já começa do zero. */
+async function fetchRecords(peer: SyncPeer, since: number, indexId: string | null): Promise<{ incoming: WireRecord[]; since: number; indexId: string }> {
+  const incoming: WireRecord[] = []
+  for (let pages = 0; ; pages++) {
+    if (pages > 10_000) throw new Error("O outro aparelho mandou páginas demais.")
+    const batch = await peer.records(since, indexId)
+    if (batch.index !== indexId) incoming.length = 0
+    for (const raw of batch.records) {
+      const record = parseWireRecord(raw)
+      if (record) incoming.push(record)
+    }
+    since = batch.seq
+    indexId = batch.index
+    if (!batch.more) return { incoming, since, indexId }
   }
 }
