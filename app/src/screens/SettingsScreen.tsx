@@ -12,6 +12,7 @@ import { installedMessage, updates, useUpdates } from "../lib/updates"
 import snippetCss from "../markdown/runas-codex.css?raw"
 import { PinRow } from "../components/vault/PinSettings"
 import { BackupSettings } from "../components/vault/BackupSettings"
+import { SyncSettings } from "../components/sync/SyncSettings"
 import { SyncConflictSettings } from "../components/vault/SyncConflicts"
 import { QuickCaptureSettings } from "../components/vault/QuickCaptureSettings"
 import { PropertiesDisplaySettings } from "../components/vault/PropertiesDisplaySettings"
@@ -111,6 +112,7 @@ export function SettingsScreen({ theme, onTheme }: { theme: string; onTheme: (th
         </Row>
       </SettingsCard>
     ) },
+    { id: "sincronizacao", title: "Sincronização", icon: <RefreshCw size={16} />, body: <SyncSettings /> },
     { id: "backups", title: "Backups", icon: <Archive size={16} />, body: <BackupSettings /> },
     { id: "conflitos", title: "Conflitos de sincronização", icon: <FileWarning size={16} />, body: <SyncConflictSettings /> },
     { id: "obsidian", title: "Obsidian e anexos", icon: <Network size={16} />, body: (

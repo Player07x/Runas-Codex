@@ -37,7 +37,7 @@ export function syncSummary(status: SyncStatus | null, now: number): SyncSummary
   if (!status || !status.peers.length) return null
   const peers = status.peers
   const paused = peers.find(peer => peer.paused)
-  if (paused) return { tone: "warn", title: "Pausado", detail: `${paused.name} mandaria ${paused.paused!.length} arquivos para a lixeira`, attention: true }
+  if (paused) return { tone: "warn", title: "Pausado", detail: `${paused.name} mandaria ${paused.paused!.length === 1 ? "1 arquivo" : `${paused.paused!.length} arquivos`} para a lixeira`, attention: true }
   const failing = peers.find(peer => peer.error && !peer.syncing)
   if (failing) return { tone: "err", title: `Não sincronizou com ${failing.name}`, detail: failing.error!, attention: true }
   const syncing = peers.filter(peer => peer.syncing)

@@ -4,6 +4,10 @@ As Configurações são divididas em páginas. No computador, o índice fica à 
 
 Mostra a pasta aberta e a quantidade de notas indexadas. **Abrir pasta** escolhe um cofre existente; **Criar cofre** prepara uma pasta vazia. **Reler** procura mudanças feitas no Obsidian. **Permitir gravação** libera ou bloqueia as operações que alteram arquivos; ao ligar, o app faz uma cópia de segurança antes da primeira gravação.
 
+### Sincronização
+
+Mantém o mesmo cofre no computador e no celular, direto pela rede local ou pela sua VPN pessoal (Tailscale, ZeroTier), sem servidor nem nuvem. Em **Adicionar aparelho**, aponte a câmera do celular para o QR do computador ou escolha o aparelho na lista da rede; os dois mostram o mesmo código de 6 dígitos, que você confere antes de confirmar. A primeira sincronização mostra antes uma prévia (o que chega, o que vai, o que mudou dos dois lados) e faz um backup das notas. Depois, **Sincronizar sozinho** troca as mudanças com o app aberto; **Incluir as mesas do VTT** e **Aceitar a VPN pessoal** valem só para este aparelho. Quando os dois lados mudam o mesmo arquivo, fica a versão mais nova e a outra vira uma cópia em **Conflitos de sincronização**. O estado aparece no fim da barra lateral e, no celular, em **Mais**.
+
 ### Backups
 
 No computador, **Backup automático todo dia** faz uma cópia local do texto das notas no **Horário** escolhido (03:00 no começo), com o app aberto ou na bandeja, e **Quantos guardar** define quantas ficam (de 1 a 100; o mais antigo sai). Além disso, sai uma cópia antes da primeira gravação de cada dia, também no celular. **Fazer agora** cria uma cópia imediata, **Abrir pasta** mostra onde elas estão no desktop e a lista mostra as cinco mais recentes. Para levar anexos, mesas e quadros, use **Importar e exportar**: o backup contém apenas texto.

@@ -152,6 +152,21 @@ ganha o provedor “Runas-Codex” com o nome do aparelho (a hora do nome está 
 para tirar das Configurações as seções “Sala do VTT” e “Ajuda e exemplos”: só levavam a telas que já têm item próprio
 no menu principal. Sai no PR E; o endereço antigo `/config/ajuda/…` continua levando à Ajuda.
 
+**E entregue assim:**
+
+- Núcleo: `preview.ts` (a prévia da primeira rodada sem gravar nada: o que chega, o que vai, iguais, diferentes,
+  lixeira, e o aviso de Syncthing ou Obsidian Sync no cofre), `SyncService.preview()` e `summary.ts` (o texto e o tom
+  da linha de estado, na ordem pausa › erro › rodada › primeira rodada › ninguém por perto › em dia).
+- `components/sync/`: `SyncProvider` (liga o serviço ao cofre aberto; sem par, nada escuta a rede até a pessoa abrir
+  a tela; as opções “Sincronizar sozinho”, “Incluir as mesas do VTT” e a VPN ficam neste aparelho), `SyncSettings`,
+  `AddDeviceDialog` (QR e lista da rede, código de 6 dígitos), `FirstSyncDialog` (prévia, backup e a primeira rodada)
+  e `SyncStatusLine` (fim da barra lateral, topo do “Mais”, ponto no botão “Mais” quando precisa da pessoa).
+- **Fica para depois:** digitar o endereço de outro aparelho (para fixar o certificado é preciso saber o id antes) e
+  acrescentar ou testar endereços extras vão para o G; os botões da pausa (“Manter os arquivos”), o nome do aparelho
+  na cópia de conflito e o aviso de mesa aberta vão para o F; a casca entregar o link `runas://parear` à tela (evento
+  `runas-codex:parear`) é do C e do D. Renomear este aparelho e contar arquivo a arquivo durante a rodada não entraram.
+  O backup antes da primeira rodada é o de Configurações › Backups (o texto das notas).
+
 ## Fora desta atualização
 
 Caixa na nuvem; mesclar sozinho edições em partes diferentes da mesma nota; sincronizar com o app do celular fechado;
