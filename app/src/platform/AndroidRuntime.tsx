@@ -7,6 +7,7 @@ import { navigate } from "../lib/router"
 import { vaultRoute } from "../lib/vault-notes"
 import { useToast } from "../components/ui"
 import { fromBase64, RunasVault, type SharedItem } from "./capacitor-platform"
+import { createPairLinkRelay } from "./android-sync"
 import { useVault } from "./VaultProvider"
 
 /**
@@ -78,6 +79,17 @@ function AndroidRuntimeInner() {
     const timer = setInterval(run, 60 * 60 * 1000)
     return () => clearInterval(timer)
   }, [vault.index, vault.version])
+
+  // 1.10: o QR “Adicionar aparelho” lido pela câmera do sistema chega como `runas://parear?…`. Espera o cofre abrir e
+  // segue como o evento `runas-codex:parear`, que o SyncProvider escuta.
+  const pairLinks = useRef<ReturnType<typeof createPairLinkRelay> | null>(null)
+  useEffect(() => {
+    const relay = createPairLinkRelay()
+    pairLinks.current = relay
+    relay.setReady(!!latest.current.index)
+    return () => { relay.stop(); pairLinks.current = null }
+  }, [])
+  useEffect(() => { pairLinks.current?.setReady(!!vault.index) }, [vault.index])
 
   return null
 }

@@ -151,3 +151,27 @@ ganha o provedor “Runas-Codex” com o nome do aparelho (a hora do nome está 
 
 Caixa na nuvem; mesclar sozinho edições em partes diferentes da mesma nota; sincronizar com o app do celular fechado;
 escolher só algumas wikis ou campanhas por aparelho; sincronizar preferências.
+
+## Notas da fase D (Android, U127), 03/12
+
+- PR empilhado sobre o PR B (#232), que ainda não estava mesclado quando a fase D começou.
+- O link do QR é `runas://parear?…` (o de `pairing.ts`), não `runas-codex://`. O plugin `RunasSync` guarda o link até
+  o JavaScript ouvir; o `AndroidRuntime` despacha `runas-codex:parear` na janela só com o cofre aberto e depois da
+  volta do laço de eventos, para o `SyncProvider` (PR E) já ouvir com o cofre atual. Assim o link funciona também
+  com o app fechado.
+- O fio HTTP foi combinado com o PR C (HTTP/1.1 sobre TLS 1.3, query `x-www-form-urlencoded` em UTF-8, corpo JSON com
+  `Content-Length`, arquivo 200/206/416 e 409 `changed`, conexão mantida; farol IPv4 para 255.255.255.255 e para o
+  broadcast de cada interface). No Node, com certificado autoassinado, o `checkServerIdentity` não roda: a impressão
+  digital do par é conferida no socket.
+- A sincronização pede Android 10 (API 29), por causa do TLS 1.3. A chave é EC P-256 no AndroidKeyStore e não sai do
+  aparelho; o id é o SHA-256 do certificado autoassinado.
+- O serviço em primeiro plano é do tipo `dataSync`. Liga com trabalho de verdade (baixar, calcular SHA-256, copiar,
+  servir `/records` e `/file/`), desliga 10 s depois do último e tem teto de 1 h por rodada. Permissões novas:
+  `FOREGROUND_SERVICE_DATA_SYNC` e `CHANGE_WIFI_MULTICAST_STATE` (para o farol: sem o MulticastLock, o Wi-Fi descarta
+  o broadcast).
+- Publicar o arquivo baixado reaproveita `writeBinaryFromFile` (troca atômica com a versão esperada, ou só criar).
+  As funções novas `trashIfUnchanged` e `keepInTrash` ficam ao lado das que existem no `VaultStore` e no
+  `DocumentVaultStore`, sem mudar nenhuma. As mesas passam pelo mesmo `VaultTransfer`.
+- O `.parcial` fica na pasta interna do app (`files/sync/parcial/`), fora do cofre, e é apagado depois de 7 dias sem
+  uso.
+- O job `android-vault` ganhou o passo “Casca da sincronização” (`mobile/tests/sync-shell.cdp.mjs`).

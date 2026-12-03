@@ -2852,3 +2852,27 @@ As capturas de como ficou (ícones do sistema, barra lateral nas paletas e o cel
   atualizações”), e a atualização termina com a 1.9.1 em Configurações › Privacidade e atualizações.
 - [ ] Conferir na 1.9.1 instalada a seção “Ajustes de 28/11 (Ignorar Escuridão e andar com WASD)” acima, com a sala
   aberta e jogadores de verdade (desktop e Android).
+
+## Sincronização 1.10 — casca do Android (U127)
+
+O emulador do CI (job `android-vault`, `mobile/tests/sync-shell.cdp.mjs`) já confere o TLS 1.3 mútuo com a chave do
+AndroidKeyStore, o download retomado e publicado, as mesas na lixeira, o servidor com Range, o serviço em primeiro
+plano e o link `runas://parear`, contra um par em Node. Falta em aparelhos de verdade, com as telas do PR E:
+
+- [ ] Celular Android 10+ e desktop na mesma rede Wi-Fi: com Configurações › Sincronização aberta, cada um aparece na
+  lista da rede do outro em até 30 s (farol UDP na 30211). Num roteador com isolamento entre clientes, o par pelo
+  endereço digitado continua funcionando.
+- [ ] QR “Adicionar aparelho” do desktop lido pela câmera do sistema no Android: abre o Runas-Codex direto no
+  pareamento, com o app já aberto, em segundo plano e fechado (o link espera o cofre abrir).
+- [ ] Rodada com o app na tela: aparece a notificação “Sincronizando o cofre” e ela some uns 10 s depois do fim.
+  Trocar de app no meio da rodada: ela vai até o fim. Fechar o app pela lista de recentes: a notificação some.
+- [ ] Android 14 e 15: a notificação aparece sem erro (serviço do tipo `dataSync`); a primeira rodada de um cofre
+  grande termina.
+- [ ] Cofre escolhido pelo SAF (sem acesso a todos os arquivos): baixar uma nota, apagar uma nota e perder um conflito
+  numa mesa (`.runas/mesas/…`) funcionam; a versão que perdeu aparece na Lixeira.
+- [ ] Cofre de 5 mil notas: a primeira rodada calcula o SHA-256 sem travar a interface. Desligar o Wi-Fi no meio de um
+  anexo grande e religar: a rodada seguinte retoma o anexo de onde parou.
+- [ ] Android 9 ou mais antigo: a sincronização avisa “A sincronização precisa do Android 10 ou mais novo (TLS 1.3).”
+  e o resto do app segue igual.
+- [ ] Pela VPN (Tailscale ou WireGuard): o par pelo endereço da VPN conecta; um endereço público é recusado.
+- [ ] Reinstalar o app (ou limpar os dados) muda o id do aparelho: o desktop pede para parear de novo.
