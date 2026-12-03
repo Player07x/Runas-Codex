@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest"
 import { otherSynchronizer, previewPull } from "./preview"
-import type { PeerStatus, SyncStatus } from "./service"
-import { syncSummary } from "./summary"
 import { createIndex } from "./sync-index"
 import type { SyncIndex, VersionVector, WireRecord } from "./types"
 
@@ -58,36 +56,5 @@ describe("prévia da primeira rodada", () => {
     expect(otherSynchronizer([".stignore"])).toBe("Syncthing")
     expect(otherSynchronizer([".obsidian/app.json", ".obsidian/sync.json"])).toBe("Obsidian Sync")
     expect(otherSynchronizer(["Notas/.stfolder.md", ".obsidian/app.json"])).toBeNull()
-  })
-})
-
-describe("linha de estado da sincronização", () => {
-  const now = new Date(2026, 11, 3, 14, 34).getTime()
-  const peer = (name: string, changes: Partial<PeerStatus> = {}): PeerStatus => ({
-    device: name.padEnd(64, "0"), name, platform: "linux", addresses: [], pairedAt: 0, lastSync: now - 2 * 60_000,
-    online: true, address: null, syncing: false, error: null, paused: null, last: null, ...changes,
-  })
-  const status = (...peers: PeerStatus[]) => ({ peers } as unknown as SyncStatus)
-
-  it("some sem aparelho pareado e mostra primeiro o que precisa da pessoa", () => {
-    expect(syncSummary(null, now)).toBeNull()
-    expect(syncSummary(status(), now)).toBeNull()
-    expect(syncSummary(status(peer("Desktop", { paused: Array(63).fill("x") }), peer("Celular", { error: "falhou" })), now))
-      .toEqual({ tone: "warn", title: "Pausado", detail: "Desktop mandaria 63 arquivos para a lixeira", attention: true })
-    expect(syncSummary(status(peer("Desktop", { error: "Desktop está com outro cofre aberto." })), now))
-      .toMatchObject({ tone: "err", title: "Não sincronizou com Desktop", attention: true })
-    expect(syncSummary(status(peer("Desktop", { syncing: true }), peer("Celular", { syncing: true })), now))
-      .toMatchObject({ tone: "run", detail: "com Desktop e Celular", attention: false })
-    expect(syncSummary(status(peer("Celular", { lastSync: null })), now)).toMatchObject({ tone: "warn", title: "Falta a primeira rodada", attention: true })
-  })
-
-  it("diz quando foi a última rodada e quem está fora da rede", () => {
-    expect(syncSummary(status(peer("Desktop"), peer("Celular", { online: false })), now)?.detail).toBe("há 2 min · Celular fora da rede")
-    expect(syncSummary(status(peer("Desktop"), peer("Celular")), now)?.detail).toBe("há 2 min · 2 aparelhos")
-    const morning = new Date(2026, 11, 3, 9, 12).getTime()
-    expect(syncSummary(status(peer("Desktop", { online: false, lastSync: morning })), now))
-      .toEqual({ tone: "off", title: "Nenhum aparelho por perto", detail: "Em dia até hoje às 09:12", attention: false })
-    const yesterday = new Date(2026, 11, 2, 22, 10).getTime()
-    expect(syncSummary(status(peer("Desktop", { lastSync: yesterday })), now)?.detail).toBe("ontem às 22:10 · Desktop")
   })
 })

@@ -60,6 +60,7 @@ describe("linha de estado da sincronização (U128)", () => {
     expect(syncSummary(status([peer("Celular")]), NOW)).toEqual({ tone: "ok", title: "Sincronizado", detail: "há 2 min · Celular", attention: false })
     expect(syncSummary(status([peer("Celular"), peer("Notebook")]), NOW)?.detail).toBe("há 2 min · 2 aparelhos")
     expect(syncSummary(status([peer("Celular", { online: false }), peer("Notebook")]), NOW)?.detail).toBe("há 2 min · Celular fora da rede")
+    expect(syncSummary(status([peer("Celular", { lastSync: new Date(2026, 11, 2, 22, 10).getTime() })]), NOW)?.detail).toBe("ontem às 22:10 · Celular")
   })
 
   it("ninguém por perto: fica cinza e diz até quando está em dia", () => {
