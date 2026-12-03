@@ -1,17 +1,21 @@
 import { useEffect, useMemo, useState } from "react"
 import { Archive, Check, FileWarning, GitCompare, RefreshCw } from "lucide-react"
 import { diffHunks, lineDiff, type DiffItem } from "../../core/line-diff"
-import { findSyncConflicts, SYNC_PROVIDER_LABEL, syncConflictDetails, type SyncConflict } from "../../core/sync-conflicts"
+import { findSyncConflicts, SYNC_PROVIDER_LABEL, syncConflictDetails, type KnownSyncDevices, type SyncConflict } from "../../core/sync-conflicts"
+import { shortDevice } from "../../core/sync/paths"
+import { syncAt } from "../../core/sync/summary"
 import { noteName } from "../../core/text"
 import { href, useRoute } from "../../lib/router"
 import { flushOpenNotes, noteRoute } from "../../lib/vault-notes"
 import { useVault } from "../../platform/VaultProvider"
 import { Notice } from "../kit/Layout"
+import { useSync } from "../sync/SyncProvider"
 import { Modal, useToast } from "../ui"
 import "./sync-conflicts.css"
 
 /**
- * Cópias de conflito do Syncthing e do Obsidian Sync (T2, ADR 0031). Elas chegam ao índice como arquivos comuns; aqui
+ * Cópias de conflito do Syncthing, do Obsidian Sync e da sincronização do próprio app (T2, ADR 0031; U129, ADR 0040,
+ * com o nome do aparelho de onde veio a cópia). Elas chegam ao índice como arquivos comuns; aqui
  * viram um aviso no topo do app e a seção Configurações › Conflitos, com o original ao lado e as ações: comparar,
  * ficar com a cópia ou arquivar a cópia (na lixeira do cofre, depois de um backup). O original nunca é apagado.
  */
@@ -22,19 +26,49 @@ function readDismissed(): Set<string> {
   try { return new Set(JSON.parse(localStorage.getItem(DISMISSED_KEY) ?? "[]") as string[]) } catch { return new Set() }
 }
 
+/** Os aparelhos do Runas-Codex que este conhece (ele e os pareados), pelo id curto que vai no nome da cópia. */
+function useKnownDevices(): KnownSyncDevices {
+  const { status } = useSync()
+  const devices = status ? [status.identity, ...status.peers] : []
+  // O estado muda a cada rodada; a lista só quando entra, sai ou muda o nome de um aparelho.
+  const key = devices.map((device) => `${shortDevice(device.device)}\u0000${device.name}`).join("\n")
+  return useMemo(() => new Map(key ? key.split("\n").map((line) => line.split("\u0000") as [string, string]) : []), [key])
+}
+
 /** As cópias de conflito do cofre aberto, atualizadas a cada mudança do índice. */
 export function useSyncConflicts(): SyncConflict[] {
   const vault = useVault()
-  return useMemo(() => (vault.index ? findSyncConflicts(vault.index.allFiles().map((file) => file.path)) : []), [vault.index, vault.version])
+  const devices = useKnownDevices()
+  return useMemo(() => (vault.index ? findSyncConflicts(vault.index.allFiles().map((file) => file.path), devices) : []), [vault.index, vault.version, devices])
 }
 
 const fileName = (path: string) => path.slice(path.lastIndexOf("/") + 1)
 const isNote = (path: string) => /\.md$/i.test(path)
 
+/** O aparelho de onde veio a cópia: o nome, se é um aparelho que este conhece; senão, o que o nome do arquivo diz. */
+const deviceOf = (conflict: SyncConflict) => conflict.deviceName ?? syncConflictDetails(conflict.path, conflict.provider).device
+
 function copyLabel(conflict: SyncConflict): string {
-  const { at, device } = syncConflictDetails(conflict.path)
+  // A hora do nome é a de Greenwich nas cópias do Runas-Codex; aqui ela aparece na hora deste aparelho.
+  const { at } = syncConflictDetails(conflict.path, conflict.provider)
+  const device = deviceOf(conflict)
   const when = at ? `de ${at.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}` : ""
   return [`Cópia do ${SYNC_PROVIDER_LABEL[conflict.provider]}`, when, device ? `do aparelho ${device}` : ""].filter(Boolean).join(" ")
+}
+
+/** Uma cópia só, no aviso do topo. A do Runas-Codex diz de qual aparelho e de quando (maquete “Estado”). */
+function bannerText(conflict: SyncConflict): string {
+  if (conflict.provider !== "runas-codex") return `O ${SYNC_PROVIDER_LABEL[conflict.provider]} guardou duas versões. Compare e escolha qual fica.`
+  const { at } = syncConflictDetails(conflict.path, conflict.provider)
+  const device = deviceOf(conflict)
+  return `O Runas-Codex guardou a do aparelho ${device}${at ? `, de ${syncAt(at.getTime(), Date.now())},` : ""} como cópia ao lado. Compare e escolha qual fica.`
+}
+
+/** Várias cópias: quem as guardou (“O Runas-Codex e o Syncthing guardaram…”). */
+function providersText(conflicts: SyncConflict[]): string {
+  const labels = [...new Set(conflicts.map((conflict) => SYNC_PROVIDER_LABEL[conflict.provider]))].map((label) => `o ${label}`)
+  const who = labels.length === 1 ? labels[0]! : `${labels.slice(0, -1).join(", ")} e ${labels[labels.length - 1]}`
+  return `${who.charAt(0).toUpperCase()}${who.slice(1)} ${labels.length === 1 ? "guardou" : "guardaram"} duas versões de alguns arquivos. Compare e escolha qual fica.`
 }
 
 /** Aviso no topo do app enquanto houver cópia nova; “Depois” guarda neste aparelho as que você já viu. */
@@ -54,13 +88,13 @@ export function SyncConflictBanner() {
     <div className="sync-banner">
       <Notice
         tone="warn"
-        title={fresh.length === 1 ? `Cópia de conflito em “${noteName(first.originalPath)}”` : `${fresh.length} cópias de conflito da sincronização`}
+        title={fresh.length === 1 ? (first.provider === "runas-codex" ? `Duas versões de “${noteName(first.originalPath)}”` : `Cópia de conflito em “${noteName(first.originalPath)}”`) : `${fresh.length} cópias de conflito da sincronização`}
         actions={<>
           <a className="btn sm" href={href("/config/conflitos")}>Revisar</a>
           <button className="btn sm ghost" onClick={dismiss}>Depois</button>
         </>}
       >
-        {fresh.length === 1 ? `O ${SYNC_PROVIDER_LABEL[first.provider]} guardou duas versões. Compare e escolha qual fica.` : "O Syncthing ou o Obsidian Sync guardaram duas versões de algumas notas. Compare e escolha qual fica."}
+        {fresh.length === 1 ? bannerText(first) : providersText(fresh)}
       </Notice>
     </div>
   )
@@ -103,9 +137,10 @@ export function SyncConflictSettings() {
     <section className="card sync-conflicts">
       <span className="section-title row settings-card-head"><FileWarning size={16} /> Conflitos de sincronização</span>
       <p className="tiny faint">
-        Quando o Syncthing ou o Obsidian Sync recebem duas mudanças da mesma nota, guardam as duas: a cópia ganha um nome
-        com <code>sync-conflict</code> ou <code>(conflicted copy)</code>. Arquivar manda a cópia para a lixeira do cofre
-        (<code>.trash</code>); o original nunca é apagado.
+        Quando dois aparelhos mudam o mesmo arquivo antes de se falar, a sincronização (a do app, o Syncthing ou o Obsidian
+        Sync) guarda as duas versões: fica a mais nova, e a outra vira uma cópia com <code>sync-conflict</code> ou
+        <code> (conflicted copy)</code> no nome. Nada se perde: compare, escolha e arquive a cópia. Arquivar manda a cópia
+        para a lixeira do cofre (<code>.trash</code>); o original nunca é apagado.
       </p>
       {conflicts.length === 0 ? (
         <p className="sync-empty small muted"><Check size={15} aria-hidden="true" /> Nenhuma cópia de conflito neste cofre.</p>
@@ -118,6 +153,7 @@ export function SyncConflictSettings() {
                 <div className="sync-item-text">
                   <strong className="small">{noteName(conflict.originalPath)}</strong>
                   <span className="tiny faint">{copyLabel(conflict)}</span>
+                  <span className="tiny faint sync-copy-path">{conflict.path}</span>
                   <span className="tiny sync-paths">
                     <a href={href(noteRoute(conflict.path))}>Abrir a cópia</a>
                     {original ? <a href={href(noteRoute(conflict.originalPath))}>Abrir o original</a> : <span className="faint">O original não está mais no cofre.</span>}
@@ -135,6 +171,12 @@ export function SyncConflictSettings() {
             )
           })}
         </ul>
+      )}
+      {conflicts.some((conflict) => conflict.provider === "runas-codex") && (
+        <p className="tiny faint sync-utc-note">
+          Nas cópias do Runas-Codex, a hora no nome do arquivo é a de Greenwich (UTC), igual em todos os aparelhos; a lista
+          mostra a hora daqui.
+        </p>
       )}
       {comparing && (
         <CompareDialog

@@ -167,3 +167,18 @@ export function massDeletion(plan: PullPlan, liveFiles: number): string[] | null
   const paths = plan.steps.filter(step => step.removed && !arriving.has(step.removed)).map(step => step.path)
   return paths.length > 50 || (paths.length >= 10 && paths.length > liveFiles * 0.1) ? paths : null
 }
+
+/**
+ * “Manter os arquivos” (U129): a exclusão vinda do par não entra para estes caminhos. Cada arquivo fica e ganha uma
+ * versão nova deste aparelho, que contém a lápide do par: na rodada seguinte dele, o par vê a versão mais nova e baixa
+ * o arquivo de volta. Renomeações (o conteúdo chega em outro caminho) não estão na lista e seguem normalmente.
+ */
+export function keepDeletions(plan: PullPlan, index: SyncIndex, paths: ReadonlySet<string>): PullPlan {
+  const steps = plan.steps.map((step): SyncStep => {
+    const local = index.records.get(step.path), trash = step.actions[0]
+    if (!step.removed || !paths.has(step.path) || !local || local.hash === null || trash?.kind !== "trash" || !trash.next) return step
+    const version = bumpVersion(mergeVersions(local.version, trash.next.version), index.device)
+    return { path: step.path, seq: step.seq, actions: [{ kind: "adopt", next: next(local, { version }) }] }
+  })
+  return { ...plan, steps }
+}

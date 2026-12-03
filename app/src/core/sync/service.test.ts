@@ -307,6 +307,45 @@ describe("rodadas pela rede", () => {
     expect(peerOf(phone, NOTEBOOK)?.paused).toBeNull()
   })
 
+  it("“Manter os arquivos”: nada vai para a lixeira aqui e, na rodada seguinte, os arquivos voltam para o par", async () => {
+    const { notebook, phone } = await trio()
+    for (let i = 0; i < 60; i++) notebook.vault.write(`Wikis/Reinos/Reino ${i}.md`, `reino ${i}`)
+    await pair(notebook, phone)
+    await phone.service.firstSync(NOTEBOOK)
+    await notebook.service.firstSync(PHONE)
+    await settle(notebook, phone)
+    for (let i = 0; i < 60; i++) notebook.vault.remove(`Wikis/Reinos/Reino ${i}.md`)
+    await settle(notebook, phone)
+    expect(peerOf(phone, NOTEBOOK)?.paused).toHaveLength(60)
+    await phone.service.keepFiles(NOTEBOOK)
+    expect(peerOf(phone, NOTEBOOK)?.paused).toBeNull()
+    expect(phone.vault.trashed).toHaveLength(0)
+    await settle(notebook, phone)
+    expect(notebook.vault.text("Wikis/Reinos/Reino 7.md")).toBe("reino 7")
+    expect(notebook.vault.snapshot()).toEqual(phone.vault.snapshot())
+    expect(peerOf(notebook, PHONE)?.paused).toBeNull()
+  })
+
+  it("mesa aberta: o par diz o que ficou para depois, e ao fechar a próxima rodada traz", async () => {
+    const { notebook, phone } = await trio()
+    let open = true
+    phone.service.setOptions({ busy: path => open && path.startsWith(".runas/mesas/ruinas-de-kael-1a2b3c4d/") })
+    await pair(notebook, phone)
+    await phone.service.firstSync(NOTEBOOK)
+    await notebook.service.firstSync(PHONE)
+    const cena = ".runas/mesas/ruinas-de-kael-1a2b3c4d/cenas/c1.json"
+    notebook.vault.write(cena, "{}")
+    notebook.vault.write("Notas/Sessão 4.md", "chega já")
+    await settle(notebook, phone)
+    expect(phone.vault.text("Notas/Sessão 4.md")).toBe("chega já")
+    expect(phone.vault.files.has(cena)).toBe(false)
+    expect(peerOf(phone, NOTEBOOK)?.last?.postponed).toEqual([cena])
+    open = false
+    await phone.service.syncNow()
+    expect(phone.vault.text(cena)).toBe("{}")
+    expect(peerOf(phone, NOTEBOOK)?.last?.postponed).toEqual([])
+  })
+
   it("esquecer um par: ele deixa de ser atendido e, sem pares, o app para de escutar", async () => {
     const { notebook, phone } = await trio()
     await pair(notebook, phone)
