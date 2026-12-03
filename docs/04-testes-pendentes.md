@@ -2852,3 +2852,20 @@ As capturas de como ficou (ícones do sistema, barra lateral nas paletas e o cel
   atualizações”), e a atualização termina com a 1.9.1 em Configurações › Privacidade e atualizações.
 - [ ] Conferir na 1.9.1 instalada a seção “Ajustes de 28/11 (Ignorar Escuridão e andar com WASD)” acima, com a sala
   aberta e jogadores de verdade (desktop e Android).
+
+## Sincronização 1.10 — telas (PR E)
+
+Dá para conferir já no navegador (`npm run dev`): lá a rede é de mentira e um “Desktop de exemplo” faz o papel do
+outro aparelho. Os aparelhos de verdade entram quando chegarem os PRs C (desktop) e D (Android).
+
+- [ ] Configurações: não há mais “Sala do VTT” nem “Ajuda e exemplos” (as duas têm item no menu principal);
+  o endereço antigo `#/config/ajuda` ainda leva à Ajuda. A busca acha “Sincronização”.
+- [ ] Configurações › Sincronização › “Adicionar aparelho”: aparecem o QR e, em “Na mesma rede”, o Desktop de exemplo.
+  “Parear” mostra o mesmo código de 6 dígitos para conferir; “Os números são iguais” termina em “Pareado com…”.
+- [ ] “Ver a prévia”: os quatro blocos (chegam, vão, iguais, diferentes) com as contas certas e “arquivo” no singular
+  quando é um só. “Fazer o backup e sincronizar” cria o backup em Configurações › Backups e a nota do Desktop de
+  exemplo aparece em Notas.
+- [ ] Linha de estado: no fim da barra lateral (só o ícone com a barra recolhida) e no topo do “Mais” no celular
+  (375 e 320 px). Antes da primeira rodada fica dourada, “Falta a primeira rodada”, com um ponto no botão “Mais”;
+  depois, “Sincronizado · agora · Desktop de exemplo”. Tocar nela abre Configurações › Sincronização.
+- [ ] “Esquecer” pede confirmação e tira o aparelho da lista; a linha de estado some quando não sobra nenhum par.
