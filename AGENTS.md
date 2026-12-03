@@ -55,7 +55,8 @@ um VTT. Leia antes de mexer:
    `localStorage` com chave `runas-codex:<nome>`.
 6. **Nenhuma chamada de rede** fora da sala do VTT e da consulta de atualizações em `api.github.com` (o botão
    "Verificar atualizações" e a consulta diária ao abrir, desligável em Privacidade; instalar só com clique; feito pelo
-   processo principal ou pelo plugin do Android; ADR 0017 e 0038). A CSP (`app/csp.ts`) não ganha `unsafe-eval` nem domínios externos.
+   processo principal ou pelo plugin do Android; ADR 0017 e 0038) e da sincronização com os aparelhos pareados (só
+   rede local e VPN pessoal, feita pela casca; ADR 0040). A CSP (`app/csp.ts`) não ganha `unsafe-eval` nem domínios externos.
    Imagens e fontes vêm do próprio app ou do cofre.
 7. **O dialeto Markdown é um só.** O leitor (`app/src/components/Markdown.tsx`, `app/src/markdown/blocks.ts`,
    `remark-obsidian.ts`, `styles/markdown.css`) e o live preview (`components/vault/live-preview.tsx`,

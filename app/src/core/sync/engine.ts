@@ -1,0 +1,234 @@
+import { massDeletion, planPull, type NextRecord, type SyncAction } from "./plan"
+import { createIndex, deserializeIndex, parseWireRecord, recordsSince, scanIndex, serializeIndex, type ScanResult } from "./sync-index"
+import type { DeviceId, FileStat, SyncFile, SyncIndex, SyncProblem, WireRecord } from "./types"
+
+/**
+ * O cofre deste aparelho, visto pela sincronização. Desktop e Android implementam na casca (PRs C e D): o SHA-256 e os
+ * bytes não passam pela interface. Toda gravação confere `expected` (tamanho e data que o plano viu) e recusa se o
+ * arquivo mudou; o conteúdo baixado ou copiado é conferido pelo SHA-256 antes de ir para o lugar.
+ */
+export interface SyncVault {
+  /** Arquivos do cofre, inclusive os dados das mesas (`.runas/mesas/…`). */
+  list(): Promise<SyncFile[]>
+  /** SHA-256 em hexadecimal; um caminho que não deu para ler fica de fora. */
+  hash(paths: string[]): Promise<Record<string, string>>
+  /** Baixa `source` do par para `target`, confere o hash e publica com a versão esperada. */
+  download(peer: DeviceId, source: WireRecord, target: string, expected: FileStat | null): Promise<FileStat>
+  /** Copia um arquivo deste cofre (renomeação, cópia de conflito), conferindo a origem e o hash. */
+  copy(from: string, to: string, hash: string, expectedFrom: FileStat, expected: FileStat | null): Promise<FileStat>
+  /** Manda para a lixeira do cofre (`.trash`), se o arquivo ainda está como o plano viu. */
+  trash(path: string, expected: FileStat): Promise<void>
+  /** Baixa `source` do par direto para a lixeira do cofre (versão que perdeu um conflito nos dados das mesas). */
+  keep(peer: DeviceId, source: WireRecord): Promise<void>
+}
+
+/** Uma página de registros: `seq` é até onde ela vai; `more`, se há outra depois. */
+export interface RecordBatch { index: string; seq: number; more: boolean; records: unknown[] }
+
+/** O outro aparelho, visto deste: só se pede “o que mudou desde o número X” (os bytes vêm por `SyncVault.download`). */
+export interface SyncPeer {
+  readonly device: DeviceId
+  records(since: number, index: string | null): Promise<RecordBatch>
+}
+
+/** Onde o índice fica guardado, fora do cofre. */
+export interface SyncStore { load(): Promise<string | null>; save(text: string): Promise<void> }
+
+export interface EngineOptions {
+  includeWorlds: boolean
+  maxFileSize?: number
+  /** Caminhos que não podem mudar agora (mesa aberta, sala ligada): ficam para a próxima rodada. */
+  busy?: (path: string) => boolean
+  now?: () => number
+  /** Registros por página ao servir um par. */
+  pageSize?: number
+  newId?: () => string
+}
+
+export type PullResult =
+  | { status: "done"; applied: number; deferred: number; failed: { path: string; error: string }[]; problems: SyncProblem[] }
+  /** Exclusão em massa: nada foi aplicado; a tela pergunta e chama `pull` de novo com `allowMassDeletion`. */
+  | { status: "paused"; deletions: string[] }
+
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
+/**
+ * Motor da sincronização de um cofre neste aparelho. Uma rodada entre dois aparelhos é cada um puxar do outro
+ * (`pull`); ninguém grava no disco do outro. Varredura e rodadas não se sobrepõem; servir registros a um par não
+ * espera a rodada em andamento (os dois puxando ao mesmo tempo não podem travar um ao outro).
+ */
+export class SyncEngine {
+  private index: SyncIndex
+  private dirty = true
+  /** Varreduras e rodadas na fila ou rodando. */
+  private pending = 0
+  private queue: Promise<unknown> = Promise.resolve()
+  private scanProblems: SyncProblem[] = []
+  private pullProblems = new Map<string, SyncProblem>()
+
+  private constructor(readonly device: DeviceId, private readonly vault: SyncVault, private readonly store: SyncStore, private options: EngineOptions, index: SyncIndex) {
+    this.index = index
+  }
+
+  static async open(device: DeviceId, vault: SyncVault, store: SyncStore, options: EngineOptions): Promise<SyncEngine> {
+    const text = await store.load()
+    const index = (text && deserializeIndex(text, device)) || createIndex(device, options.newId?.())
+    return new SyncEngine(device, vault, store, options, index)
+  }
+
+  get indexId(): string { return this.index.id }
+
+  /** O cofre mudou (observador, gravação do app): a próxima rodada varre de novo. */
+  markDirty(): void { this.dirty = true }
+
+  setOptions(options: Partial<EngineOptions>): void {
+    if (options.includeWorlds !== undefined && options.includeWorlds !== this.options.includeWorlds) this.dirty = true
+    this.options = { ...this.options, ...options }
+  }
+
+  /** Arquivos que não viajam, com o motivo (última varredura e últimas rodadas). */
+  problems(): SyncProblem[] {
+    const all = new Map(this.pullProblems)
+    for (const problem of this.scanProblems) all.set(problem.path, problem)
+    return [...all.values()]
+  }
+
+  /** O que este aparelho sabe de um caminho (para a tela e os testes). */
+  record(path: string): WireRecord | undefined {
+    return this.index.records.get(path)
+  }
+
+  scan(force = false): Promise<ScanResult | null> {
+    return this.exclusive(() => this.scanNow(force))
+  }
+
+  /** Responde ao par: o que mudou desde `since`. Índice diferente do que o par guardou: manda tudo desde o começo. */
+  async records(since: number, index: string | null, limit = this.options.pageSize ?? 2000): Promise<RecordBatch> {
+    if (this.dirty && !this.pending) await this.scan()
+    const from = index === this.index.id ? since : 0
+    return { index: this.index.id, ...recordsSince(this.index, from, this.options.includeWorlds, limit) }
+  }
+
+  /** O par visto como `SyncPeer`, para o transporte em memória e os testes. */
+  asPeer(): SyncPeer {
+    return { device: this.device, records: (since, index) => this.records(since, index) }
+  }
+
+  pull(peer: SyncPeer, options: { allowMassDeletion?: boolean } = {}): Promise<PullResult> {
+    return this.exclusive(() => this.pullNow(peer, options.allowMassDeletion ?? false))
+  }
+
+  private now(): number { return this.options.now?.() ?? Date.now() }
+
+  private exclusive<T>(task: () => Promise<T>): Promise<T> {
+    this.pending++
+    const run = this.queue.then(task).finally(() => { this.pending-- })
+    this.queue = run.catch(() => undefined)
+    return run
+  }
+
+  private async scanNow(force: boolean): Promise<ScanResult | null> {
+    if (!this.dirty && !force) return null
+    this.dirty = false
+    try {
+      const result = await scanIndex(this.index, await this.vault.list(), paths => this.vault.hash(paths), { includeWorlds: this.options.includeWorlds, now: this.now(), maxFileSize: this.options.maxFileSize })
+      this.scanProblems = result.problems
+      if (result.changed.length) await this.save()
+      return result
+    } catch (error) {
+      this.dirty = true
+      throw error
+    }
+  }
+
+  private async pullNow(peer: SyncPeer, allowMassDeletion: boolean): Promise<PullResult> {
+    if (peer.device === this.device) throw new Error("Um aparelho não sincroniza consigo mesmo.")
+    await this.scanNow(false)
+    const known = this.index.peers.get(peer.device)
+    let since = known?.seq ?? 0, indexId: string | null = known?.index ?? null
+    const incoming: WireRecord[] = []
+    for (let pages = 0; ; pages++) {
+      if (pages > 10_000) throw new Error("O outro aparelho mandou páginas demais.")
+      const batch = await peer.records(since, indexId)
+      if (batch.index !== indexId) incoming.length = 0 // índice novo do outro lado: a resposta já começa do zero
+      for (const raw of batch.records) {
+        const record = parseWireRecord(raw)
+        if (record) incoming.push(record)
+      }
+      since = batch.seq
+      indexId = batch.index
+      if (!batch.more) break
+    }
+
+    // Um caminho que mudou de novo entre uma página e outra chega duas vezes: vale o mais novo.
+    const latest = new Map<string, WireRecord>()
+    for (const record of incoming) if ((latest.get(record.path)?.seq ?? -1) < record.seq) latest.set(record.path, record)
+    const plan = planPull(this.index, [...latest.values()].sort((a, b) => a.seq - b.seq), { includeWorlds: this.options.includeWorlds, maxFileSize: this.options.maxFileSize, busy: this.options.busy })
+    if (!allowMassDeletion) {
+      const live = [...this.index.records.values()].filter(record => record.hash !== null).length
+      const deletions = massDeletion(plan, live)
+      if (deletions) return { status: "paused", deletions }
+    }
+
+    let stop = Infinity, applied = 0
+    const failed: { path: string; error: string }[] = []
+    for (const item of plan.deferred) stop = Math.min(stop, item.seq)
+    for (const step of plan.steps) {
+      try {
+        for (const action of step.actions) await this.apply(peer.device, action)
+        applied++
+      } catch (error) {
+        failed.push({ path: step.path, error: message(error) })
+        stop = Math.min(stop, step.seq)
+      }
+    }
+    // O que falhou ou ficou para depois volta na próxima rodada; o resto não é pedido de novo.
+    this.index.peers.set(peer.device, { index: indexId!, seq: stop === Infinity ? since : Math.max(0, stop - 1) })
+    for (const problem of plan.problems) this.pullProblems.set(problem.path, problem)
+    for (const step of plan.steps) if (!failed.some(item => item.path === step.path)) this.pullProblems.delete(step.path)
+    await this.save()
+    return { status: "done", applied, deferred: plan.deferred.length, failed, problems: plan.problems }
+  }
+
+  private put(next: NextRecord, stat: FileStat | null): void {
+    this.index.records.set(next.path, { ...next, seq: ++this.index.seq, stat })
+  }
+
+  private async apply(peer: DeviceId, action: SyncAction): Promise<void> {
+    switch (action.kind) {
+      case "download":
+        this.put(action.next, await this.vault.download(peer, action.source, action.target, action.expected))
+        return
+      case "copy": {
+        let stat: FileStat
+        try { stat = await this.vault.copy(action.from, action.target, action.hash, action.expectedFrom, action.expected) }
+        catch (error) {
+          // A origem mudou durante a rodada (outra ação deste plano ou a pessoa): baixa do par, se a cópia era só atalho.
+          if (!action.source) throw error
+          stat = await this.vault.download(peer, action.source, action.target, action.expected)
+        }
+        this.put(action.next, stat)
+        return
+      }
+      case "keep":
+        await this.vault.keep(peer, action.source)
+        return
+      case "trash": {
+        await this.vault.trash(action.path, action.expected)
+        if (action.next) { this.put(action.next, null); return }
+        // Versão que perdeu um conflito nos dados das mesas: some daqui sem virar exclusão para os outros aparelhos.
+        const current = this.index.records.get(action.path)
+        if (current) this.index.records.set(action.path, { ...current, hash: null, size: 0, stat: null, deletedAt: this.now() })
+        return
+      }
+      case "adopt": {
+        const current = this.index.records.get(action.next.path)
+        this.put(action.next, current && current.hash !== null && current.hash === action.next.hash ? current.stat : null)
+      }
+    }
+  }
+
+  private async save(): Promise<void> {
+    await this.store.save(serializeIndex(this.index))
+  }
+}

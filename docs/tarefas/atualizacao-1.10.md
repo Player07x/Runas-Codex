@@ -1,0 +1,126 @@
+# Atualização 1.10.0 — Sincronizar os aparelhos pela rede local
+
+> Plano do Claude, feito em 03/12/2026 com o código da `main` em `d69cf0e` (v1.9.1). A página com o plano, as
+> maquetes de rascunho e a comparação dos caminhos está em
+> [claude.ai/artifact/GwSrY7AWRmsobGi6jiec2x](https://claude.ai/artifact/GwSrY7AWRmsobGi6jiec2x).
+> **O João aprovou em 03/12** e mandou começar a implementação, “nesse primeiro momento somente rede local e o VPN
+> pessoal”. A decisão de rede está na [ADR 0040](../adr/0040-sincronizacao.md).
+
+O João usa o app no notebook (Linux), no desktop (Windows) e no celular (Android), e quer o mesmo cofre nos três,
+sincronizado entre eles. Em 14/10 ele tinha desmarcado o item “Sincronizar aparelhos pela rede local” da lista de
+recursos (`docs/01`, G.6); esta atualização o reabre. A convivência com o Syncthing e o Obsidian Sync (ADR 0031)
+continua.
+
+Funções novas depois da 1.9 = **1.10.0** (ADR 0025, adendo de SemVer).
+
+## Decisões do João (03/12)
+
+| # | Decisão | Valor |
+|---|---|---|
+| S1 | Até onde vai o “online” | **Só rede local e VPN pessoal** (Tailscale, ZeroTier): o endereço da VPN é aceito como se fosse da rede local. Nada de nuvem, servidor próprio ou túnel. Caixa na nuvem só numa atualização futura, se fizer falta (confirmado por escrito em 03/12). |
+| S2 | Mesas do VTT no celular | Sincronizam por padrão; “Incluir as mesas do VTT” desligável em cada aparelho. |
+| S3 | Automático ou botão | Automático com o app aberto (ligado depois de parear), mais “Sincronizar agora”. |
+| S4 | Celular em segundo plano | Só com o app aberto; a rodada em andamento termina sob um serviço em primeiro plano. Segundo plano periódico só depois de medir a bateria. |
+| S5 | Cofre que já usa o Syncthing ou o Obsidian Sync | Ao parear, avisar (marca `.stfolder` ou `.obsidian/sync.json`) que dois sincronizadores criam conflitos em dobro; não bloquear. |
+| S6 | Número da versão | 1.10.0. Nada no cofre muda de formato. |
+
+S2 a S6 seguem a recomendação do plano, que o João aprovou ao mandar começar.
+
+## Como funciona
+
+- **O núcleo decide, a casca transporta** (como a sala, ADR 0024). As regras ficam em `app/src/core/sync/`, TS puro
+  e testado, iguais nos três sistemas. O Electron e o Android fazem só a conexão cifrada, o farol na rede local, o
+  SHA-256 e a leitura e gravação dos arquivos.
+- **Índice de sincronização por aparelho**, fora do cofre: caminho, tamanho, SHA-256, data, aparelho de origem e um
+  **vetor de versões** por arquivo (um contador por aparelho, como no Syncthing). Comparando os vetores, sem relógio,
+  dá para saber se uma versão contém a outra (baixar) ou se as duas mudaram em paralelo (conflito).
+- **Cada aparelho só puxa** (baixa) do outro e só grava no próprio disco. Uma rodada entre dois aparelhos é cada um
+  puxar do outro; com três aparelhos, cada par faz a sua rodada, e todos chegam ao mesmo cofre.
+- **Conflito:** fica no lugar a versão com a data mais nova (empate: o id do aparelho de origem; depois o hash), e a
+  outra vira `Nome.sync-conflict-AAAAMMDD-HHMMSS-APARELHO.ext` (hora em UTC, para o nome ser o mesmo em todos os
+  aparelhos; `APARELHO` = os 7 primeiros caracteres do id). É o formato que o app já trata (ADR 0031). Apagado contra
+  editado: fica o editado.
+- **Apagado** vai para a lixeira do cofre (`.trash`) nos outros aparelhos. A lápide fica 180 dias no índice; depois
+  disso o arquivo pode voltar de um aparelho que ficou sumido, mas nunca some.
+- **Exclusão em massa:** uma rodada que apagaria mais de 50 arquivos, ou pelo menos 10 que sejam mais de 10 % dos
+  arquivos do cofre, para e pergunta.
+- **Gravação:** a sincronização grava como um sincronizador de fora, pelas funções seguras de hoje (versão esperada,
+  temporário e troca), e a interface fica sabendo pelo índice do cofre. Nota com edição não salva nunca é
+  sobrescrita: a gravação é recusada e vira conflito na rodada seguinte. Mesa aberta, ou com a sala ligada, só recebe
+  as mudanças depois de fechar.
+- **O que viaja:** o mesmo que o pacote `.runas` (ADR 0020): notas, anexos e `.runas/mesas`. Não viajam pastas
+  ocultas (`.obsidian`, `.git`, `.trash`, `.runas/config.json`), backups nem as preferências do aparelho (regra 5).
+  Nome que não vale em outro sistema (caractere proibido, maiúsculas que colidem, nome reservado do Windows) ou
+  arquivo acima de 512 MB não viaja e aparece como problema, com o motivo.
+- **Segurança:** cada aparelho tem um certificado próprio; o id do aparelho é o SHA-256 dele. TLS 1.3 mútuo com a
+  impressão digital fixada; só aparelhos pareados. O pareamento só fica aberto com a tela “Adicionar aparelho” aberta,
+  usa um token de uso único e um código de 6 dígitos tirado das duas impressões digitais, conferido nas duas telas.
+  Só endereços privados, de loopback e, com a opção ligada, da faixa da VPN (100.64.0.0/10 do Tailscale e as faixas
+  privadas que o ZeroTier usa). Chaves e índice ficam fora do cofre.
+
+## Itens
+
+| Item | O que é |
+|---|---|
+| **U124** | Núcleo da sincronização: índice, vetores, plano da rodada, conflitos, lápides, proteção contra exclusão em massa, motor com o cofre e o par como interfaces, simulação de três aparelhos |
+| **U125** | Protocolo e pareamento: mensagens, versão do protocolo, código de 6 dígitos, transporte em memória (testes e navegador) |
+| **U126** | Desktop: certificado, TLS mútuo, farol UDP, servir e baixar arquivos, estágio, publicação com versão esperada, `Platform` |
+| **U127** | Android: o mesmo protocolo em Java, AndroidKeyStore, `MulticastLock`, acesso direto e SAF, serviço em primeiro plano durante a rodada |
+| **U128** | Configurações › Sincronização, pareamento (QR, lista, código), prévia da primeira vez com backup, estado na barra lateral e no “Mais” |
+| **U129** | Conflitos com o nome do aparelho, pausa da exclusão em massa, mesa aberta adia os arquivos dela |
+| **U130** | Endereços extras: digitado à mão, faixa da VPN pessoal, “Testar conexão” |
+| **U131** | Testes de ponta a ponta: dois Electron, emulador com o runner, cofre de 10 mil notas |
+| **U132** | Versão 1.10.0: notas, ajuda, lista de recursos, `docs/02`, o que conferir |
+
+## Fases e PRs
+
+| Fase | PR | Branch | Itens | Depende de |
+|---|---|---|---|---|
+| 1 · núcleo | A | `sync/1.10-nucleo` | U124, esta tarefa e a ADR 0040 | — |
+| | B | `sync/1.10-protocolo` | U125 | A |
+| 2 · transporte | C | `sync/1.10-desktop` | U126 | B |
+| | D | `sync/1.10-android` | U127 | B (anda junto com C) |
+| 3 · telas | E | `sync/1.10-telas` | U128 | B; maquete aprovada |
+| | F | `sync/1.10-conflitos` | U129 | E |
+| 4 · rede e testes | G | `sync/1.10-enderecos` | U130 | C, D |
+| | H | `sync/1.10-testes` | U131 | C, D, E |
+| versão | V | `versao/1.10.0` | U132 | todos |
+
+### A · núcleo (U124)
+
+`app/src/core/sync/`: tipos, vetores de versão, caminhos que viajam, varredura (com o SHA-256 só do que mudou de
+tamanho ou data), plano da rodada, conflitos, lápides, proteção contra exclusão em massa, leitura segura dos registros
+que chegam do outro aparelho, guardar e ler o índice (JSON com versão), e o motor (`SyncEngine`) com o cofre
+(`SyncVault`) e o par (`SyncPeer`) como interfaces. Simulação de três aparelhos em memória: edições, renomeações e
+exclusões aleatórias, rodadas em ordem aleatória; todos chegam ao mesmo cofre e nenhuma versão some (fica no lugar,
+como cópia de conflito ou na lixeira).
+
+### B · protocolo e pareamento (U125)
+
+Mensagens sobre HTTPS (`/sync/v1/hello`, `/records?since=`, `/file/<sha256>?path=` com Range, `/events` para o aviso
+de mudança), número do protocolo (“atualize o outro aparelho”), código de 6 dígitos, estado do pareamento e um
+transporte em memória para os testes e para o app no navegador (`memory-platform.ts`).
+
+### C · desktop (U126) e D · Android (U127)
+
+A casca faz só: certificado do aparelho, servidor e cliente TLS mútuo com a impressão digital fixada, farol UDP,
+SHA-256 em lote, servir arquivo por hash com Range, baixar para um `.parcial` fora do cofre, conferir o SHA-256 e
+publicar com a versão esperada. **Regra 4:** esta tarefa autoriza acrescentar ao lado da gravação segura uma função
+“publicar arquivo baixado e conferido” (desktop e Android), que reaproveita a troca atômica e a versão esperada sem
+mudar as funções que existem. No desktop, só a janela principal roda o motor; com a janela escondida na bandeja, quem
+dispara a rodada é o processo principal (o Chromium desacelera os timers da janela escondida). O PR C tira
+`src/core/sync/engine.ts` da lista de espera do `app/src/orfaos.test.ts`, onde o PR A o deixou até a casca usá-lo.
+`SyncVault.trash` e `keep` precisam aceitar os dados das mesas (`.runas/mesas/…`): a versão que perde um conflito ali
+vai para a `.trash` do cofre.
+
+### E · telas (U128) e F · conflitos (U129)
+
+Maquete antes. Configurações › Sincronização (aparelhos, adicionar, esquecer, endereços extras, “Incluir as mesas do
+VTT”, “Sincronizar sozinho”), pareamento pelo QR (`runas-codex://parear?…`, lido pela câmera do sistema) ou pela
+lista da rede, prévia da primeira vez com backup antes, estado na barra lateral e no “Mais”. O aviso de conflitos
+ganha o provedor “Runas-Codex” com o nome do aparelho (a hora do nome está em UTC).
+
+## Fora desta atualização
+
+Caixa na nuvem; mesclar sozinho edições em partes diferentes da mesma nota; sincronizar com o app do celular fechado;
+escolher só algumas wikis ou campanhas por aparelho; sincronizar preferências.
