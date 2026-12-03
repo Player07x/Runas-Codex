@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { SyncEngine } from "./engine"
-import { MemorySyncStore, MemorySyncVault, sha256Hex } from "./test-helpers"
+import { directVault, MemorySyncStore, memoryVault, type MemorySyncVault, sha256Hex } from "./test-helpers"
 import type { DeviceId } from "./types"
 
 /**
@@ -30,8 +30,8 @@ async function simulate(seed: number, operations: number, phoneWithoutWorlds = f
   let time = Date.UTC(2026, 11, 3, 12)
   const clock = () => (time += 1000)
   const devices = await Promise.all(DEVICES.map(async id => {
-    const vault = new MemorySyncVault(id, network, clock)
-    const engine = await SyncEngine.open(id, vault, new MemorySyncStore(), { includeWorlds: !(phoneWithoutWorlds && id === DEVICES[2]), now: () => time })
+    const vault = memoryVault(id, network, clock)
+    const engine = await SyncEngine.open(id, directVault(vault), new MemorySyncStore(), { includeWorlds: !(phoneWithoutWorlds && id === DEVICES[2]), now: () => time })
     vault.onChange = () => engine.markDirty()
     return { vault, engine }
   }))

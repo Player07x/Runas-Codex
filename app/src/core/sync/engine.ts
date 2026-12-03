@@ -1,6 +1,6 @@
 import { massDeletion, planPull, type NextRecord, type SyncAction } from "./plan"
 import { createIndex, deserializeIndex, parseWireRecord, recordsSince, scanIndex, serializeIndex, type ScanResult } from "./sync-index"
-import type { DeviceId, FileStat, SyncFile, SyncIndex, SyncProblem, WireRecord } from "./types"
+import type { DeviceId, FileStat, SyncFile, SyncIndex, SyncProblem, SyncRecord, WireRecord } from "./types"
 
 /**
  * O cofre deste aparelho, visto pela sincronização. Desktop e Android implementam na casca (PRs C e D): o SHA-256 e os
@@ -78,6 +78,14 @@ export class SyncEngine {
 
   get indexId(): string { return this.index.id }
 
+  /** Número da última mudança no índice deste aparelho (o par compara com o que já puxou). */
+  get seq(): number { return this.index.seq }
+
+  /** Até onde este aparelho já puxou de um par. */
+  known(device: DeviceId): { index: string; seq: number } | undefined {
+    return this.index.peers.get(device)
+  }
+
   /** O cofre mudou (observador, gravação do app): a próxima rodada varre de novo. */
   markDirty(): void { this.dirty = true }
 
@@ -93,8 +101,8 @@ export class SyncEngine {
     return [...all.values()]
   }
 
-  /** O que este aparelho sabe de um caminho (para a tela e os testes). */
-  record(path: string): WireRecord | undefined {
+  /** O que este aparelho sabe de um caminho, com o tamanho e a data no disco (para servir o arquivo e para a tela). */
+  record(path: string): SyncRecord | undefined {
     return this.index.records.get(path)
   }
 
