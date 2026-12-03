@@ -35,6 +35,14 @@ O GitHub retirou esse aviso em 18/11/2026 e o `npm audit` deixou de acusá-lo; a
 lista ficou vazia. O CI agora avisa 14 dias antes de uma exceção vencer e quando o npm já aponta correção para um aviso
 com exceção.
 
+Em 03/12 entraram 20 exceções, até 14/12, aprovadas pelo João: o
+[GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) (cross-spawn 7.0.6, crítico, injeção de
+comando no Windows) e 19 avisos altos do tar 7.5.22 (extração que escapa da pasta ou trava). As correções
+(cross-spawn 7.1.0 e tar 8.0.2) saíram em 28/11 e só completam as duas semanas da regra 8 em 12/12. Os dois pacotes só
+entram nas ferramentas de build (electron-builder, CLI do Capacitor, node-gyp) e não vão no app instalado
+(`npm ls --omit=dev` não acha nenhum). A partir de 12/12: o cross-spawn sobe pelo lockfile (cabe no `^7` dos pais); o
+tar pede override para a linha 8, que nenhum pai usa ainda, conferindo os builds do desktop e do Android.
+
 Correções pontuais, com datas verificadas no registro npm em 17/11:
 
 | Pacote | Antes | Versão fixada | Publicada |
