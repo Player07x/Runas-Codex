@@ -3,13 +3,14 @@ import { CircleAlert, CircleCheck, CirclePause, Ellipsis, Laptop, Monitor, Netwo
 import { shortDevice } from "../../core/sync/paths"
 import type { SyncPlatformKind } from "../../core/sync/protocol"
 import type { PeerStatus } from "../../core/sync/service"
-import { syncAt, syncWhen, type SyncTone } from "../../core/sync/summary"
+import { syncAt, syncWhen, worldWaiting, type SyncTone } from "../../core/sync/summary"
 import type { DeviceId } from "../../core/sync/types"
 import { useVault } from "../../platform/VaultProvider"
 import { Notice } from "../kit/Layout"
 import { Switch, useToast } from "../ui"
 import { AddDeviceDialog } from "./AddDeviceDialog"
 import { FirstSyncDialog } from "./FirstSyncDialog"
+import { SyncPauseNotice } from "./SyncPause"
 import { useSync } from "./SyncProvider"
 import "./sync.css"
 
@@ -26,7 +27,7 @@ const TONE_ICON: Record<SyncTone, typeof CircleCheck> = { ok: CircleCheck, run: 
 /** O que dizer de um par na lista, na mesma ordem da linha de estado. */
 function peerLine(peer: PeerStatus, now: number): { tone: SyncTone; text: string } {
   if (peer.syncing) return { tone: "run", text: "Sincronizando" }
-  if (peer.paused) return { tone: "warn", text: `Pausado: mandaria ${peer.paused.length} arquivos para a lixeira` }
+  if (peer.paused) return { tone: "warn", text: `Pausado: mandaria ${peer.paused.length === 1 ? "1 arquivo" : `${peer.paused.length} arquivos`} para a lixeira` }
   if (peer.error) return { tone: "err", text: peer.error }
   if (peer.lastSync === null) return { tone: "warn", text: "Falta a primeira rodada" }
   if (peer.online) return { tone: "ok", text: `Em dia · sincronizou ${syncWhen(peer.lastSync, now)}` }
@@ -82,6 +83,14 @@ export function SyncSettings() {
       {readOnly && (
         <Notice tone="warn" title="Este cofre está só para leitura">
           Os outros aparelhos ainda leem daqui, mas nada chega até você liberar a gravação em Configurações › Cofre.
+        </Notice>
+      )}
+
+      {status.peers.map((peer) => <SyncPauseNotice key={peer.device} peer={peer} inline />)}
+
+      {sync.openWorld && worldWaiting(status, sync.openWorld) && (
+        <Notice title={`A mesa “${sync.openWorld.title}” recebe as mudanças ao fechar`}>
+          Ela está aberta neste aparelho, ou com a sala ligada. O que chegou para ela dos outros aparelhos espera você sair da mesa com a sala desligada; o resto sincroniza normalmente.
         </Notice>
       )}
 

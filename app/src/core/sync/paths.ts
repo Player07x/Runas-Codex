@@ -48,3 +48,12 @@ export function conflictPath(path: string, mtime: number, origin: DeviceId): str
  * perde vai para a lixeira do cofre no aparelho que a tinha.
  */
 export const conflictCopyAllowed = (path: string): boolean => !path.startsWith(WORLDS_PREFIX)
+
+/**
+ * A pasta de uma mesa no cofre (`.runas/mesas/<pasta>/`), a partir do caminho que o VTT dá dela: absoluto no desktop,
+ * relativo ao cofre no Android. Serve para a sincronização deixar os arquivos da mesa aberta para depois (U129).
+ */
+export function worldFolder(path: string): string | null {
+  const name = path.split(/[\\/]/).filter(Boolean).pop()
+  return name && !name.startsWith(".") ? `${WORLDS_PREFIX}${name}/` : null
+}

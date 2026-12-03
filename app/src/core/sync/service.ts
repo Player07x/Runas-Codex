@@ -1,6 +1,6 @@
 import { formatAddress, hostAllowed, normalizeHost, syncAddress, type AddressOptions } from "./addresses"
 import { parseDevices, parseFolder, rememberAddress, serializeDevices, serializeFolder, type PairedDevice } from "./devices"
-import { SyncEngine, type SyncPeer, type SyncVault } from "./engine"
+import { SyncEngine, type PullOptions, type SyncPeer, type SyncVault } from "./engine"
 import { commitmentOf, newNonce, newToken, PAIRING_TTL, pairedFolder, pairingCode, pairingLink, parseConfirm, parsePairStart, parsePairStartReply, parsePairState, parseReveal, systemRandom, type PairStartReply, type PairState, type RandomBytes } from "./pairing"
 import { syncPathStatus } from "./paths"
 import { otherSynchronizer, type FirstSyncPreview } from "./preview"
@@ -51,9 +51,10 @@ export interface PeerStatus extends PairedDevice {
   address: string | null
   syncing: boolean
   error: string | null
-  /** Exclusão em massa vinda deste par, esperando a pessoa decidir (`allowDeletions`). */
+  /** Exclusão em massa vinda deste par, esperando a pessoa decidir (`allowDeletions` ou `keepFiles`). */
   paused: string[] | null
-  last: { applied: number; deferred: number; failed: { path: string; error: string }[] } | null
+  /** `postponed`: o que ficou para depois na última rodada (mesa aberta neste aparelho). */
+  last: { applied: number; deferred: number; failed: { path: string; error: string }[]; postponed: string[] } | null
 }
 
 /** Aparelho com “Adicionar aparelho” aberto na rede local (a lista do pareamento). */
@@ -81,6 +82,8 @@ export interface SyncStatus {
 }
 
 interface PeerRuntime { syncing: boolean; error: string | null; paused: string[] | null; last: PeerStatus["last"] }
+/** `first`: a primeira rodada com o par; o resto é a decisão da pessoa sobre a exclusão em massa (engine.ts). */
+type RoundOptions = { first?: boolean } & PullOptions
 
 interface HostSession {
   guest: SyncIdentity
@@ -131,7 +134,7 @@ export class SyncService {
   private readonly runtime = new Map<DeviceId, PeerRuntime>()
   private readonly discovered = new Map<DeviceId, DiscoveredDevice & { seen: number }>()
   private readonly running = new Map<DeviceId, Promise<void>>()
-  private readonly again = new Map<DeviceId, { first?: boolean; allowMassDeletion?: boolean }>()
+  private readonly again = new Map<DeviceId, RoundOptions>()
   /** Endereço em uso na rodada com cada par (o download vai para ele). */
   private readonly rounds = new Map<DeviceId, string>()
   /** Último `índice:seq` avisado a cada par. */
@@ -307,12 +310,25 @@ export class SyncService {
     return { ...preview, otherSync: otherSynchronizer(files.map(file => file.path)) }
   }
 
-  /** A pessoa conferiu a lista da exclusão em massa e mandou seguir. */
+  /**
+   * A pessoa conferiu a lista da exclusão em massa e mandou seguir (“Mandar para a lixeira”). Vale a lista que ela viu:
+   * se o par apagou mais coisa nesse meio-tempo, a rodada pausa de novo com a lista nova.
+   */
   allowDeletions(device: DeviceId): Promise<void> {
-    return this.syncWith(device, { allowMassDeletion: true })
+    return this.syncWith(device, { allowMassDeletion: this.runtime.get(device)?.paused ?? true })
   }
 
-  private syncWith(id: DeviceId, options: { first?: boolean; allowMassDeletion?: boolean } = {}): Promise<void> {
+  /**
+   * “Manter os arquivos” (U129): a exclusão em massa vinda do par não entra aqui. Os arquivos da lista ficam, o resto da
+   * rodada segue, e na próxima rodada do par eles voltam para lá.
+   */
+  keepFiles(device: DeviceId): Promise<void> {
+    const paused = this.runtime.get(device)?.paused
+    if (!paused?.length) return Promise.resolve()
+    return this.syncWith(device, { keep: paused })
+  }
+
+  private syncWith(id: DeviceId, options: RoundOptions = {}): Promise<void> {
     const running = this.running.get(id)
     if (running) {
       // Pediram de novo durante a rodada (o par avisou de outra mudança): mais uma depois desta.
@@ -331,7 +347,7 @@ export class SyncService {
     return run
   }
 
-  private async round(id: DeviceId, options: { first?: boolean; allowMassDeletion?: boolean }): Promise<void> {
+  private async round(id: DeviceId, options: RoundOptions): Promise<void> {
     const device = this.devices.get(id)
     if (!device || this.closed) return
     // A primeira rodada com um par só roda quando a pessoa manda (prévia e backup antes).
@@ -342,11 +358,11 @@ export class SyncService {
     try {
       const target = await this.connect(id)
       this.rounds.set(id, target.address)
-      const result = await this.engine.pull(this.remotePeer(target, device.name), { allowMassDeletion: options.allowMassDeletion })
+      const result = await this.engine.pull(this.remotePeer(target, device.name), { allowMassDeletion: options.allowMassDeletion, keep: options.keep })
       runtime.error = null
       if (result.status === "paused") { runtime.paused = result.deletions; return }
       runtime.paused = null
-      runtime.last = { applied: result.applied, deferred: result.deferred, failed: result.failed }
+      runtime.last = { applied: result.applied, deferred: result.deferred, failed: result.failed, postponed: result.postponed }
       const current = this.devices.get(id)
       if (current) {
         this.devices.set(id, { ...current, lastSync: this.now() })

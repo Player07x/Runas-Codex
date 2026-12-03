@@ -2869,3 +2869,28 @@ outro aparelho. Os aparelhos de verdade entram quando chegarem os PRs C (desktop
   (375 e 320 px). Antes da primeira rodada fica dourada, “Falta a primeira rodada”, com um ponto no botão “Mais”;
   depois, “Sincronizado · agora · Desktop de exemplo”. Tocar nela abre Configurações › Sincronização.
 - [ ] “Esquecer” pede confirmação e tira o aparelho da lista; a linha de estado some quando não sobra nenhum par.
+
+## Sincronização 1.10 — conflitos, pausa e mesa aberta (PR F)
+
+No navegador, `npm run dev` com `?sincronizacao-exemplo` no endereço: o Desktop de exemplo traz outra versão de
+“Notas/Caderno.md”, apaga 63 notas depois da primeira rodada e muda uma cena de cada mesa criada.
+
+- [ ] Parear e fazer a primeira rodada: aparece “Duas versões de “Caderno””, com “a do aparelho Desktop de exemplo, de
+  01/10 às 09:00” no fuso de Brasília (o nome do arquivo diz 120000, em UTC). “Revisar” mostra o caminho da cópia e a
+  nota sobre a hora em UTC.
+- [ ] Logo depois a sincronização pausa: “Ela mandaria 63 arquivos para a lixeira, quase todos de Wikis/Reinos”, no
+  topo e em Configurações › Sincronização. “Ver a lista” mostra os 63 em ordem (Reino 2 antes de Reino 10).
+  “Manter os arquivos” tira a pausa e as notas ficam; recarregando e repetindo, “Mandar para a lixeira” põe as 63 na
+  `.trash`.
+- [ ] Criar uma mesa no VTT e ficar nela: a linha de estado diz “Mesa aberta · “X” recebe ao fechar”; ao sair, a cena
+  do Desktop chega. Com a sala ligada e a pessoa em Configurações: o aviso da mesa aparece e nada chega; desligando a
+  sala, chega em menos de um segundo.
+- [ ] Celular a 320 px: os avisos de conflito e de pausa e a janela da lista cabem sem rolar para o lado.
+- [ ] Três aparelhos de verdade (Linux, Windows e Android, depois dos PRs C e D): a mesma nota editada em dois com a
+  rede desligada vira cópia com o nome do outro aparelho e a hora certa no fuso local.
+- [ ] Apagar uma pasta com mais de 50 notas num aparelho: o outro pausa e mostra a lista. “Manter os arquivos” devolve
+  as notas ao primeiro na rodada seguinte; “Mandar para a lixeira” as põe na `.trash` do segundo.
+- [ ] Desktop e Android, mesa aberta na tela e com a sala ligada, outro aparelho muda uma cena dela: a mesa aberta não
+  muda; ao sair com a sala desligada, a cena nova aparece ao reabrir.
+- [ ] Desktop: com a janela de jogador aberta (também a de “Entrar Sala”) e algo chegando para a mesa, sair dela fecha a
+  janela de jogador junto. Ver se isso atrapalha o jogo.

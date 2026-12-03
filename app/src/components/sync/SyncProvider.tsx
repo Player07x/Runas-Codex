@@ -6,6 +6,7 @@ import type { SyncShell } from "../../core/sync/shell"
 import { navigate } from "../../lib/router"
 import { useVault } from "../../platform/VaultProvider"
 import { reasonText, useToast } from "../ui"
+import { useHeldWorld, type HeldWorld } from "./held-world"
 
 /** Opções deste aparelho (não viajam): “Sincronizar sozinho”, “Incluir as mesas do VTT” e a VPN pessoal. */
 export interface SyncPrefs { auto: boolean; includeWorlds: boolean; vpn: boolean }
@@ -39,6 +40,8 @@ export interface SyncState {
   start(): Promise<SyncService | null>
   /** Pareia como convidado a partir de um link `runas://parear`. */
   pairLink(link: string): Promise<void>
+  /** U129: a mesa do VTT aberta agora (na tela ou com a sala ligada); os arquivos dela chegam ao fechar. */
+  openWorld: HeldWorld | null
 }
 
 const SyncContext = createContext<SyncState | null>(null)
@@ -67,6 +70,12 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const [wantedFor, setWantedFor] = useState<string | null>(null)
   const supported = Boolean(platform.syncShell) && vaultKey !== null
   const wanted = supported && wantedFor === vaultKey
+
+  // U129: a mesa aberta (ou com a sala ligada) só recebe as mudanças depois de fechar. Fechada, a rodada de novo.
+  const again = useCallback(() => { if (prefsRef.current.auto) void current.current?.syncNow() }, [])
+  const { held, open } = useHeldWorld(supported, status, again)
+  const heldRef = useRef<HeldWorld | null>(held)
+  heldRef.current = held
 
   const shell = useCallback((): Promise<SyncShell> => (shellRef.current ??= platform.syncShell!()), [platform])
   const settle = (value: SyncService | null) => { for (const resolve of waiters.current.splice(0)) resolve(value) }
@@ -98,7 +107,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       try {
         const [syncShell, version] = await Promise.all([shell(), platform.appVersion?.().catch(() => "") ?? Promise.resolve("")])
         const options = prefsRef.current
-        const service = await SyncService.open(syncShell, { app: version || "navegador", includeWorlds: options.includeWorlds, auto: options.auto, vpn: options.vpn })
+        const busy = (path: string) => { const world = heldRef.current; return world !== null && path.startsWith(world.folder) }
+        const service = await SyncService.open(syncShell, { app: version || "navegador", includeWorlds: options.includeWorlds, auto: options.auto, vpn: options.vpn, busy })
         if (cancelled) { await service.close(); return }
         opened = service
         current.current = service
@@ -161,7 +171,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(SYNC_LINK_EVENT, listener)
   }, [pairLink, toast])
 
-  const value = useMemo<SyncState>(() => ({ supported, service, status, prefs, setPref, error, start, pairLink }), [supported, service, status, prefs, setPref, error, start, pairLink])
+  const openWorld = open ? held : null
+  const value = useMemo<SyncState>(() => ({ supported, service, status, prefs, setPref, error, start, pairLink, openWorld }), [supported, service, status, prefs, setPref, error, start, pairLink, openWorld])
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>
 }
 
@@ -174,6 +185,7 @@ const OUTSIDE: SyncState = {
   error: null,
   start: () => Promise.resolve(null),
   pairLink: () => Promise.reject(new Error("A sincronização não está disponível aqui.")),
+  openWorld: null,
 }
 
 /** Fora do provedor (telas isoladas nos testes, janela de nota extra), a sincronização simplesmente não existe. */
