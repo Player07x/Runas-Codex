@@ -28,14 +28,6 @@ No desktop, personalize atalhos e snippets de inserção. No celular, a barra de
 
 A Agenda reúne eventos, lembretes e tarefas. Lembretes funcionam enquanto o app está aberto ou na bandeja; a opção de iniciar com o sistema ainda está em preparação. A seção também abre as configurações do formato Tasks.
 
-### Sala do VTT
-
-Abra suas mesas para configurar o acesso da sala. O endereço e o código só existem enquanto uma sala estiver aberta; a rede é usada apenas nessa sala.
-
 ### Privacidade e atualizações
 
 **Verificar atualizações** consulta as versões publicadas e instala a nova depois de conferir a soma SHA-256; **Procurar atualizações sozinho** (ligado por padrão) faz essa consulta uma vez por dia, ao abrir, e mostra **Atualizar para …** na barra lateral. O PIN protege o acesso local quando ativado. **Enviar relatório…** monta um relatório de problema para você conferir e mandar (veja Privacidade e atualizações).
-
-### Ajuda e exemplos
-
-Leva à **Ajuda**, que tem tela própria (também na barra lateral): os tópicos, o artigo e “Nesta página” lado a lado. No tópico **Notas de exemplo e tour**, reveja o tour, acrescente as notas de exemplo que faltam ou mande para a lixeira as notas marcadas com `exemplo_runas: true`.

@@ -147,6 +147,11 @@ VTT”, “Sincronizar sozinho”), pareamento pelo QR (`runas-codex://parear?�
 lista da rede, prévia da primeira vez com backup antes, estado na barra lateral e no “Mais”. O aviso de conflitos
 ganha o provedor “Runas-Codex” com o nome do aparelho (a hora do nome está em UTC).
 
+**Maquete aprovada pelo João em 03/12:** [claude.ai/artifact/7kDdjyVEp1jwMQhxHdcNE9](https://claude.ai/artifact/7kDdjyVEp1jwMQhxHdcNE9)
+(computador, celular a 390 e 320 px, avisos de conflito e de pausa, estados da barra lateral). No mesmo dia ele pediu
+para tirar das Configurações as seções “Sala do VTT” e “Ajuda e exemplos”: só levavam a telas que já têm item próprio
+no menu principal. Sai no PR E; o endereço antigo `/config/ajuda/…` continua levando à Ajuda.
+
 ## Fora desta atualização
 
 Caixa na nuvem; mesclar sozinho edições em partes diferentes da mesma nota; sincronizar com o app do celular fechado;
