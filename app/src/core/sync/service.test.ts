@@ -317,3 +317,40 @@ describe("rodadas pela rede", () => {
     expect(peerOf(phone, NOTEBOOK)?.error).toMatch(/não respondeu/)
   })
 })
+
+describe("prévia da primeira rodada (U128)", () => {
+  it("conta pela rede sem baixar nada, avisa do Syncthing, e a primeira rodada faz o que a prévia disse", async () => {
+    const w = world()
+    const notebook = await w.device(NOTEBOOK, "Notebook", "linux", "192.168.0.11")
+    const phone = await w.device(PHONE, "Celular", "android", "192.168.0.40")
+    notebook.vault.write("Notas/Sessão 1.md", "do notebook")
+    notebook.vault.write("Notas/Igual.md", "mesmo texto")
+    notebook.vault.write("Notas/Briga.md", "versão do notebook")
+    phone.vault.write("Notas/Ideias.md", "do celular")
+    phone.vault.write("Notas/Igual.md", "mesmo texto")
+    phone.vault.write("Notas/Briga.md", "versão do celular")
+    phone.vault.write(".stfolder/syncthing-folder-1a2b.txt", "")
+    await pair(notebook, phone)
+    await settle(notebook, phone)
+    const before = phone.vault.snapshot()
+
+    const preview = await phone.service.preview(NOTEBOOK)
+    expect(preview).toMatchObject({
+      receive: { files: 1, bytes: new TextEncoder().encode("do notebook").length },
+      send: { files: 1, bytes: new TextEncoder().encode("do celular").length },
+      equal: 1,
+      conflicts: [{ path: "Notas/Briga.md", newer: "here" }],
+      trash: 0,
+      otherSync: "Syncthing",
+    })
+    expect(phone.vault.snapshot()).toEqual(before)
+    expect(peerOf(phone, NOTEBOOK)?.lastSync).toBeNull()
+    await expect(phone.service.preview(STRANGER)).rejects.toThrow(/não está pareado/)
+
+    await phone.service.firstSync(NOTEBOOK)
+    await settle(notebook, phone)
+    expect(phone.vault.text("Notas/Sessão 1.md")).toBe("do notebook")
+    expect(phone.vault.text("Notas/Briga.md")).toBe("versão do celular")
+    expect(Object.keys(phone.vault.snapshot()).filter(path => path.includes(".sync-conflict-"))).toHaveLength(1)
+  })
+})

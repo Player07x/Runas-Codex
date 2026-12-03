@@ -1,4 +1,5 @@
 import { massDeletion, planPull, type NextRecord, type SyncAction } from "./plan"
+import { latestRecords, previewPull, type SyncPreview } from "./preview"
 import { createIndex, deserializeIndex, parseWireRecord, recordsSince, scanIndex, serializeIndex, type ScanResult } from "./sync-index"
 import type { DeviceId, FileStat, SyncFile, SyncIndex, SyncProblem, SyncRecord, WireRecord } from "./types"
 
@@ -126,6 +127,19 @@ export class SyncEngine {
     return this.exclusive(() => this.pullNow(peer, options.allowMassDeletion ?? false))
   }
 
+  /** A prévia da primeira rodada (U128): pede tudo o que o par tem e conta, sem gravar nada nem avançar o “já puxei”. */
+  preview(peer: SyncPeer): Promise<SyncPreview> {
+    return this.exclusive(async () => {
+      await this.scanNow(false)
+      const { incoming } = await fetchRecords(peer, 0, null)
+      return previewPull(this.index, incoming, this.planOptions())
+    })
+  }
+
+  private planOptions() {
+    return { includeWorlds: this.options.includeWorlds, maxFileSize: this.options.maxFileSize, busy: this.options.busy }
+  }
+
   private now(): number { return this.options.now?.() ?? Date.now() }
 
   private exclusive<T>(task: () => Promise<T>): Promise<T> {
@@ -153,25 +167,9 @@ export class SyncEngine {
     if (peer.device === this.device) throw new Error("Um aparelho não sincroniza consigo mesmo.")
     await this.scanNow(false)
     const known = this.index.peers.get(peer.device)
-    let since = known?.seq ?? 0, indexId: string | null = known?.index ?? null
-    const incoming: WireRecord[] = []
-    for (let pages = 0; ; pages++) {
-      if (pages > 10_000) throw new Error("O outro aparelho mandou páginas demais.")
-      const batch = await peer.records(since, indexId)
-      if (batch.index !== indexId) incoming.length = 0 // índice novo do outro lado: a resposta já começa do zero
-      for (const raw of batch.records) {
-        const record = parseWireRecord(raw)
-        if (record) incoming.push(record)
-      }
-      since = batch.seq
-      indexId = batch.index
-      if (!batch.more) break
-    }
-
+    const { incoming, since, indexId } = await fetchRecords(peer, known?.seq ?? 0, known?.index ?? null)
     // Um caminho que mudou de novo entre uma página e outra chega duas vezes: vale o mais novo.
-    const latest = new Map<string, WireRecord>()
-    for (const record of incoming) if ((latest.get(record.path)?.seq ?? -1) < record.seq) latest.set(record.path, record)
-    const plan = planPull(this.index, [...latest.values()].sort((a, b) => a.seq - b.seq), { includeWorlds: this.options.includeWorlds, maxFileSize: this.options.maxFileSize, busy: this.options.busy })
+    const plan = planPull(this.index, latestRecords(incoming), this.planOptions())
     if (!allowMassDeletion) {
       const live = [...this.index.records.values()].filter(record => record.hash !== null).length
       const deletions = massDeletion(plan, live)
@@ -238,5 +236,22 @@ export class SyncEngine {
 
   private async save(): Promise<void> {
     await this.store.save(serializeIndex(this.index))
+  }
+}
+
+/** Todas as páginas do par desde `since`. Índice novo do outro lado: a resposta já começa do zero. */
+async function fetchRecords(peer: SyncPeer, since: number, indexId: string | null): Promise<{ incoming: WireRecord[]; since: number; indexId: string }> {
+  const incoming: WireRecord[] = []
+  for (let pages = 0; ; pages++) {
+    if (pages > 10_000) throw new Error("O outro aparelho mandou páginas demais.")
+    const batch = await peer.records(since, indexId)
+    if (batch.index !== indexId) incoming.length = 0
+    for (const raw of batch.records) {
+      const record = parseWireRecord(raw)
+      if (record) incoming.push(record)
+    }
+    since = batch.seq
+    indexId = batch.index
+    if (!batch.more) return { incoming, since, indexId }
   }
 }

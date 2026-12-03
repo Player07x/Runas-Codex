@@ -3,6 +3,7 @@ import { parseDevices, parseFolder, rememberAddress, serializeDevices, serialize
 import { SyncEngine, type SyncPeer, type SyncVault } from "./engine"
 import { commitmentOf, newNonce, newToken, PAIRING_TTL, pairedFolder, pairingCode, pairingLink, parseConfirm, parsePairStart, parsePairStartReply, parsePairState, parseReveal, systemRandom, type PairStartReply, type PairState, type RandomBytes } from "./pairing"
 import { syncPathStatus } from "./paths"
+import { otherSynchronizer, type FirstSyncPreview } from "./preview"
 import { beaconMessage, errorReply, parseBeacon, parseChanged, parseHello, parseRecordBatch, protocolProblem, routeOf, SYNC_PROTOCOL, syncErrorMessage, SyncRemoteError, syncRequests, type Hello, type IncomingRequest, type SyncIdentity, type SyncReply, type SyncResponse } from "./protocol"
 import type { RemoteFile, ShellVault, SyncShell, SyncTarget } from "./shell"
 import type { DeviceId, SyncProblem, WireRecord } from "./types"
@@ -292,6 +293,18 @@ export class SyncService {
   /** A primeira rodada com um par recém-pareado, depois da prévia e do backup (a tela do PR E manda). */
   firstSync(device: DeviceId): Promise<void> {
     return this.syncWith(device, { first: true })
+  }
+
+  /**
+   * A prévia da primeira rodada com um par (U128): conecta, pede tudo o que ele tem e conta, sem gravar nada. Diz também
+   * se este cofre já é cuidado por outro sincronizador (S5).
+   */
+  async preview(id: DeviceId): Promise<FirstSyncPreview> {
+    const device = this.devices.get(id)
+    if (!device) throw new Error("Este aparelho não está pareado.")
+    const target = await this.connect(id)
+    const [preview, files] = await Promise.all([this.engine.preview(this.remotePeer(target, device.name)), this.shell.vault.list()])
+    return { ...preview, otherSync: otherSynchronizer(files.map(file => file.path)) }
   }
 
   /** A pessoa conferiu a lista da exclusão em massa e mandou seguir. */
