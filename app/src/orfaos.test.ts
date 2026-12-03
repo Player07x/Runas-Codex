@@ -65,7 +65,9 @@ describe("arquivos órfãos", () => {
       join(APP, "vite.config.ts"),
     ]
     for (const path of importers) for (const found of importsOf(path)) used.add(found)
-    const orphans = files.filter((path) => !isTest(path) && !used.has(path)).map((path) => relative(APP, path))
+    // Núcleo entregue antes da casca que o usa (fase 1 da 1.10): sai daqui no PR que o liga ao app (PR C da 1.10).
+    const waiting = new Set(["src/core/sync/engine.ts"])
+    const orphans = files.filter((path) => !isTest(path) && !used.has(path)).map((path) => relative(APP, path)).filter((path) => !waiting.has(path))
     expect(orphans).toEqual([])
   })
 

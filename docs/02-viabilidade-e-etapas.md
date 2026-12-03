@@ -222,7 +222,8 @@ Regras que entram nos testes desde a etapa 3a:
   misto e tráfego sem TLS para a LAN.
 - **Nenhuma outra chamada de rede** no app inteiro, a não ser a consulta às releases do GitHub: o botão "Verificar
   atualizações" em Configurações (ADR 0017) e a consulta diária ao abrir, ligada por padrão e desligável em
-  Privacidade (ADR 0038). Instalar sempre depende de um clique.
+  Privacidade (ADR 0038). Instalar sempre depende de um clique. Desde a 1.10, também a sincronização entre os
+  aparelhos pareados do próprio usuário, só na rede local e na VPN pessoal, feita pela casca (ADR 0040).
 
 ## 7. Riscos e mitigação
 

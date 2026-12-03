@@ -1,0 +1,50 @@
+import { managedWorldPath, transferPath } from "../transfer/archive"
+import type { DeviceId } from "./types"
+
+/** Pasta interna das mesas (ADR 0020): a única área oculta que viaja. */
+export const WORLDS_PREFIX = ".runas/mesas/"
+
+export type SyncPathStatus = { kind: "sync"; path: string } | { kind: "skip" } | { kind: "problem"; reason: string }
+
+/**
+ * O que viaja é o mesmo que o pacote `.runas` (ADR 0020): notas, anexos e os dados das mesas. Pastas e arquivos com
+ * ponto (`.obsidian`, `.git`, `.trash`, `.runas/config.json`, `.stfolder`) ficam; nomes que quebram em outro sistema
+ * viram problema, com o motivo.
+ */
+export function syncPathStatus(path: string, includeWorlds: boolean): SyncPathStatus {
+  if (!path || path.startsWith("/") || /^[a-z]:/i.test(path) || path.includes("\\") || path.includes("\0") || path.split("/").some(part => !part || part === "." || part === ".."))
+    return { kind: "problem", reason: "Caminho fora do cofre." }
+  if (path.startsWith(WORLDS_PREFIX)) return includeWorlds && managedWorldPath(path) ? { kind: "sync", path } : { kind: "skip" }
+  if (path.split("/").some(part => part.startsWith("."))) return { kind: "skip" }
+  try {
+    const normal = transferPath(path)
+    if (normal !== path) return { kind: "problem", reason: "O nome usa uma forma de acentos que os outros sistemas gravam diferente." }
+    return { kind: "sync", path }
+  } catch (error) {
+    return { kind: "problem", reason: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+/** Os 7 primeiros caracteres do id, como o Syncthing põe no nome da cópia de conflito. */
+export const shortDevice = (device: DeviceId): string => device.slice(0, 7).toUpperCase()
+
+/**
+ * Nome da cópia de conflito, no formato que o app já reconhece (ADR 0031):
+ * `Nota.sync-conflict-AAAAMMDD-HHMMSS-APARELHO.md`. A hora é a da versão que perdeu, em UTC, para o nome sair igual
+ * em todos os aparelhos, mesmo com fusos diferentes.
+ */
+export function conflictPath(path: string, mtime: number, origin: DeviceId): string {
+  const slash = path.lastIndexOf("/") + 1
+  const folder = path.slice(0, slash), name = path.slice(slash)
+  const dot = name.lastIndexOf(".")
+  const stem = dot > 0 ? name.slice(0, dot) : name, extension = dot > 0 ? name.slice(dot) : ""
+  const at = new Date(mtime), two = (value: number) => String(value).padStart(2, "0")
+  const stamp = `${at.getUTCFullYear()}${two(at.getUTCMonth() + 1)}${two(at.getUTCDate())}-${two(at.getUTCHours())}${two(at.getUTCMinutes())}${two(at.getUTCSeconds())}`
+  return `${folder}${stem}.sync-conflict-${stamp}-${shortDevice(origin)}${extension}`
+}
+
+/**
+ * Nos dados das mesas, uma cópia de conflito viraria uma cena ou um manifesto a mais dentro da mesa. Lá, a versão que
+ * perde vai para a lixeira do cofre no aparelho que a tinha.
+ */
+export const conflictCopyAllowed = (path: string): boolean => !path.startsWith(WORLDS_PREFIX)
