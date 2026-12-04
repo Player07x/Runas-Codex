@@ -1,9 +1,10 @@
 import { addressKind, formatAddress, hostAllowed, normalizeHost, parseTypedAddress, syncAddress, typedText, type AddressOptions, type TypedAddress } from "./addresses"
 import { certificateMessage, connectFailureMessage, TYPED_ADDRESS_HELP, type ConnectionProblem, type ConnectionTest } from "./connection"
 import { addTypedAddress, MAX_MANUAL_ADDRESSES, parseDevices, parseFolder, rememberAddress, removeTypedAddress, serializeDevices, serializeFolder, type PairedDevice } from "./devices"
-import { SyncEngine, type PullOptions, type SyncPeer, type SyncVault } from "./engine"
+import { SyncEngine, type EngineMetrics, type PullOptions, type SyncPeer, type SyncVault } from "./engine"
 import { commitmentOf, newNonce, newToken, PAIRING_TTL, pairedFolder, pairingCode, pairingLink, parseConfirm, parsePairStart, parsePairStartReply, parsePairState, parseReveal, systemRandom, type PairStartReply, type PairState, type RandomBytes } from "./pairing"
 import { syncPathStatus } from "./paths"
+import { recordSyncIndexSave, recordSyncScan } from "./scan-log"
 import { otherSynchronizer, type FirstSyncPreview } from "./preview"
 import { beaconMessage, errorCode, errorReply, parseBeacon, parseChanged, parseHello, parseRecordBatch, protocolProblem, routeOf, SYNC_PORT, SYNC_PROTOCOL, syncErrorMessage, SyncRemoteError, syncRequests, type Hello, type IncomingRequest, type SyncIdentity, type SyncReply, type SyncResponse } from "./protocol"
 import type { ProbeResult, RemoteFile, ShellVault, SyncShell, SyncTarget } from "./shell"
@@ -176,7 +177,7 @@ export class SyncService {
       return service.remoteFile(peer, source)
     })
     const store = { load: () => shell.loadState("vault", "indice"), save: (text: string) => shell.saveState("vault", "indice", text) }
-    const engine = await SyncEngine.open(identity.device, vault, store, { includeWorlds: options.includeWorlds, busy: options.busy, now: options.now })
+    const engine = await SyncEngine.open(identity.device, vault, store, { includeWorlds: options.includeWorlds, busy: options.busy, now: options.now, onScan: recordSyncScan, onSave: recordSyncIndexSave })
     service = new SyncService(shell, identity, engine, devices, folder, options)
     await service.start()
     return service
@@ -194,6 +195,9 @@ export class SyncService {
       if (this.options.auto) this.track(this.syncNow())
     }
   }
+
+  /** Varreduras e gravações do índice desde que abriu (roteiros de desempenho). */
+  metrics(): EngineMetrics { return this.engine.metrics() }
 
   /** Avisa a tela a cada mudança de estado. */
   subscribe(listener: () => void): () => void {

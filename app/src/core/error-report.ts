@@ -23,6 +23,8 @@ export interface ReportContext {
   screen: string
   route: string
   errors: readonly ErrorEntry[]
+  /** 1.11 (D1): as últimas varreduras da sincronização (scan-log.ts), sem nomes de arquivo. */
+  sync?: readonly string[]
 }
 
 /** Troca caminhos que identificam a pessoa (a pasta do cofre e a pasta pessoal) por rótulos. */
@@ -79,6 +81,7 @@ export function buildReport(context: ReportContext, description: string, vaultPa
     `## Erros desta sessão (${errors.length})`,
     "",
     ...(errors.length ? errors.flatMap((error) => [`- ${time(error.at)} — ${scrubNoteNames(error.message)}`, ...(error.stack ? ["  ```", ...error.stack.split("\n").slice(0, 6).map((line) => `  ${scrubNoteNames(line)}`), "  ```"] : [])]) : ["Nenhum erro registrado desde que o app abriu."]),
+    ...(context.sync?.length ? ["", "## Sincronização: últimas varreduras", "", ...context.sync] : []),
   ]
   return sanitizeReportText(lines.join("\n"), vaultPath)
 }

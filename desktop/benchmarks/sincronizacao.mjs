@@ -7,7 +7,10 @@
 // - prévia: o parcial pede os 10 mil registros do completo e monta o plano, sem gravar nada;
 // - transferência: a primeira rodada do parcial (2 mil arquivos baixados, conferidos e publicados; 8 mil adotados);
 // - confirmação: a primeira rodada do completo (tudo igual);
-// - sem mudanças: “Sincronizar agora” sem nada novo, com a varredura das 10 mil (só tamanho e data; nada a calcular).
+// - sem mudanças: “Sincronizar agora” sem nada novo, com a varredura das 10 mil (só tamanho e data; nada a calcular);
+// - digitação (1.11, D1): ~30 s digitando numa nota do completo, em rajadas com pausas (o salvamento automático grava
+//   em cada pausa), com “Sincronizar sozinho” ligado nos dois: tarefas longas da janela, o atraso de cada tecla e
+//   quantas varreduras e gravações do índice a sincronização fez nos dois apps até o outro receber o texto.
 // Por que não as 10 mil pela rede: o ritmo das gravações em lote (U91, write-pace.ts) segura cada arquivo uns 40 ms, e
 // a transferência das 10 mil levou 470 s numa medição local, mais do que cabe no `--hold` do smoke (600 s) com folga.
 // O teto de cada número é base × fator + folga (sincronizacao-orcamento.json), como no orçamento de desempenho.
@@ -17,11 +20,65 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { cpus, tmpdir, totalmem } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { generateLargeVault } from "../../app/src/core/large-vault.ts"
-import { deliverToWindow, desktopDir, difference, launchDesktop, pairByLink, previewTiles } from "../tests/sync-e2e/harness.mjs"
+import { deliverToWindow, desktopDir, difference, launchDesktop, pairByLink, previewTiles, sleep, waitFor } from "../tests/sync-e2e/harness.mjs"
 
 const output = resolve(process.argv[2] ?? "sincronizacao-desempenho")
 const record = process.argv.includes("--record"), budgetFile = join(desktopDir, "benchmarks/sincronizacao-orcamento.json")
 const NOTES = 10_000, SHARED = 8_000, MISSING = NOTES - SHARED
+// Tetos da digitação: os tempos como os outros; as contagens (varreduras, listas, gravações) com folga de poucas rodadas.
+const TYPING_FACTORS = { digitacaoTarefasLongasMs: 3, digitacaoMaiorTarefaMs: 3, digitacaoAtrasoTeclaMs: 3, digitacaoVarreduras: 1.5, digitacaoListasCompletas: 1.5, digitacaoGravacoesIndice: 1.5 }
+const TYPING_ALLOWANCES = { digitacaoTarefasLongasMs: 1000, digitacaoMaiorTarefaMs: 300, digitacaoAtrasoTeclaMs: 200, digitacaoVarreduras: 3, digitacaoListasCompletas: 3, digitacaoGravacoesIndice: 3 }
+
+/**
+ * Digita ~30 s numa nota em modo Editar, como uma pessoa: rajadas de 8 teclas e pausas de 2,2 s (o salvamento
+ * automático grava 0,8 s depois da última tecla). Mede na janela as tarefas longas e o atraso de cada tecla (a volta do
+ * `Input.insertText` só chega depois de a janela tratar a tecla), e conta as varreduras e gravações do índice nos dois
+ * apps até o texto chegar ao disco do outro.
+ */
+async function typeInNote(app, peer, path, peerRoot) {
+  await app.js(`location.hash = "#/notas/" + encodeURIComponent(${JSON.stringify(path)}), true`)
+  await app.until("nota aberta", `document.querySelector(".editor-status") && document.querySelector(".editor-status").getAttribute("title") === ${JSON.stringify(path)}`)
+  await app.js(`(() => { const tab = [...document.querySelectorAll(".editor-bar [role=tab]")].find(item => item.textContent.includes("Editar")); if (tab) tab.click(); return true })()`)
+  await app.until("editor aberto", `Boolean(document.querySelector(".cm-content") && document.querySelector(".cm-content").cmTile && document.querySelector(".cm-content").cmTile.view)`)
+  await app.js(`(() => { const view = document.querySelector(".cm-content").cmTile.view; view.focus(); view.dispatch({ selection: { anchor: view.state.doc.length } }); return true })()`)
+  // Espera assentar o que abrir a nota disparou, para contar só a digitação.
+  await sleep(4000)
+  const metrics = target => target.js("e2e.service().metrics()")
+  const [appBefore, peerBefore] = await Promise.all([metrics(app), metrics(peer)])
+  await app.js(`(window.__longas = [], new PerformanceObserver(list => window.__longas.push(...list.getEntries().map(entry => entry.duration))).observe({ type: "longtask" }), true)`)
+  const delays = [], started = Date.now()
+  for (let burst = 0; burst < 10; burst++) {
+    for (const letter of `runas ${burst} `) {
+      const sent = performance.now()
+      await app.page.send("Input.insertText", { text: letter })
+      delays.push(performance.now() - sent)
+      await sleep(70)
+    }
+    await sleep(2200)
+  }
+  const typingMs = Date.now() - started
+  const arrived = Date.now()
+  await waitFor("o outro aparelho recebeu o texto digitado", async () => (await readFile(join(peerRoot, path), "utf8").catch(() => "")).includes("runas 9"), 60_000)
+  const arrivalMs = Date.now() - arrived
+  // O que a chegada ainda dispara (aviso de volta, varredura do outro) entra na conta.
+  await sleep(4000)
+  const [appAfter, peerAfter] = await Promise.all([metrics(app), metrics(peer)])
+  const longs = await app.js("window.__longas")
+  const delta = (after, before) => Object.fromEntries(Object.keys(after).map(key => [key, Math.round(after[key] - before[key])]))
+  const mine = delta(appAfter, appBefore), theirs = delta(peerAfter, peerBefore)
+  const sorted = delays.toSorted((a, b) => a - b)
+  return {
+    numbers: {
+      digitacaoTarefasLongasMs: Math.round(longs.reduce((sum, value) => sum + value, 0)),
+      digitacaoMaiorTarefaMs: Math.round(Math.max(0, ...longs)),
+      digitacaoAtrasoTeclaMs: Math.round(sorted.at(-1) ?? 0),
+      digitacaoVarreduras: mine.fullScans + mine.pathScans,
+      digitacaoListasCompletas: mine.fullScans,
+      digitacaoGravacoesIndice: mine.saves,
+    },
+    detail: { keys: delays.length, typingMs, arrivalAfterTypingMs: arrivalMs, longTasks: longs.length, keyP95Ms: Math.round(sorted[Math.floor(sorted.length * 0.95)] ?? 0), typist: mine, peer: theirs },
+  }
+}
 await mkdir(output, { recursive: true })
 const work = await mkdtemp(join(tmpdir(), "runas-sync-10000-"))
 const apps = []
@@ -89,16 +146,20 @@ try {
   const after = await lastOf(empty)
   if (after.error || after.last?.applied !== 0) throw Error("A rodada sem mudanças mudou algo: " + JSON.stringify({ error: after.error, last: after.last }))
 
-  const numbers = { varreduraMs: scan.ms, previaMs: preview.ms, transferenciaMs: transfer.ms, confirmacaoMs: confirm.ms, semMudancasMs: idle.ms }
+  const typing = await typeInNote(big, empty, notes[SHARED][0], roots.parcial)
+  console.log(JSON.stringify({ digitacao: typing }))
+
+  const numbers = { varreduraMs: scan.ms, previaMs: preview.ms, transferenciaMs: transfer.ms, confirmacaoMs: confirm.ms, semMudancasMs: idle.ms, ...typing.numbers }
   report = {
     numbers: Object.fromEntries(Object.entries(numbers).map(([key, value]) => [key, Math.round(value)])),
     fixture: { notes: NOTES, shared: SHARED, bytes, files: preview.value.receive.files + preview.value.equal, transferredFiles: preview.value.receive.files, transferredBytes: preview.value.receive.bytes },
     environment: { electron: (await big.js("navigator.userAgent")).match(/Electron\/([\d.]+)/)?.[1] ?? null, node: process.version, platform: process.platform, cpu: cpus()[0]?.model ?? null, cpuCount: cpus().length, ramBytes: totalmem() },
+    typing: typing.detail,
     method: "Uma execução por perfil novo; os dois apps na mesma máquina (TLS no loopback); medido na janela, pelo SyncService da tela; 8 mil notas já iguais nos dois, 2 mil transferidas.",
   }
   let regressions = []
   if (record) {
-    await writeFile(join(output, "orcamento-candidato.json"), JSON.stringify({ baseline: report.numbers, factors: { varreduraMs: 3, previaMs: 3, transferenciaMs: 2, confirmacaoMs: 3, semMudancasMs: 3 }, allowances: { varreduraMs: 3000, previaMs: 2000, transferenciaMs: 10000, confirmacaoMs: 3000, semMudancasMs: 1500 }, reference: report }, null, 2))
+    await writeFile(join(output, "orcamento-candidato.json"), JSON.stringify({ baseline: report.numbers, factors: { varreduraMs: 3, previaMs: 3, transferenciaMs: 2, confirmacaoMs: 3, semMudancasMs: 3, ...TYPING_FACTORS }, allowances: { varreduraMs: 3000, previaMs: 2000, transferenciaMs: 10000, confirmacaoMs: 3000, semMudancasMs: 1500, ...TYPING_ALLOWANCES }, reference: report }, null, 2))
   } else {
     const budget = JSON.parse(await readFile(budgetFile, "utf8"))
     regressions = Object.entries(report.numbers).flatMap(([key, value]) => {
