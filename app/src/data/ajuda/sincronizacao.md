@@ -4,7 +4,7 @@ A sincronização mantém o mesmo cofre no computador (Linux ou Windows) e no ce
 
 - Os dois aparelhos com o Runas-Codex 1.10 ou mais novo. No Android, versão 10 ou mais nova.
 - Em cada um, o cofre que vai ser sincronizado aberto e com a gravação liberada. No aparelho novo pode ser uma pasta vazia: a primeira rodada traz tudo.
-- Os dois na mesma rede (o mesmo Wi-Fi ou cabo) ou na mesma VPN pessoal (como Tailscale ou ZeroTier). Para usar a VPN, ligue **Aceitar a VPN pessoal** em **Configurações › Sincronização › Como sincroniza** nos dois.
+- Os dois na mesma rede (o mesmo Wi-Fi ou cabo) ou na mesma VPN pessoal (como Tailscale ou ZeroTier). Para o Tailscale (endereços 100.x), ligue **Aceitar a VPN pessoal** em **Configurações › Sincronização › Como sincroniza** nos dois. O ZeroTier e o WireGuard costumam usar faixas da rede local, que já valem.
 
 ### Parear dois aparelhos
 
@@ -12,6 +12,7 @@ Abra **Configurações › Sincronização › Adicionar aparelho** nos dois. De
 
 - **Pelo QR:** aponte a câmera do celular para o QR que aparece no computador. O link abre o Runas-Codex já pareando; o app não pede acesso à câmera. O QR vale uma vez, por 10 minutos, enquanto a janela estiver aberta.
 - **Pela lista:** em **Na mesma rede** aparecem os aparelhos que estão com essa mesma janela aberta. Toque em **Parear** no aparelho que quer adicionar.
+- **Pelo endereço:** para a VPN pessoal ou uma rede que não deixa os aparelhos se acharem. Cada aparelho mostra o próprio endereço nessa mesma janela (“Este aparelho: …”). Digite o do outro em **Endereço do outro aparelho**, que aceita o IP ou o nome (como `notebook.local`), com a porta se não for a 30210, e toque em **Parear**.
 
 Os dois mostram então um código de 6 dígitos. Confirme em **Os números são iguais** só se o número for o mesmo nas duas telas. Números diferentes podem querer dizer que alguém está no meio da conexão: toque em **São diferentes**, nada é pareado, e tente de novo.
 
@@ -51,6 +52,10 @@ Se uma rodada fosse mandar muitos arquivos para a lixeira (mais de 50, ou pelo m
 
 Uma mesa do VTT aberta na tela, ou com a sala ligada, só recebe as mudanças que chegaram para ela quando você sai da mesa e a sala está desligada. Enquanto isso, a linha de estado avisa qual mesa recebe ao fechar.
 
+### Endereços de um aparelho
+
+Nas opções de um aparelho pareado, em **Configurações › Sincronização**, ficam os endereços dele: o do farol (achado na rede agora), os que já responderam antes e os digitados. O app tenta nessa ordem. **Testar conexão** tenta cada um e diz o que houve: conectou, recusou a conexão (o app está fechado lá ou a porta é outra), não respondeu (firewall ou aparelho desligado) ou respondeu outro aparelho, com outro certificado. Em **Acrescentar um endereço** dá para digitar outro, como o 100.x do Tailscale; os digitados têm **Remover**.
+
 ### Segurança
 
 A conexão é cifrada (TLS 1.3) e cada aparelho tem a própria chave. Um aparelho só aceita os que você pareou e só endereços da rede local, ou da VPN pessoal quando essa opção está ligada; nunca da internet. Para tirar um aparelho, abra as opções dele em **Configurações › Sincronização** e toque em **Esquecer**. Reinstalar o app ou apagar os dados dele cria um aparelho novo: será preciso parear de novo.
@@ -60,4 +65,5 @@ A conexão é cifrada (TLS 1.3) e cada aparelho tem a própria chave. Um aparelh
 - Confira se os dois estão na mesma rede. Redes de visitante e alguns roteadores isolam os aparelhos entre si.
 - No Windows, se aparecer o aviso do firewall, permita o Runas-Codex em redes privadas.
 - Pela VPN, ligue **Aceitar a VPN pessoal** nos dois aparelhos.
-- O QR funciona mesmo quando a lista não mostra o outro aparelho, desde que um alcance o outro pela rede.
+- O QR e **Pelo endereço** funcionam mesmo quando a lista não mostra o outro aparelho, desde que um alcance o outro pela rede.
+- Num aparelho já pareado que não sincroniza, **Testar conexão** nas opções dele diz qual endereço falhou e por quê.
