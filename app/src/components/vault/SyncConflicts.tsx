@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { Archive, Check, FileWarning, GitCompare, RefreshCw } from "lucide-react"
 import { diffHunks, lineDiff, type DiffItem } from "../../core/line-diff"
+import { CONFLICT_KIND_LABEL, reviewConflict, type ConflictReview } from "../../core/sync-conflict-batch"
 import { findSyncConflicts, SYNC_PROVIDER_LABEL, syncConflictDetails, type KnownSyncDevices, type SyncConflict } from "../../core/sync-conflicts"
 import { shortDevice } from "../../core/sync/paths"
 import { syncAt } from "../../core/sync/summary"
@@ -196,10 +197,16 @@ export function SyncConflictSettings() {
 function CompareDialog({ conflict, busy, readOnly, onClose, onKeepCopy, onArchive }: { conflict: SyncConflict; busy: boolean; readOnly: boolean; onClose(): void; onKeepCopy(): void; onArchive(): void }) {
   const vault = useVault()
   const [items, setItems] = useState<DiffItem[] | null>(null)
+  const [review, setReview] = useState<ConflictReview | null>(null)
   const [error, setError] = useState("")
   useEffect(() => {
     vault.platform.readTexts([conflict.originalPath, conflict.path]).then(
-      (texts) => setItems(diffHunks(lineDiff(texts[conflict.originalPath] ?? "", texts[conflict.path] ?? ""))),
+      (texts) => {
+        const original = texts[conflict.originalPath] ?? "", copy = texts[conflict.path] ?? ""
+        setItems(diffHunks(lineDiff(original, copy)))
+        // O tipo do conflito (1.11): diz se são iguais de verdade, se uma contém a outra ou se dá para juntar.
+        setReview(reviewConflict(conflict.path, { originalExists: true, original, copy, copyTime: 0, originalTime: 0 }))
+      },
       (reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)),
     )
   }, [vault.platform, conflict])
@@ -220,6 +227,7 @@ function CompareDialog({ conflict, busy, readOnly, onClose, onKeepCopy, onArchiv
         <span className="sync-key added">+ só na cópia</span>
         {items && <span>{changes === 0 ? "As duas versões têm o mesmo texto." : `${changes} ${changes === 1 ? "linha diferente" : "linhas diferentes"}.`}</span>}
       </p>
+      {review && <p className="small sync-review"><strong>{CONFLICT_KIND_LABEL[review.kind].title}:</strong> {review.detail}.</p>}
       {error && <p role="alert" className="query-error">{error}</p>}
       {!items && !error && <p className="small muted">Lendo as duas versões…</p>}
       {items && (
