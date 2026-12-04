@@ -38,6 +38,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   { id: "acessibilidade", title: "Acessibilidade e aparência", group: "Arquivos e sistema", summary: "Tema, tamanho do texto, fonte para leitura, contraste alto, movimento, foco e navegação por teclado." },
   { id: "atalhos", title: "Atalhos de teclado", group: "Arquivos e sistema", summary: "Todos os atalhos do app e do editor." },
   { id: "privacidade", title: "Privacidade e atualizações", group: "Arquivos e sistema", summary: "O que fica no aparelho, o que usa a rede, como atualizar e como enviar um relatório." },
+  { id: "sincronizacao", title: "Sincronizar aparelhos", group: "Arquivos e sistema", summary: "Parear o computador e o celular, a primeira sincronização, o que viaja, conflitos, pausa e segurança." },
 ]
 
 export const helpTopic = (id: string | undefined): HelpTopic | undefined => HELP_TOPICS.find((topic) => topic.id === id)

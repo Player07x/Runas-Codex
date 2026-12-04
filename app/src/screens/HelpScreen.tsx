@@ -30,11 +30,13 @@ import configuracoes from "../data/ajuda/configuracoes.md?raw"
 import acessibilidade from "../data/ajuda/acessibilidade.md?raw"
 import atalhos from "../data/ajuda/atalhos.md?raw"
 import privacidade from "../data/ajuda/privacidade.md?raw"
+import sincronizacao from "../data/ajuda/sincronizacao.md?raw"
 import "./help.css"
 
 const BODIES: Record<HelpTopic["id"], string> = {
   comecar, cofre, celular, editor, formatadores, fichas, blocos, notas, agenda, tarefas, wiki, "wiki-tempo": wikiTempo,
   "wiki-mapas": wikiMapas, campanhas, livros, vtt, transferir, obsidian, configuracoes, acessibilidade, atalhos, privacidade,
+  sincronizacao,
 }
 
 function FormatterCatalog() {

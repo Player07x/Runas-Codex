@@ -5,5 +5,6 @@ export default defineConfig({
     include: ["tests/**/*.test.ts"],
     environment: "node",
     globals: true,
+    globalSetup: ["tests/electron-binario.setup.ts"],
   },
 })

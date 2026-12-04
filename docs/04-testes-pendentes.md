@@ -2986,3 +2986,13 @@ precisa de rede de verdade, de aparelhos físicos ou de olhos na tela.
 - [ ] Fechar o app num aparelho e abrir de novo: o outro volta a mostrá-lo como disponível e a próxima edição
   atravessa. Se ficar o aviso “… não respondeu” até a próxima mudança, anotar quanto tempo durou (o farol do mesmo
   endereço não pede uma rodada nova por 3 min).
+
+## Versão 1.10.0
+
+- [ ] Com a 1.9.1 instalada, o aviso “Atualizar para 1.10.0” aparece na barra lateral (ou pelo botão “Verificar
+  atualizações”), e a atualização termina com a 1.10.0 em Configurações › Privacidade e atualizações. No Android,
+  o APK novo instala por cima do antigo e o cofre continua aberto.
+- [ ] Configurações sem as seções “Sala do VTT” e “Ajuda e exemplos”; Ajuda › “Sincronizar aparelhos” abre e os
+  nomes dos botões citados batem com a tela.
+- [ ] Conferir na 1.10.0 instalada, nos aparelhos de verdade, as seções “Sincronização 1.10” e “Atualização 1.10” acima
+  (telas, conflitos e pausa, Android, desktop, endereço digitado e “Testar conexão”, e o roteiro do H à mão).

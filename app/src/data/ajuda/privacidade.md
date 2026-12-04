@@ -6,7 +6,11 @@ O cofre é uma pasta no computador ou no armazenamento escolhido no Android. Tem
 
 ### Quando a rede é usada
 
-O app não envia notas, anexos ou estatísticas. A rede só é aberta em dois casos: quando você abre uma sala do VTT para conectar jogadores e para saber se há versão nova (uma vez por dia, ao abrir, se **Procurar atualizações sozinho** estiver ligado, e quando você toca em **Verificar atualizações**). A sala transmite apenas o estado necessário do jogo aos participantes autorizados; o endereço e o código aparecem enquanto a sala está aberta.
+O app não envia notas, anexos ou estatísticas para fora dos seus aparelhos. A rede só é aberta em três casos: quando você abre uma sala do VTT para conectar jogadores, quando sincroniza o cofre com aparelhos que você pareou e para saber se há versão nova (uma vez por dia, ao abrir, se **Procurar atualizações sozinho** estiver ligado, e quando você toca em **Verificar atualizações**). A sala transmite apenas o estado necessário do jogo aos participantes autorizados; o endereço e o código aparecem enquanto a sala está aberta.
+
+### Sincronização entre aparelhos
+
+Com um aparelho pareado em **Configurações › Sincronização**, o app conversa com ele direto, cifrado (TLS 1.3), e só aceita endereços da rede local (ou da VPN pessoal, se **Aceitar a VPN pessoal** estiver ligado); nunca da internet, e sem passar por nenhum servidor. Enquanto houver aparelho pareado, ou com **Adicionar aparelho** aberto, o app escuta na rede local e avisa os outros aparelhos que está ali; o nome do aparelho só vai nesse aviso com **Adicionar aparelho** aberto. Sem nenhum aparelho pareado, nada disso acontece. Os detalhes estão na página **Sincronizar aparelhos**, nesta Ajuda.
 
 ### Atualizações
 
