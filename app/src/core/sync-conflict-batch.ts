@@ -141,10 +141,13 @@ const quote = (lines: string[]) => lines.map((line) => (line ? `> ${line}` : ">"
 function conflictCallout(original: string[], copy: string[], labels: { original: string; copy: string }): string[] {
   return [
     "> [!conflito] Os dois aparelhos mudaram este trecho",
+    // O nome de cada lado num parágrafo próprio: colado na linha seguinte, viraria uma linha só no leitor.
     `> **${labels.original}:**`,
+    ">",
     ...quote(original),
     ">",
     `> **${labels.copy}:**`,
+    ">",
     ...quote(copy),
   ]
 }

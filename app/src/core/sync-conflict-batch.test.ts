@@ -70,7 +70,7 @@ describe("mesclar", () => {
 
   it("deixa o trecho mudado dos dois lados duas vezes, num aviso [!conflito] com o nome do aparelho", () => {
     expect(mesclar("# T\nantes\nPC\ndepois\n", "# T\nantes\nCelular\n\nmais\ndepois\nfim\n", { labels })).toBe(
-      "# T\nantes\n> [!conflito] Os dois aparelhos mudaram este trecho\n> **Original:**\n> PC\n>\n> **Cópia do aparelho Celular:**\n> Celular\n>\n> mais\ndepois\nfim\n",
+      "# T\nantes\n> [!conflito] Os dois aparelhos mudaram este trecho\n> **Original:**\n>\n> PC\n>\n> **Cópia do aparelho Celular:**\n>\n> Celular\n>\n> mais\ndepois\nfim\n",
     )
   })
 
