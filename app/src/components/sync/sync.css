@@ -76,3 +76,24 @@
 @media (max-width: 640px) { .sync-pause-banner { padding: 8px 12px 0; } }
 .sync-pause-details > summary { gap: 6px; font-weight: 650; color: var(--cyan); }
 .sync-pause-details[open] .sync-chevron { transform: rotate(90deg); }
+
+/* U130 — endereços de um par (“Testar conexão”, acrescentar, remover) e “Pelo endereço” no pareamento. */
+.sync-addresses { display: grid; gap: 10px; min-width: 0; }
+.sync-addresses-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.sync-addresses-head > div { display: grid; gap: 2px; min-width: min(100%, 18rem); flex: 1 1 18rem; }
+.sync-address-list { display: grid; gap: 0; padding: 0; margin: 0; list-style: none; }
+.sync-address-list > li { display: grid; gap: 4px; padding: 8px 0; border-top: 1px solid var(--line); min-width: 0; }
+.sync-address-list > li:first-child { border-top: 0; padding-top: 0; }
+.sync-address-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.sync-address-line code { font-family: var(--font-mono); font-size: calc(13px * var(--font-scale, 1)); overflow-wrap: anywhere; min-width: 0; }
+.sync-address-line .btn { margin-left: auto; }
+.sync-address-result { display: flex; align-items: flex-start; gap: 6px; font-size: calc(13px * var(--font-scale, 1)); }
+.sync-address-result > svg { flex: none; margin-top: 2px; }
+.sync-address-result.ok > svg { color: var(--green); }
+.sync-address-result.err > svg { color: var(--red); }
+.sync-address-input { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.sync-address-input .input { flex: 1 1 12rem; min-width: 0; }
+.sync-own-addresses { font-family: var(--font-mono); overflow-wrap: anywhere; }
+@media (pointer: coarse) {
+  .sync-address-line .btn, .sync-address-input .btn, .sync-addresses-head .btn { min-height: 44px; }
+}

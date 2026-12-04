@@ -257,4 +257,8 @@ bridge.sync = {
   },
 }
 
+// 1.10 (U130): “Testar conexão” e parear digitando o endereço do outro aparelho.
+bridge.sync.probe = (address) => invoke(IPC.syncProbe, address)
+bridge.sync.resolve = (name) => invoke(IPC.syncResolve, name)
+
 contextBridge.exposeInMainWorld("runasCodex", bridge)

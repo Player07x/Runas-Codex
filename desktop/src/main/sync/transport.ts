@@ -7,6 +7,7 @@ import { connect, type TLSSocket } from "node:tls"
 import type { Duplex } from "node:stream"
 import { addressKind, normalizeHost, parseAddress } from "../../../../app/src/core/sync/addresses"
 import { errorReply, parseByteRange, SYNC_PORT, type ServeFile, type SyncReply, type SyncRequest, type SyncResponse } from "../../../../app/src/core/sync/protocol"
+import type { ConnectFailure, ProbeResult } from "../../../../app/src/core/sync/shell"
 import { sameVersion } from "../vault"
 import { fingerprint } from "./identity"
 
@@ -227,6 +228,17 @@ function networkError(error: unknown, address: string): Error {
 
 const retryable = (error: unknown) => ["ECONNRESET", "EPIPE"].includes((error as NodeJS.ErrnoException)?.code ?? "")
 
+/** U130: o erro de uma sonda como o núcleo entende. `connected` = o TCP abriu (o problema foi no TLS). */
+export function probeFailure(error: unknown, connected: boolean): { failure: ConnectFailure; detail?: string } {
+  const code = (error as NodeJS.ErrnoException)?.code ?? ""
+  if (code === "ECONNREFUSED") return { failure: "refused" }
+  if (code === "ETIMEDOUT") return { failure: "timeout" }
+  if (["EHOSTUNREACH", "ENETUNREACH", "ENETDOWN", "EHOSTDOWN", "EADDRNOTAVAIL"].includes(code)) return { failure: "unreachable" }
+  if (code === "EPROTO" || code.startsWith("ERR_SSL_") || code.startsWith("ERR_TLS_")) return { failure: "tls" }
+  if (["ECONNRESET", "EPIPE"].includes(code)) return { failure: connected ? "closed" : "refused" }
+  return { failure: "network", ...(code ? { detail: code } : {}) }
+}
+
 /** O cliente HTTPS deste aparelho, com um conjunto de conexões por par. */
 export class SyncClient {
   private readonly agents = new Map<string, PinnedAgent>()
@@ -297,6 +309,37 @@ export class SyncClient {
     let body: unknown = null
     try { body = bytes?.length ? JSON.parse(bytes.toString("utf8")) : null } catch { body = null }
     return { status, body: null, error: { status, body }, abort: () => outgoing.destroy() }
+  }
+
+  /**
+   * U130: abre a conexão TLS 1.3 com `address` só para ler a impressão digital do certificado do outro lado e fecha,
+   * sem mandar nenhum byte de pedido. Não fixa nada (o núcleo compara, ou autentica pelo código de 6 dígitos). O tempo
+   * de conectar vale para o TCP e o TLS juntos. Nunca lança.
+   */
+  probe(address: string): Promise<ProbeResult> {
+    const parsed = parseAddress(address)
+    if (!parsed || !privateHost(parsed.host)) return Promise.resolve({ ok: false, failure: "address" })
+    return new Promise(resolve => {
+      let connected = false, settled = false
+      const socket = connect({ host: parsed.host, port: parsed.port, key: this.credentials.key, cert: this.credentials.cert, minVersion: "TLSv1.3", maxVersion: "TLSv1.3", rejectUnauthorized: false })
+      const finish = (result: ProbeResult) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        socket.on("error", () => undefined)
+        socket.destroy()
+        resolve(result)
+      }
+      // TCP aberto e TLS mudo: outro programa na porta, que não fala TLS.
+      const timer = setTimeout(() => finish({ ok: false, failure: connected ? "tls" : "timeout" }), this.timeouts.connect)
+      socket.once("connect", () => { connected = true })
+      socket.once("secureConnect", () => {
+        const raw = socket.getPeerCertificate(true)?.raw
+        finish(raw?.length ? { ok: true, device: fingerprint(raw) } : { ok: false, failure: "tls" })
+      })
+      socket.once("error", error => finish({ ok: false, ...probeFailure(error, connected) }))
+      socket.once("close", () => finish({ ok: false, failure: connected ? "closed" : "refused" }))
+    })
   }
 
   close(): void {

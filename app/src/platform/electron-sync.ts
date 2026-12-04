@@ -84,6 +84,8 @@ export function createElectronSyncShell(bridge: SyncBridge): SyncShell {
       request: (target, request) => bridge.request(target, request),
       addresses: () => bridge.addresses(),
       timers,
+      ...(bridge.probe ? { probe: (address: string) => bridge.probe!(address) } : {}),
+      ...(bridge.resolve ? { resolve: (name: string) => bridge.resolve!(name) } : {}),
       ...(session === 0 ? { forVault: async () => make(await bridge.forVault()) } : {}),
     }
   }

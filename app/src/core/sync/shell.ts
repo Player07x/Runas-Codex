@@ -13,6 +13,18 @@ export interface SyncTarget { device: DeviceId; address: string }
 /** Um arquivo para baixar de um par: a requisição já montada (`syncRequests.file`) e o que conferir depois. */
 export interface RemoteFile extends SyncTarget { request: SyncRequest; path: string; hash: string; size: number }
 
+/**
+ * Por que a conexão com um endereço não abriu (U130), como a casca vê: `address` = fora das faixas aceitas; `refused` =
+ * nada escuta na porta; `timeout` = ninguém respondeu (firewall, aparelho desligado); `unreachable` = a rede não chega
+ * lá; `closed` = o outro lado fechou antes do certificado; `tls` = responde, mas não com TLS 1.3 (outro programa);
+ * `network` = outra falha (`detail` diz o código).
+ */
+export type ConnectFailure = "address" | "refused" | "timeout" | "unreachable" | "closed" | "tls" | "network"
+export const CONNECT_FAILURES: readonly ConnectFailure[] = ["address", "refused", "timeout", "unreachable", "closed", "tls", "network"]
+
+/** O que a sonda achou: a impressão digital do certificado de quem está no endereço, ou por que não conectou. */
+export type ProbeResult = { ok: true; device: DeviceId } | { ok: false; failure: ConnectFailure; detail?: string }
+
 /** O cofre aberto, visto pela sincronização. Mesmas regras de `SyncVault` (engine.ts), com o download pela rede. */
 export interface ShellVault {
   /** Todos os arquivos do cofre, inclusive os ocultos (o núcleo escolhe o que viaja). */
@@ -64,4 +76,12 @@ export interface SyncShell {
    * desacelera com a janela escondida na bandeja.
    */
   readonly timers?: Timers
+  /**
+   * Opcional (U130): abre a conexão TLS 1.3 com `address` só para ler a impressão digital do certificado do outro lado e
+   * fecha, sem mandar nenhum pedido. Não fixa nada: serve ao “Testar conexão” (o núcleo compara com o par) e a parear
+   * digitando o endereço, quando ainda não se sabe o id (o código de 6 dígitos autentica depois). Nunca lança.
+   */
+  probe?(address: string): Promise<ProbeResult>
+  /** Opcional (U130): os IPs de um nome (`notebook.local`, o nome na VPN), pelo resolvedor do sistema; `[]` se não achou. */
+  resolve?(name: string): Promise<string[]>
 }

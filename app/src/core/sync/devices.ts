@@ -1,4 +1,4 @@
-import { syncAddress } from "./addresses"
+import { isStoredTypedAddress, syncAddress } from "./addresses"
 import { cleanName, isFolder, type SyncIdentity, type SyncPlatformKind } from "./protocol"
 import { isDeviceId } from "./sync-index"
 import type { DeviceId } from "./types"
@@ -10,12 +10,19 @@ import type { DeviceId } from "./types"
 export interface PairedDevice extends SyncIdentity {
   /** Últimos endereços que responderam, o mais recente primeiro. */
   addresses: string[]
+  /**
+   * U130: endereços digitados pela pessoa (IP ou nome, sempre com a porta), tentados depois dos que responderam. Ficam
+   * à parte para o endereço lembrado não empurrá-los para fora; só saem quando a pessoa remove.
+   */
+  manual?: string[]
   pairedAt: number
   /** Última rodada completa; `null` = ainda não houve a primeira (ela só roda quando a pessoa manda). */
   lastSync: number | null
 }
 
 const MAX_ADDRESSES = 4
+/** Endereços digitados por par (U130). */
+export const MAX_MANUAL_ADDRESSES = 4
 
 interface StoredDevices { format: 1; devices: PairedDevice[] }
 
@@ -38,7 +45,8 @@ export function parseDevices(text: string | null): Map<DeviceId, PairedDevice> {
     if (!item || !isDeviceId(item.device) || !name || !time(item.pairedAt) || !(item.lastSync === null || time(item.lastSync))) continue
     const addresses = Array.isArray(item.addresses) ? item.addresses.filter((address): address is string => typeof address === "string" && syncAddress(address, { vpn: true }) === address).slice(0, MAX_ADDRESSES) : []
     const platform = (["linux", "windows", "mac", "android", "navegador"] as const).find(kind => kind === item.platform) ?? ("linux" satisfies SyncPlatformKind)
-    devices.set(item.device, { device: item.device, name, platform, addresses, pairedAt: item.pairedAt, lastSync: item.lastSync })
+    const manual = Array.isArray(item.manual) ? [...new Set(item.manual.filter(isStoredTypedAddress))].slice(0, MAX_MANUAL_ADDRESSES) : []
+    devices.set(item.device, { device: item.device, name, platform, addresses, ...(manual.length ? { manual } : {}), pairedAt: item.pairedAt, lastSync: item.lastSync })
   }
   return devices
 }
@@ -47,6 +55,19 @@ export function parseDevices(text: string | null): Map<DeviceId, PairedDevice> {
 export function rememberAddress(device: PairedDevice, address: string): PairedDevice {
   if (device.addresses[0] === address) return device
   return { ...device, addresses: [address, ...device.addresses.filter(item => item !== address)].slice(0, MAX_ADDRESSES) }
+}
+
+/** U130: acrescenta um endereço digitado (`typedText`). `null` se o par já tem o máximo. */
+export function addTypedAddress(device: PairedDevice, address: string): PairedDevice | null {
+  const manual = device.manual ?? []
+  if (manual.includes(address)) return device
+  if (manual.length >= MAX_MANUAL_ADDRESSES) return null
+  return { ...device, manual: [...manual, address] }
+}
+
+/** U130: tira um endereço digitado; os que responderam (`addresses`) o app esquece sozinho. */
+export function removeTypedAddress(device: PairedDevice, address: string): PairedDevice {
+  return { ...device, manual: (device.manual ?? []).filter(item => item !== address) }
 }
 
 export const serializeFolder = (folder: string): string => JSON.stringify({ format: 1, folder })

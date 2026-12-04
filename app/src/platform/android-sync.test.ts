@@ -3,7 +3,7 @@ import type { PluginListenerHandle } from "@capacitor/core"
 import { errorReply, syncRequests, type IncomingRequest, type SyncReply } from "../core/sync/protocol"
 
 vi.mock("@capacitor/core", () => ({ registerPlugin: () => ({}) }))
-import { createAndroidSyncShell, createPairLinkRelay, PAIR_LINK_EVENT, type RunasSyncPlugin } from "./android-sync"
+import { createAndroidSyncShell, createPairLinkRelay, PAIR_LINK_EVENT, probeResult, type RunasSyncPlugin } from "./android-sync"
 
 const DEVICE = "a".repeat(64)
 const FOLDER = "0123456789abcdef0123456789abcdef"
@@ -29,6 +29,8 @@ function fakePlugin() {
     keep: vi.fn(async () => undefined),
     copy: vi.fn(async () => ({ size: 3, mtime: 11 })),
     trash: vi.fn(async () => undefined),
+    probe: vi.fn(async ({ address }: { address: string }) => (address.startsWith("192.168.0.10:") ? { ok: true, device: DEVICE } : { ok: false, failure: "refused" })),
+    resolve: vi.fn(async ({ name }: { name: string }) => ({ addresses: name === "desktop.local" ? ["192.168.0.10", "fe80::1"] : [] })),
     addListener: vi.fn(async (event: string, listener: (data: never) => void): Promise<PluginListenerHandle> => {
       if (!listeners.has(event)) listeners.set(event, new Set())
       listeners.get(event)!.add(listener)
@@ -37,6 +39,27 @@ function fakePlugin() {
   }
   return { plugin: plugin as unknown as RunasSyncPlugin & typeof plugin, emit, listeners }
 }
+
+describe("sonda e nomes no Android (U130)", () => {
+  it("passa a impressão digital ou o motivo da sonda, e os IPs de um nome", async () => {
+    const { plugin } = fakePlugin()
+    const shell = createAndroidSyncShell(plugin)
+    expect(await shell.probe!("192.168.0.10:30210")).toEqual({ ok: true, device: DEVICE })
+    expect(await shell.probe!("192.168.0.11:30210")).toEqual({ ok: false, failure: "refused" })
+    expect(plugin.probe).toHaveBeenCalledWith({ address: "192.168.0.10:30210" })
+    expect(await shell.resolve!("desktop.local")).toEqual(["192.168.0.10", "fe80::1"])
+    expect(await shell.resolve!("sumiu.local")).toEqual([])
+    plugin.probe.mockRejectedValueOnce(new Error("sem rede"))
+    expect(await shell.probe!("192.168.0.10:30210")).toEqual({ ok: false, failure: "network", detail: "sem rede" })
+  })
+
+  it("confere o formato do que o plugin devolve", () => {
+    expect(probeResult({ ok: true, device: "curto" })).toEqual({ ok: false, failure: "network" })
+    expect(probeResult({ ok: false, failure: "timeout" })).toEqual({ ok: false, failure: "timeout" })
+    expect(probeResult({ ok: false, failure: "outro", detail: "x".repeat(100) })).toEqual({ ok: false, failure: "network", detail: "x".repeat(64) })
+    expect(probeResult(null)).toEqual({ ok: false, failure: "network" })
+  })
+})
 
 describe("casca da sincronização no Android", () => {
   it("leva o pedido de outro aparelho ao núcleo e devolve a resposta como JSON", async () => {

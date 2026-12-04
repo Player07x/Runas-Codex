@@ -88,6 +88,18 @@ public class SyncHttpTest {
         assertTrue(raw, raw.endsWith("\r\n\r\n{\"error\":\"not-paired\",\"protocol\":1}"));
     }
 
+    @Test public void nomeDigitadoSegueAsRegrasDoNucleo() {
+        assertTrue(SyncAddresses.isName("notebook.local"));
+        assertTrue(SyncAddresses.isName("Desktop.tail1234.ts.net."));
+        assertTrue(SyncAddresses.isName("celular"));
+        assertFalse(SyncAddresses.isName("192.168.0.12"));
+        assertFalse(SyncAddresses.isName("note book"));
+        assertFalse(SyncAddresses.isName("-notebook"));
+        assertFalse(SyncAddresses.isName("cão.local"));
+        assertFalse(SyncAddresses.isName(""));
+        assertFalse(SyncAddresses.isName(null));
+    }
+
     @Test public void soAceitaRedeLocalLoopbackEVpn() throws IOException {
         for (String ok : new String[] { "127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.0.12", "100.64.0.1", "100.127.255.254", "::1", "fd7a:115c:a1e0::1", "::ffff:192.168.1.4" }) {
             assertTrue(ok, SyncAddresses.allowed(InetAddress.getByName(ok)));
