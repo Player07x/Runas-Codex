@@ -31,6 +31,7 @@ import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -526,6 +527,52 @@ public class RunasSyncPlugin extends Plugin {
             }
             JSObject out = new JSObject();
             out.put("entries", entries);
+            c.resolve(out);
+        });
+    }
+
+    // 1.11 (D4): a última lista mandada à tela (tamanho e data por caminho), para a próxima levar só as diferenças.
+    private final Object listedLock = new Object();
+    private String listedVault = null;
+    private String listedToken = null;
+    private Map<String, long[]> listed = null;
+
+    /**
+     * Como `list`, mas pela ponte vai só o que mudou desde a lista de `since` (o número que a resposta anterior trouxe):
+     * os arquivos novos ou com tamanho ou data diferentes em `entries` e os que sumiram em `removed`. Sem `since`, com
+     * outro número ou com outro cofre aberto, vai a lista inteira e `full` é verdadeiro.
+     */
+    @PluginMethod
+    public void listChanges(PluginCall call) {
+        background(call, c -> {
+            RunasVaultPlugin plugin = vault();
+            VaultFs store = plugin.syncStore(false);
+            String identity = store.identity();
+            List<VaultStore.Entry> current = SyncDisk.list(store, plugin.syncJournal());
+            String since = c.getString("since");
+            JSObject out = new JSObject();
+            synchronized (listedLock) {
+                boolean diff = since != null && listed != null && since.equals(listedToken) && identity != null && identity.equals(listedVault);
+                Map<String, long[]> next = new HashMap<>(current.size() * 2);
+                JSONArray entries = new JSONArray();
+                for (VaultStore.Entry entry : current) {
+                    next.put(entry.path, new long[] { entry.size, entry.mtime });
+                    long[] before = diff ? listed.get(entry.path) : null;
+                    if (before != null && before[0] == entry.size && before[1] == entry.mtime) continue;
+                    JSObject item = stat(entry);
+                    item.put("path", entry.path);
+                    entries.put(item);
+                }
+                JSONArray removed = new JSONArray();
+                if (diff) for (String path : listed.keySet()) if (!next.containsKey(path)) removed.put(path);
+                listedVault = identity;
+                listed = next;
+                listedToken = UUID.randomUUID().toString();
+                out.put("token", listedToken);
+                out.put("full", !diff);
+                out.put("entries", entries);
+                out.put("removed", removed);
+            }
             c.resolve(out);
         });
     }

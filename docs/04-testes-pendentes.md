@@ -3030,3 +3030,8 @@ precisa de rede de verdade, de aparelhos físicos ou de olhos na tela.
   no pior caso, pela varredura de garantia).
 - [ ] Fechar o app logo depois de editar e abrir de novo: a rodada seguinte leva a edição ao outro aparelho, sem
   conflito nem cópia a mais.
+- [ ] No celular Android com o cofre grande: com o PC pareado, abrir o app, editar notas dos dois lados e conferir que
+  tudo chega como antes; no relatório de problema do celular, as varreduras depois da primeira levam bem menos tempo
+  que a primeira (a ponte leva só o que mudou).
+- [ ] Trocar de cofre no celular com a sincronização ligada e voltar: nada do primeiro cofre aparece no segundo e a
+  rodada seguinte não acusa exclusões.
