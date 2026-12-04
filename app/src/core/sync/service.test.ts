@@ -418,3 +418,28 @@ describe("sincronização mais leve (1.11, D2)", () => {
     expect(notebook.service.metrics().pathScans).toBeGreaterThan(0)
   })
 })
+
+describe("menos redesenhos (1.11, D3)", () => {
+  it("avisa a tela no máximo 4 vezes por segundo: a primeira mudança na hora, as outras juntas", async () => {
+    const { device } = world()
+    const notebook = await device(NOTEBOOK, "Notebook", "linux", "192.168.0.11")
+    let calls = 0
+    notebook.service.subscribe(() => { calls++ })
+    await new Promise(resolve => setTimeout(resolve, 300))
+    calls = 0
+    for (let i = 0; i < 20; i++) notebook.service.setOptions({ vpn: i % 2 === 0 })
+    expect(calls).toBe(1)
+    await new Promise(resolve => setTimeout(resolve, 300))
+    expect(calls).toBe(2)
+  })
+
+  it("diz quando o estado muda só com o tempo (par fora da rede), e nada quando não há par", async () => {
+    const { device } = world()
+    const notebook = await device(NOTEBOOK, "Notebook", "linux", "192.168.0.11"), phone = await device(PHONE, "Celular", "android", "192.168.0.40")
+    expect(notebook.service.statusChangesIn()).toBeNull()
+    await pair(notebook, phone)
+    const wait = notebook.service.statusChangesIn()
+    expect(wait).toBeGreaterThan(0)
+    expect(wait).toBeLessThanOrEqual(3 * 60_000)
+  })
+})

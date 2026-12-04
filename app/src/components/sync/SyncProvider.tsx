@@ -130,12 +130,19 @@ export function SyncProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!service) return
-    const update = () => setStatus(service.status())
+    let timer: number | undefined
+    const update = () => {
+      const next = service.status()
+      // Mesmo estado (um aviso que não mudou nada na tela): as telas não redesenham (D3).
+      setStatus((previous) => (previous && JSON.stringify(previous) === JSON.stringify(next) ? previous : next))
+      // “Fora da rede” depende do tempo: relê só quando algum par ou aparelho vai mudar sozinho.
+      window.clearTimeout(timer)
+      const wait = service.statusChangesIn()
+      timer = wait === null ? undefined : window.setTimeout(update, wait + 100)
+    }
     const stop = service.subscribe(update)
-    // “Fora da rede” depende do tempo (o farol vem a cada 30 s): relê de vez em quando.
-    const timer = window.setInterval(update, 30_000)
     update()
-    return () => { stop(); window.clearInterval(timer) }
+    return () => { stop(); window.clearTimeout(timer) }
   }, [service])
 
   // O cofre mudou (gravação do app ou de fora): a próxima varredura olha só esses caminhos (1.11, D2) e os pares ficam

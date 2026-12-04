@@ -52,6 +52,8 @@ const PERIODIC = 10 * 60_000
 /** O farol se repete a cada 30 s: sem ouvir por 3 min, o par está fora. */
 const ONLINE_FOR = 3 * 60_000
 const DISCOVERED_FOR = 90_000
+/** A tela é avisada no máximo 4 vezes por segundo (1.11, D3): a primeira mudança na hora, as outras juntas no fim. */
+const EMIT_EVERY = 250
 
 export interface PeerStatus extends PairedDevice {
   online: boolean
@@ -158,6 +160,9 @@ export class SyncService {
   private readonly pullTimers = new Map<DeviceId, unknown>()
   private readonly background = new Set<Promise<unknown>>()
   private readonly listeners = new Set<() => void>()
+  /** Relógio da janela, não o da casca: é só para a tela, e o da casca no desktop passa pelo processo principal. */
+  private emitTimer: ReturnType<typeof setTimeout> | null = null
+  private emittedAt = -Infinity
   private vaultTimer: unknown = null
   /** Quando chegou a primeira mudança ainda não varrida (para não esperar mais que `VAULT_MAX_WAIT`). */
   private vaultSince: number | null = null
@@ -216,7 +221,27 @@ export class SyncService {
   }
 
   private emit(): void {
+    if (this.emitTimer !== null || this.closed) return
+    const wait = this.emittedAt + EMIT_EVERY - Date.now()
+    if (wait <= 0) { this.fire(); return }
+    this.emitTimer = setTimeout(() => { this.emitTimer = null; this.fire() }, wait)
+  }
+
+  private fire(): void {
+    this.emittedAt = Date.now()
     for (const listener of this.listeners) listener()
+  }
+
+  /**
+   * Em quantos ms `status()` muda só com o passar do tempo (um par fica “fora da rede”, um aparelho sai da lista do
+   * pareamento); `null` se nada vai mudar sozinho. A tela relê nessa hora, em vez de consultar de tempos em tempos.
+   */
+  statusChangesIn(): number | null {
+    const now = this.now()
+    let next = Infinity
+    for (const [id, live] of this.live) if (this.devices.has(id) && live.seen + ONLINE_FOR > now) next = Math.min(next, live.seen + ONLINE_FOR)
+    for (const item of this.discovered.values()) if (item.seen + DISCOVERED_FOR > now) next = Math.min(next, item.seen + DISCOVERED_FOR)
+    return next === Infinity ? null : next - now
   }
 
   status(): SyncStatus {
@@ -657,17 +682,22 @@ export class SyncService {
     const beacon = parseBeacon(text, host, this.addressOptions)
     if (!beacon || beacon.device === this.identity.device || this.closed) return
     const now = this.now()
+    // O farol se repete a cada 30 s: a tela só é avisada quando algo que ela mostra muda (D3).
+    let shown = false
     if (this.devices.has(beacon.device)) {
       const before = this.live.get(beacon.device)
       this.live.set(beacon.device, { address: beacon.address, seen: now })
       // Voltou à rede ou mudou de endereço: uma rodada para pôr em dia.
-      if (this.options.auto && (!before || before.address !== beacon.address || now - before.seen >= ONLINE_FOR)) this.schedulePull(beacon.device)
+      shown = !before || before.address !== beacon.address || now - before.seen >= ONLINE_FOR
+      if (this.options.auto && shown) this.schedulePull(beacon.device)
     } else if (beacon.pairing && beacon.name && beacon.platform) {
+      const before = this.discovered.get(beacon.device)
+      shown = !before || before.name !== beacon.name || before.platform !== beacon.platform || before.address !== beacon.address || now - before.seen >= DISCOVERED_FOR
       this.discovered.set(beacon.device, { device: beacon.device, name: beacon.name, platform: beacon.platform, address: beacon.address, seen: now })
     } else {
-      this.discovered.delete(beacon.device)
+      shown = this.discovered.delete(beacon.device)
     }
-    this.emit()
+    if (shown) this.emit()
   }
 
   private async announce(): Promise<void> {
@@ -1014,6 +1044,8 @@ export class SyncService {
     for (const timer of [this.vaultTimer, this.saveTimer, this.periodic, this.host?.timer, ...this.pullTimers.values()]) if (timer !== null && timer !== undefined) this.timers.clear(timer)
     this.pullTimers.clear()
     this.vaultTimer = this.saveTimer = null
+    if (this.emitTimer !== null) clearTimeout(this.emitTimer)
+    this.emitTimer = null
     this.stopBeacon?.()
     this.listeners.clear()
     await Promise.allSettled([...this.running.values()])
