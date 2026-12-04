@@ -2,7 +2,8 @@ name: Lançar versão
 
 # ADR 0025: cria a tag v<versão do package.json> no commit atual da main e roda o workflow Release nela. Existe porque
 # as sessões do agente na nuvem não conseguem enviar tags; continua valendo enviar a tag à mão. Recusa se a versão não
-# subir, se os quatro package.json não concordarem, se faltar a nota da versão ou se o CI desse commit não estiver verde.
+# subir, se os quatro package.json não concordarem, se faltar a nota da versão ou se o CI ou a auditoria de dependências
+# desse commit não estiverem verdes.
 # A tag criada aqui não dispara o Release sozinha (eventos do GITHUB_TOKEN não disparam workflows), por isso o passo
 # final o chama com workflow_dispatch na própria tag; o Release publica igual a uma tag enviada à mão.
 on:
@@ -45,6 +46,9 @@ jobs:
           if [ ! -f "docs/releases/$tag.md" ]; then echo "::error::Faltam as notas em docs/releases/$tag.md."; exit 1; fi
           ci="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --json conclusion --jq '.[0].conclusion')"
           if [ "$ci" != "success" ]; then echo "::error::O CI deste commit não está verde (${ci:-sem execução}); espere ele terminar."; exit 1; fi
+          # A auditoria saiu do CI (auditoria.yml): vale a execução mais recente neste commit, que pode ser a diária.
+          auditoria="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow auditoria.yml --commit "$GITHUB_SHA" --json conclusion --jq '.[0].conclusion')"
+          if [ "$auditoria" != "success" ]; then echo "::error::A auditoria de dependências deste commit não está verde (${auditoria:-sem execução}); veja o workflow Auditoria de dependências."; exit 1; fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Criar a tag e rodar o Release
