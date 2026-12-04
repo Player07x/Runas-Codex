@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(RunasVaultPlugin.class);
         registerPlugin(dev.runas.codex.updates.RunasUpdatesPlugin.class);
         registerPlugin(dev.runas.codex.room.RunasRoomPlugin.class);
+        registerPlugin(dev.runas.codex.sync.RunasSyncPlugin.class);
         super.onCreate(savedInstanceState);
         registerBackNavigation();
     }

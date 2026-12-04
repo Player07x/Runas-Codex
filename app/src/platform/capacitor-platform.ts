@@ -3,6 +3,7 @@ import { toBase64 } from "../core/binary-chunks"
 export { toBase64, fromBase64 } from "../core/binary-chunks"
 import { createAndroidVttApi } from "./android-room"
 import { createAndroidUpdates } from "./android-updates"
+import { createAndroidSyncShell } from "./android-sync"
 import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core"
 import type { BackupInfo, Platform, RoomHostInfo, VaultEntry, VaultInfo, WriteCheck } from "./platform"
 import { onAndroidReminderOpen, scheduleOnAndroid } from "./reminders"
@@ -174,6 +175,8 @@ export function createCapacitorPlatform(): Platform {
     checkWrite: () => RunasVault.checkWrite(),
     writeBinaryStream: async (path, size, expected, produce, managed) => rememberEntry(await binary.writeStream(path, size, expected, produce, managed)),
     readBinaryStream: binary.readStream,
+    // 1.10 (U127, ADR 0040): a casca da sincronização com os aparelhos pareados (plugin `RunasSync`).
+    syncShell: async () => createAndroidSyncShell(),
   }
   result.vtt = createAndroidVttApi(result)
   return result

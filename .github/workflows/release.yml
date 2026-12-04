@@ -552,6 +552,28 @@ jobs:
             mobile/android/app/build/reports/tests
           if-no-files-found: warn
           retention-days: 14
+      - name: Casca da sincronização (1.10, U127) com um par em Node
+        # TLS 1.3 mútuo com a chave do AndroidKeyStore, download retomado e publicado, mesas na lixeira, servidor com
+        # Range, serviço em primeiro plano e o link runas://parear, contra um par em Node com o fio do desktop.
+        run: |
+          adb shell am force-stop dev.runas.codex
+          adb shell appops set --uid dev.runas.codex MANAGE_EXTERNAL_STORAGE allow
+          adb shell am start -n dev.runas.codex/.MainActivity --es runasVault /sdcard/Documents/cofre-smoke --ez runasWritable true
+          bash mobile/tests/android-devtools.sh
+          node mobile/tests/sync-shell.cdp.mjs http://127.0.0.1:9224 /tmp/runas-android-sync
+      - name: Guardar o resultado da sincronização no Android
+        if: always()
+        run: |
+          mkdir -p /tmp/runas-android-sync
+          adb logcat -d > /tmp/runas-android-sync/logcat.txt 2>&1 || true
+          rm -f /tmp/runas-android-sync/par-key.pem
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Runas-Codex-android-sincronizacao
+          path: /tmp/runas-android-sync
+          if-no-files-found: warn
+          retention-days: 14
 
 # beta.5: somente desktop, conforme .github/release-targets.json e pedido do dono.
 
