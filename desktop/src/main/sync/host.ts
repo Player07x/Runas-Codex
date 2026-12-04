@@ -207,7 +207,9 @@ export class SyncHost {
   }
 
   addresses(): string[] {
-    return localAddresses()
+    // Servidor preso a um endereço (o loopback do `--smoke`): o QR leva esse, o único em que alguém conecta.
+    const host = this.options.host
+    return host && host !== "::" && host !== "0.0.0.0" ? [host] : localAddresses()
   }
 
   /** U130: quem está no endereço (a impressão digital), sem mandar pedido. */

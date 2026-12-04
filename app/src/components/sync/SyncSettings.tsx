@@ -49,6 +49,10 @@ export function SyncSettings() {
   const [busy, setBusy] = useState(false)
   const { start } = sync
   useEffect(() => { void start() }, [start])
+  // O link do QR (`runas://parear`) pareia este aparelho como convidado sem ninguém abrir “Adicionar aparelho”: a janela
+  // abre sozinha, senão o código de 6 dígitos só aparecia no outro aparelho e não havia onde confirmar.
+  const guestPairing = sync.status?.pairing?.role === "guest" && (sync.status.pairing.stage === "connecting" || sync.status.pairing.stage === "comparing")
+  useEffect(() => { if (guestPairing) setAdding(true) }, [guestPairing])
 
   if (!sync.supported) {
     return (

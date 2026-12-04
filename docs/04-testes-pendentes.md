@@ -2963,3 +2963,26 @@ precisam do Tailscale nos aparelhos.
   três casos acima (conectou, recusou, não respondeu). Este plugin só foi compilado pelo CI.
 - [ ] Outro aparelho no IP lembrado (por exemplo, o roteador deu o IP do desktop para o celular): “Testar conexão”
   diz que o certificado é de outro aparelho, e nada é sincronizado com ele.
+
+## Atualização 1.10 — H: testes de ponta a ponta da sincronização
+
+O CI agora roda dois desktops de verdade na mesma máquina (Linux e Windows), o app no emulador contra um desktop
+(cofre em acesso direto e pelo SAF) e o orçamento com 10 mil notas, tudo pelo loopback. O que segue fica de fora porque
+precisa de rede de verdade, de aparelhos físicos ou de olhos na tela.
+
+- [ ] Link do QR no aparelho convidado: abrir o `runas://parear?…` (câmera no Android, link colado no desktop) com o
+  app em outra tela. A janela “Adicionar aparelho” abre sozinha em Configurações › Sincronização e mostra o mesmo
+  código de 6 dígitos do outro aparelho, com “Os números são iguais”. Antes desta versão o código só aparecia no
+  anfitrião.
+- [ ] Notebook Linux e desktop Windows na mesma rede Wi-Fi, sem VPN: o roteiro do CI à mão (parear, primeira rodada,
+  editar, renomear e apagar dos dois lados, um conflito, apagar umas 60 notas de uma vez). A exclusão em massa pausa no
+  outro com a lista, “Manter os arquivos” devolve as notas e “Mandar para a lixeira” as põe na `.trash`.
+- [ ] Celular Android de verdade com o desktop, pela rede Wi-Fi (o CI passa pelo adb): pareamento pelo QR, primeira
+  rodada nos dois sentidos e uma edição de cada lado chegando sozinha, com o cofre em acesso direto e com o cofre
+  escolhido pelo SAF.
+- [ ] Cofre de 10 mil notas num computador mais fraco que o runner do CI: a primeira rodada termina, a interface não
+  trava durante a varredura e a rodada sem mudanças é quase instantânea. Anotar os tempos ao lado dos de
+  `desktop/benchmarks/sincronizacao-orcamento.json`.
+- [ ] Fechar o app num aparelho e abrir de novo: o outro volta a mostrá-lo como disponível e a próxima edição
+  atravessa. Se ficar o aviso “… não respondeu” até a próxima mudança, anotar quanto tempo durou (o farol do mesmo
+  endereço não pede uma rodada nova por 3 min).

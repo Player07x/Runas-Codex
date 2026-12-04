@@ -875,3 +875,117 @@ jobs:
           path: /tmp/runas-android-review
           if-no-files-found: warn
           retention-days: 14
+
+  android-sync:
+    # 1.10, U131 (ADR 0040): a sincronização de ponta a ponta entre o app no emulador e um desktop de verdade na mesma
+    # máquina (desktop/tests/sync-e2e/android.mjs): pareamento pelo link do QR, prévia, primeira rodada e uma rodada
+    # sozinha em cada sentido, com o cofre do Android em acesso direto e depois pelo SAF. O desktop do `--smoke` escuta só
+    # no loopback; os dois se acham pelo adb forward (30210) e pelo adb reverse (a porta do QR). Mesma condição do
+    # android-vault.
+    needs: targets
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && (needs.targets.outputs.android == 'true' || startsWith(github.head_ref, 'android/')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - run: npm run sync -w @runas-codex/mobile
+      - name: Habilitar depuração só no APK desta verificação
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync,writeFileSync} from 'node:fs'
+          const path='mobile/android/app/src/main/assets/capacitor.config.json'
+          const config=JSON.parse(readFileSync(path,'utf8'))
+          config.android={...config.android,webContentsDebuggingEnabled:true}
+          writeFileSync(path,JSON.stringify(config))
+          JS
+      - name: APK de teste
+        working-directory: mobile/android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Desktop para o outro lado
+        run: npm run desktop:build
+      - name: Preparar emulador Android 35
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/runas-avd"
+          mkdir -p "$ANDROID_AVD_HOME" /tmp/runas-android-sync-e2e
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          sudo chmod 666 /dev/kvm
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'system-images;android-35;google_apis;x86_64' 'emulator' 'platform-tools'
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force -n runas-sync -k 'system-images;android-35;google_apis;x86_64' --device pixel_2 --path "$ANDROID_AVD_HOME/runas-sync.avd"
+          test -f "$ANDROID_AVD_HOME/runas-sync.avd/config.ini"
+          cat > "$ANDROID_AVD_HOME/runas-sync.ini" <<EOF
+          avd.ini.encoding=UTF-8
+          path=$ANDROID_AVD_HOME/runas-sync.avd
+          target=android-35
+          EOF
+          "$ANDROID_HOME/emulator/emulator" -avd runas-sync -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -accel on > /tmp/runas-android-sync-e2e/emulator.log 2>&1 &
+          timeout 120 adb wait-for-device
+          for i in $(seq 1 120); do
+            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell input keyevent 82
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+      - name: Remover aviso de travamento do launcher do emulador
+        run: adb shell am force-stop com.google.android.apps.nexuslauncher
+      - name: Sincronizar com um desktop — cofre em acesso direto
+        run: |
+          # O armazenamento compartilhado monta um pouco depois do boot.
+          for i in $(seq 1 60); do
+            if adb shell 'mkdir -p /sdcard/Documents/cofre-sync && echo pronto > /sdcard/Documents/cofre-sync/.runas-mount-probe && rm /sdcard/Documents/cofre-sync/.runas-mount-probe'; then break; fi
+            sleep 2
+          done
+          # O FUSE pode recusar uma cópia enquanto termina de montar; repete sobre a mesma pasta, sem aninhá-la.
+          copied=false
+          for i in $(seq 1 10); do
+            if adb push desktop/tests/cofre-exemplo/. /sdcard/Documents/cofre-sync/; then copied=true; break; fi
+            sleep 2
+          done
+          test "$copied" = true
+          adb install -r mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          adb shell appops set --uid dev.runas.codex MANAGE_EXTERNAL_STORAGE allow
+          adb shell pm grant dev.runas.codex android.permission.POST_NOTIFICATIONS
+          adb shell am start -n dev.runas.codex/.MainActivity --es runasVault /sdcard/Documents/cofre-sync --ez runasWritable true
+          bash mobile/tests/android-devtools.sh
+          xvfb-run -a node desktop/tests/sync-e2e/android.mjs /tmp/runas-android-sync-e2e/direto /sdcard/Documents/cofre-sync --modo=direto --ci-no-sandbox
+      - name: Sincronizar com um desktop — cofre pelo SAF
+        run: |
+          adb shell am force-stop dev.runas.codex
+          adb shell mkdir -p /sdcard/Documents/cofre-sync-saf
+          adb push desktop/tests/cofre-exemplo/. /sdcard/Documents/cofre-sync-saf/
+          adb shell appops set --uid dev.runas.codex MANAGE_EXTERNAL_STORAGE deny
+          adb shell am start -n dev.runas.codex/.MainActivity
+          bash mobile/tests/android-devtools.sh
+          node mobile/tests/vault-saf.cdp.mjs http://127.0.0.1:9224 /tmp/runas-android-sync-e2e/saf/seletor /sdcard/Documents/cofre-sync-saf true
+          # Como no android-vault: depois do seletor, reabrir o app (o WebView volta à frente, com PID novo) também confere
+          # que a pasta do SAF e a gravação liberada sobrevivem ao fim do processo.
+          adb shell am force-stop dev.runas.codex
+          adb shell am start -n dev.runas.codex/.MainActivity
+          bash mobile/tests/android-devtools.sh
+          xvfb-run -a node desktop/tests/sync-e2e/android.mjs /tmp/runas-android-sync-e2e/saf /sdcard/Documents/cofre-sync-saf --modo=saf --ci-no-sandbox
+      - name: Registro do Android
+        if: always()
+        run: adb logcat -d > /tmp/runas-android-sync-e2e/logcat.txt 2>&1 || true
+      - name: Guardar o resultado da sincronização com o Android
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Runas-Codex-android-sincronizacao-e2e
+          path: /tmp/runas-android-sync-e2e
+          if-no-files-found: warn
+          retention-days: 14
