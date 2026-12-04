@@ -138,5 +138,19 @@
     "motivo": "node-tar: pacote .tar malicioso escapa da pasta de extração (symlinks, cabeçalhos PAX) ou trava a extração. A correção só existe na linha 8 (8.0.2, 28/11/2026), que completa as duas semanas da regra 8 em 12/12; nenhum pai pede a linha 8 ainda (electron-builder 26.18, @capacitor/cli 9 e node-gyp 13 seguem em ^7), então será um override de major, a conferir no build do desktop e do Android. Só entra nas ferramentas de build, que extraem pacotes do registro npm e os cabeçalhos do Node; não vai no app instalado (npm ls tar --omit=dev não acha nada).",
     "registrada": "2026-12-03",
     "revisarAte": "2026-12-14"
+  },
+  {
+    "aviso": "GHSA-m6qr-m48x-3xhh",
+    "pacote": "cross-spawn 7.0.6 (corrigido em 7.1.0)",
+    "motivo": "Injeção de argumento no Windows por barras invertidas antes de aspas (aviso publicado em 04/12/2026). A correção é a mesma 7.1.0 da exceção GHSA-ghv9-86vm-4v8m, que saiu em 28/11 e só completa as duas semanas da regra 8 em 12/12. Só entra nas ferramentas de build (electron-builder, CLI do Capacitor, @electron/rebuild), com comandos e argumentos do próprio projeto; não vai no app instalado. A partir de 12/12: subir para 7.1.x pelo lockfile e tirar as duas exceções.",
+    "registrada": "2026-12-04",
+    "revisarAte": "2026-12-14"
+  },
+  {
+    "aviso": "GHSA-hrxw-jjj6-2g2j",
+    "pacote": "dompurify 3.4.17 (corrigido em 3.5.0)",
+    "motivo": "Com a opção SAFE_FOR_TEMPLATES ligada, um <form> aninhado deixa uma expressão de template se remontar quando a saída é lida de novo (aviso publicado em 03/12/2026). O DOMPurify entra no app instalado pelo Mermaid (diagramas nas notas), mas nem o app nem o Mermaid ligam a SAFE_FOR_TEMPLATES (busca no código e em node_modules/mermaid/dist), então o caminho do defeito não roda. A 3.5.0 saiu em 22/11 e completa as duas semanas da regra 8 em 06/12: a partir de 06/12, subir para 3.5.x pelo lockfile (cabe na faixa do Mermaid) e tirar a exceção.",
+    "registrada": "2026-12-04",
+    "revisarAte": "2026-12-08"
   }
 ]
