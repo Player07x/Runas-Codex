@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { Copy, Download, ExternalLink, MessageSquareWarning } from "lucide-react"
 import { buildReport, issueUrl, reportRoute, reportTitle } from "../core/error-report"
+import { syncScanReport } from "../core/sync/scan-log"
 import { closeReport, installErrorLog, openReport, reportOpen, sessionErrors, subscribeErrorLog } from "../lib/error-log"
 import { useOptionalVault } from "../platform/VaultProvider"
 import { Modal, useToast } from "./ui"
@@ -43,7 +44,7 @@ function ReportDialog({ onClose }: { onClose: () => void }) {
   const [version, setVersion] = useState("versão desconhecida")
   const [description, setDescription] = useState("")
   const errors = sessionErrors()
-  const context = { version, system: systemName(platform?.kind), screen: `${window.screen.width}×${window.screen.height} (janela ${window.innerWidth}×${window.innerHeight})`, route: reportRoute(location.hash), errors }
+  const context = { version, system: systemName(platform?.kind), screen: `${window.screen.width}×${window.screen.height} (janela ${window.innerWidth}×${window.innerHeight})`, route: reportRoute(location.hash), errors, sync: syncScanReport() }
   const generated = buildReport(context, description, vault?.info?.path)
   // O texto é da pessoa: depois de mexer nele, não é mais gerado de novo.
   const [edited, setEdited] = useState<string | null>(null)
