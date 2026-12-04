@@ -7,7 +7,7 @@ import { createElectronSyncShell } from "./electron-sync"
 function fakeBridge() {
   const calls: unknown[][] = []
   let timer: ((id: number) => void) | null = null
-  let serve: ((session: number, request: IncomingRequest) => Promise<SyncReply>) | null = null
+  let serve: ((session: number, request: IncomingRequest) => Promise<SyncReply | undefined>) | null = null
   const beacons = new Set<(message: string, host: string) => void>()
   let nextSession = 0
   const record = (name: string) => async (...args: unknown[]) => { calls.push([name, ...args]) }
@@ -69,7 +69,7 @@ describe("casca da sincronização no desktop, vista da janela", () => {
     expect(fired).toEqual(["segundo"])
   })
 
-  it("entrega o pedido de um par ao serviço da sessão que ligou o servidor", async () => {
+  it("entrega o pedido de um par ao serviço da sessão que ligou o servidor e deixa as outras sessões para o dono", async () => {
     const { bridge, calls, incoming } = fakeBridge()
     const shell = createElectronSyncShell(bridge)
     const old = await shell.forVault!(), current = await shell.forVault!()
@@ -77,7 +77,10 @@ describe("casca da sincronização no desktop, vista da janela", () => {
     await current.listen(async () => ({ status: 200, body: { quem: "atual" } }))
     await old.close()
     expect(await incoming(2, request)).toEqual({ status: 200, body: { quem: "atual" } })
-    expect(await incoming(1, request)).toMatchObject({ status: 503 })
+    // A sessão fechada não é mais desta casca: ela não responde, e outro ouvinte (o `--smoke`) ou o tempo do processo
+    // principal (503) fecham o pedido. Responder 503 aqui atropelava o dono de verdade.
+    expect(await incoming(1, request)).toBeUndefined()
+    expect(await incoming(7, request)).toBeUndefined()
     expect(calls.filter(call => call[0] === "listen" || call[0] === "close")).toEqual([["listen", 1], ["listen", 2], ["close", 1]])
   })
 

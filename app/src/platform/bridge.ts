@@ -115,7 +115,11 @@ export interface SyncBridge {
   /** Liga o ouvido do farol; devolve a função que desliga. */
   onBeacon(listener: (message: string, host: string) => void): () => void
   /** Atende os pedidos que chegam dos pares (o processo principal espera a resposta). */
-  serve(handler: (session: number, request: IncomingRequest) => Promise<SyncReply>): () => void
+  /**
+   * Mais de um ouvinte pode estar ligado (a casca da tela, o `--smoke`): cada um responde só pelas sessões que são
+   * dele e devolve `undefined` para as outras. Se ninguém responder, o processo principal fecha o pedido com 503.
+   */
+  serve(handler: (session: number, request: IncomingRequest) => Promise<SyncReply | undefined>): () => void
   request(target: SyncTarget, request: SyncRequest): Promise<SyncResponse>
   addresses(): Promise<string[]>
   /** Relógio do processo principal: não desacelera com a janela escondida. */

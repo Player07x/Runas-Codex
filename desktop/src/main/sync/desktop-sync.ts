@@ -132,7 +132,8 @@ export class DesktopSync {
     const handle = (channel: string, listener: (...args: unknown[]) => unknown) => {
       ipcMain.handle(channel, (event, ...args) => {
         const window = this.options.window()
-        if (!window || event.sender !== window.webContents) throw new Error("Origem não autorizada.")
+        // Janela já destruída (o app fechando com um pedido da tela no meio): recusa sem tocar no `webContents` dela.
+        if (!window || window.isDestroyed() || event.sender !== window.webContents) throw new Error("Origem não autorizada.")
         this.attach(event.sender)
         return listener(...args)
       })

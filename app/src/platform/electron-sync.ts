@@ -1,4 +1,4 @@
-import { errorReply, type IncomingRequest, type SyncReply } from "../core/sync/protocol"
+import type { IncomingRequest, SyncReply } from "../core/sync/protocol"
 import type { Timers } from "../core/sync/service"
 import type { ShellVault, SyncShell } from "../core/sync/shell"
 import type { SyncBridge } from "./bridge"
@@ -52,9 +52,10 @@ export function createElectronSyncShell(bridge: SyncBridge): SyncShell {
     }
   }
 
-  // O pedido de um par vai ao serviço da sessão que ligou o servidor.
+  // O pedido de um par vai ao serviço da sessão que ligou o servidor. Sessão que não é desta casca fica sem resposta
+  // daqui: outro ouvinte (o `--smoke`) pode ser o dono, e a primeira resposta que chega é a que vale.
   const handlers = new Map<number, Handler>()
-  bridge.serve((session, request) => handlers.get(session)?.(request) ?? Promise.resolve(errorReply(503, "bad-request")))
+  bridge.serve((session, request) => handlers.get(session)?.(request) ?? Promise.resolve(undefined))
 
   const make = (session: number): SyncShell => {
     const vault: ShellVault = {

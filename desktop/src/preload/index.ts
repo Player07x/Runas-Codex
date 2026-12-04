@@ -235,7 +235,7 @@ bridge.sync = {
   serve: (handler) => {
     const listener = (_event: unknown, incoming: { id: number; session: number; request: Parameters<typeof handler>[1] }) => {
       void handler(incoming.session, incoming.request).then(
-        (reply) => invoke(IPC.syncReply, incoming.id, reply),
+        (reply) => (reply === undefined ? undefined : invoke(IPC.syncReply, incoming.id, reply)),
         () => invoke(IPC.syncReply, incoming.id, null),
       ).catch(() => undefined)
     }
