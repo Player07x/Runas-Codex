@@ -3014,3 +3014,9 @@ precisa de rede de verdade, de aparelhos físicos ou de olhos na tela.
   imagens fora de `Anexos/Imagens`, a lista aparece ao abrir e **Mover** reúne as imagens com os links atualizados
   (num cofre de teste ou com backup).
 - [ ] Conflitos de sincronização: as cópias cujo original sumiu continuam marcadas como tal.
+
+## 1.11.0 — sincronização mais leve
+
+- [ ] Configurações › Privacidade e atualizações › **Enviar relatório…** com a sincronização ligada e pareada: o texto
+  traz “Sincronização: últimas varreduras” com a hora, o tipo (cofre inteiro ou arquivos gravados), quantos arquivos
+  e quantos ms cada uma levou, sem nome de arquivo. Mande um desses do PC e um do celular depois de uns minutos de uso.

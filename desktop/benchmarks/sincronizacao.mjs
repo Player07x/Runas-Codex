@@ -39,7 +39,7 @@ async function typeInNote(app, peer, path, peerRoot) {
   await app.js(`location.hash = "#/notas/" + encodeURIComponent(${JSON.stringify(path)}), true`)
   await app.until("nota aberta", `document.querySelector(".editor-status") && document.querySelector(".editor-status").getAttribute("title") === ${JSON.stringify(path)}`)
   await app.js(`(() => { const tab = [...document.querySelectorAll(".editor-bar [role=tab]")].find(item => item.textContent.includes("Editar")); if (tab) tab.click(); return true })()`)
-  await app.until("editor aberto", `document.querySelector(".cm-content") && document.querySelector(".cm-content").cmTile && document.querySelector(".cm-content").cmTile.view`)
+  await app.until("editor aberto", `Boolean(document.querySelector(".cm-content") && document.querySelector(".cm-content").cmTile && document.querySelector(".cm-content").cmTile.view)`)
   await app.js(`(() => { const view = document.querySelector(".cm-content").cmTile.view; view.focus(); view.dispatch({ selection: { anchor: view.state.doc.length } }); return true })()`)
   // Espera assentar o que abrir a nota disparou, para contar só a digitação.
   await sleep(4000)
