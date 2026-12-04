@@ -3014,3 +3014,11 @@ precisa de rede de verdade, de aparelhos físicos ou de olhos na tela.
   imagens fora de `Anexos/Imagens`, a lista aparece ao abrir e **Mover** reúne as imagens com os links atualizados
   (num cofre de teste ou com backup).
 - [ ] Conflitos de sincronização: as cópias cujo original sumiu continuam marcadas como tal.
+
+## Versão 1.10.1
+
+- [ ] Atualizar da 1.10.0 para a 1.10.1 no desktop (Linux e Windows) e no Android, pelo aviso da barra lateral ou por
+  **Verificar atualizações**; Configurações mostra 1.10.1 depois de reiniciar.
+- [ ] Conferir na 1.10.1 instalada as seções “1.10.1 — atualização com a API do GitHub no limite” e “1.10.1 —
+  Configurações rápidas” acima.
+- [ ] Um diagrama Mermaid numa nota continua aparecendo igual (DOMPurify 3.5.1).
