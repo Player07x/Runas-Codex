@@ -3015,10 +3015,16 @@ precisa de rede de verdade, de aparelhos físicos ou de olhos na tela.
   (num cofre de teste ou com backup).
 - [ ] Conflitos de sincronização: as cópias cujo original sumiu continuam marcadas como tal.
 
+## 1.11.0 — sincronização mais leve
+
+- [ ] Configurações › Privacidade e atualizações › **Enviar relatório…** com a sincronização ligada e pareada: o texto
+  traz “Sincronização: últimas varreduras” com a hora, o tipo (cofre inteiro ou arquivos gravados), quantos arquivos
+  e quantos ms cada uma levou, sem nome de arquivo. Mande um desses do PC e um do celular depois de uns minutos de uso.
+
 ## Versão 1.10.1
 
 - [ ] Atualizar da 1.10.0 para a 1.10.1 no desktop (Linux e Windows) e no Android, pelo aviso da barra lateral ou por
   **Verificar atualizações**; Configurações mostra 1.10.1 depois de reiniciar.
 - [ ] Conferir na 1.10.1 instalada as seções “1.10.1 — atualização com a API do GitHub no limite” e “1.10.1 —
-  Configurações rápidas” acima.
+  Configurações rápidas” acima, e o relatório com as varreduras de “1.11.0 — sincronização mais leve” (entrou na 1.10.1).
 - [ ] Um diagrama Mermaid numa nota continua aparecendo igual (DOMPurify 3.5.1).

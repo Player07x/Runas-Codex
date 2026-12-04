@@ -4,21 +4,39 @@
     "previaMs": 358,
     "transferenciaMs": 97495,
     "confirmacaoMs": 756,
-    "semMudancasMs": 212
+    "semMudancasMs": 212,
+    "digitacaoTarefasLongasMs": 4106,
+    "digitacaoMaiorTarefaMs": 565,
+    "digitacaoAtrasoTeclaMs": 93,
+    "digitacaoVarreduras": 10,
+    "digitacaoListasCompletas": 10,
+    "digitacaoGravacoesIndice": 20
   },
   "factors": {
     "varreduraMs": 3,
     "previaMs": 3,
     "transferenciaMs": 2,
     "confirmacaoMs": 3,
-    "semMudancasMs": 3
+    "semMudancasMs": 3,
+    "digitacaoTarefasLongasMs": 3,
+    "digitacaoMaiorTarefaMs": 3,
+    "digitacaoAtrasoTeclaMs": 3,
+    "digitacaoVarreduras": 1.5,
+    "digitacaoListasCompletas": 1.5,
+    "digitacaoGravacoesIndice": 1.5
   },
   "allowances": {
     "varreduraMs": 3000,
     "previaMs": 2000,
     "transferenciaMs": 10000,
     "confirmacaoMs": 3000,
-    "semMudancasMs": 1500
+    "semMudancasMs": 1500,
+    "digitacaoTarefasLongasMs": 1000,
+    "digitacaoMaiorTarefaMs": 300,
+    "digitacaoAtrasoTeclaMs": 200,
+    "digitacaoVarreduras": 3,
+    "digitacaoListasCompletas": 3,
+    "digitacaoGravacoesIndice": 3
   },
   "reference": {
     "fixture": {
@@ -54,6 +72,46 @@
       "ramBytes": 16048451584
     },
     "method": "Maior valor de duas execuções com perfis novos (desktop/benchmarks/sincronizacao.mjs --record), dois apps na mesma máquina com TLS no loopback, medido na janela pelo SyncService da tela; 8 mil notas já iguais nos dois lados, 2 mil transferidas. Teto = base × fator + folga.",
-    "notes": "A transferência tem fator 2: o piso dela é o ritmo das gravações em lote (U91, 40 ms por arquivo depois de 20 por segundo), e o teto precisa estourar antes do --hold do smoke (600 s). Com as 10 mil notas pela rede, a transferência levou 470 s numa medição local, por isso o cofre parcial."
+    "notes": "A transferência tem fator 2: o piso dela é o ritmo das gravações em lote (U91, 40 ms por arquivo depois de 20 por segundo), e o teto precisa estourar antes do --hold do smoke (600 s). Com as 10 mil notas pela rede, a transferência levou 470 s numa medição local, por isso o cofre parcial.",
+    "typing": {
+      "numbers": {
+        "digitacaoTarefasLongasMs": 4106,
+        "digitacaoMaiorTarefaMs": 565,
+        "digitacaoAtrasoTeclaMs": 93,
+        "digitacaoVarreduras": 10,
+        "digitacaoListasCompletas": 10,
+        "digitacaoGravacoesIndice": 20
+      },
+      "detail": {
+        "keys": 80,
+        "typingMs": 28731,
+        "arrivalAfterTypingMs": 1257,
+        "longTasks": 10,
+        "keyP95Ms": 68,
+        "typist": {
+          "fullScans": 10,
+          "pathScans": 0,
+          "saves": 20,
+          "hashed": 10,
+          "scanMs": 1585
+        },
+        "peer": {
+          "fullScans": 10,
+          "pathScans": 0,
+          "saves": 10,
+          "hashed": 0,
+          "scanMs": 1562
+        }
+      },
+      "environment": {
+        "electron": "44.10.1",
+        "node": "v24.21.0",
+        "platform": "linux",
+        "cpu": "Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz",
+        "cpuCount": 8,
+        "ramBytes": 16048451584
+      },
+      "method": "1.11, D1: uma execução (sincronizacao.mjs --record) com o código da 1.10.1, antes da varredura incremental; 80 teclas em 10 rajadas com pausas de 2,2 s numa nota do cofre de 10 mil notas, “Sincronizar sozinho” ligado nos dois apps."
+    }
   }
 }
