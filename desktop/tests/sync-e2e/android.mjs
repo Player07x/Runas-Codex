@@ -40,6 +40,17 @@ function androidSnapshot(filter = () => true) {
   }
   return files
 }
+/** O WebView do app pelo DevTools; se não achar, diz o que viu (alvos, atividade na frente, PID, encaminhamentos). */
+async function connectAndroid() {
+  try {
+    return await connectDevtools(endpoint, target => target.url?.startsWith("https://localhost"))
+  } catch (error) {
+    const seen = await fetch(endpoint + "/json").then(response => response.json()).then(list => list.map(target => ({ type: target.type, url: target.url, description: target.description }))).catch(problem => "sem resposta: " + problem.message)
+    const shell = (...args) => { try { return adb(...args).trim() } catch (problem) { return "falhou: " + String(problem.message).split("\n")[0] } }
+    const front = shell("shell", "dumpsys", "activity", "activities").split("\n").filter(line => /ResumedActivity/.test(line)).map(line => line.trim()).join(" | ")
+    throw new Error(`${error.message}\nAlvos vistos: ${JSON.stringify(seen)}\nNa frente: ${front}\nPID do app: ${shell("shell", "pidof", "-s", "dev.runas.codex")}\nEncaminhamentos: ${shell("forward", "--list")}`)
+  }
+}
 const compare = (a, b) => [...new Set([...a.keys(), ...b.keys()])].filter(path => a.get(path) !== b.get(path)).sort().map(path => ({ path, desktop: a.get(path)?.slice(0, 12) ?? null, android: b.get(path)?.slice(0, 12) ?? null }))
 
 const work = await mkdtemp(join(tmpdir(), "runas-sync-android-"))
@@ -74,7 +85,7 @@ try {
   await desktop.prepare()
 
   // ---------- O Android: o app já aberto no cofre, gravável ----------
-  const page = await connectDevtools(endpoint, target => target.url?.startsWith("https://localhost"))
+  const page = await connectAndroid()
   android = driver(page, "android")
   const opened = await android.until("cofre aberto e gravável", `(() => { const vault = e2e.vault(); return vault && vault.info && vault.info.readOnly === false && vault.info })()`, 120_000)
   result.info.androidVault = opened

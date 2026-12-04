@@ -972,6 +972,11 @@ jobs:
           adb shell am start -n dev.runas.codex/.MainActivity
           bash mobile/tests/android-devtools.sh
           node mobile/tests/vault-saf.cdp.mjs http://127.0.0.1:9224 /tmp/runas-android-sync-e2e/saf/seletor /sdcard/Documents/cofre-sync-saf true
+          # Como no android-vault: depois do seletor, reabrir o app (o WebView volta à frente, com PID novo) também confere
+          # que a pasta do SAF e a gravação liberada sobrevivem ao fim do processo.
+          adb shell am force-stop dev.runas.codex
+          adb shell am start -n dev.runas.codex/.MainActivity
+          bash mobile/tests/android-devtools.sh
           xvfb-run -a node desktop/tests/sync-e2e/android.mjs /tmp/runas-android-sync-e2e/saf /sdcard/Documents/cofre-sync-saf --modo=saf --ci-no-sandbox
       - name: Registro do Android
         if: always()
