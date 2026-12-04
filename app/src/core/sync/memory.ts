@@ -1,7 +1,7 @@
 import { Sha256 } from "../transfer/sha256"
-import { formatAddress } from "./addresses"
+import { addressKind, formatAddress, parseAddress } from "./addresses"
 import { SYNC_PORT, syncErrorMessage, type IncomingRequest, type SyncIdentity, type SyncReply, type SyncRequest, type SyncResponse } from "./protocol"
-import type { RemoteFile, ShellVault, StateScope, SyncShell, SyncTarget } from "./shell"
+import type { ProbeResult, RemoteFile, ShellVault, StateScope, SyncShell, SyncTarget } from "./shell"
 import type { DeviceId, FileStat, SyncFile } from "./types"
 
 /**
@@ -133,11 +133,30 @@ export class MemorySyncNetwork {
   private readonly beacons = new Map<DeviceId, { host: string; message: string }>()
   private readonly hearing = new Set<{ host: string; listener: (message: string, host: string) => void }>()
   private readonly offline = new Set<string>()
+  /** U130: aparelhos que existem na rede (para a sonda dizer “recusou” em vez de “não respondeu”). */
+  private readonly hosts = new Set<string>()
+  /** U130: aparelhos atrás de um firewall que descarta tudo (a sonda espera e diz que não respondeu). */
+  private readonly firewalled = new Set<string>()
+  /** U130: nomes que a rede resolve (`notebook.local`, o nome na VPN). */
+  private readonly names = new Map<string, string[]>()
   /** Requisições feitas (para os testes conferirem o que passou pela rede). */
   readonly log: { from: DeviceId; to: DeviceId; path: string }[] = []
 
   shell(identity: SyncIdentity, host: string, vault: ShellVault & MemoryFiles, port = SYNC_PORT): MemorySyncShell {
+    this.hosts.add(host)
     return new MemorySyncShell(this, identity, host, vault, port)
+  }
+
+  /** Um firewall em `host` passa a descartar as conexões (ou volta a deixar). */
+  setFirewall(host: string, on: boolean): void {
+    if (on) this.firewalled.add(host)
+    else this.firewalled.delete(host)
+  }
+
+  /** O nome passa a apontar para estes IPs (lista vazia: deixa de existir). */
+  setName(name: string, hosts: string[]): void {
+    if (hosts.length) this.names.set(name.toLowerCase(), [...hosts])
+    else this.names.delete(name.toLowerCase())
   }
 
   /** Tira um aparelho da rede (ou devolve). */
@@ -171,21 +190,42 @@ export class MemorySyncNetwork {
     const entry = { host, listener }
     this.hearing.add(entry)
     // Quem começa a ouvir recebe logo os faróis que estão no ar (o próximo chegaria em até 30 s).
-    queueMicrotask(() => { for (const [, beacon] of this.beacons) if (this.hearing.has(entry) && beacon.host !== host && !this.offline.has(beacon.host) && !this.offline.has(host)) listener(beacon.message, beacon.host) })
+    queueMicrotask(() => { for (const [, beacon] of this.beacons) if (this.hearing.has(entry) && beacon.host !== host && this.carries(beacon.host, host)) listener(beacon.message, beacon.host) })
     return () => { this.hearing.delete(entry) }
   }
 
+  /** O farol vai de um aparelho a outro: os dois na rede, e nenhum só pela VPN (o Tailscale não leva broadcast). */
+  private carries(from: string, to: string): boolean {
+    return !this.offline.has(from) && !this.offline.has(to) && addressKind(from) !== "vpn" && addressKind(to) !== "vpn"
+  }
+
   private deliver(from: string, message: string): void {
-    if (this.offline.has(from)) return
-    for (const entry of [...this.hearing]) if (entry.host !== from && !this.offline.has(entry.host)) entry.listener(message, from)
+    for (const entry of [...this.hearing]) if (entry.host !== from && this.carries(from, entry.host)) entry.listener(message, from)
   }
 
   private server(from: Node, target: SyncTarget): Server {
     if (this.offline.has(from.host)) throw new Error("Sem rede neste aparelho.")
     const server = this.servers.get(target.address)
-    if (!server || this.offline.has(server.host)) throw new Error(`Ninguém respondeu em ${target.address}.`)
+    if (!server || this.offline.has(server.host) || this.firewalled.has(server.host)) throw new Error(`Ninguém respondeu em ${target.address}.`)
     if (server.device !== target.device) throw new Error("O certificado do outro aparelho não confere com o pareado.")
     return server
+  }
+
+  /**
+   * @internal A sonda (U130): quem está no endereço, sem conferir o certificado. Ninguém na rede ou com firewall: não
+   * responde; o aparelho existe mas nada escuta na porta: recusa.
+   */
+  async probe(from: Node, address: string): Promise<ProbeResult> {
+    const parsed = parseAddress(address)
+    if (!parsed) return { ok: false, failure: "address" }
+    if (this.offline.has(from.host)) return { ok: false, failure: "unreachable" }
+    if (this.offline.has(parsed.host) || this.firewalled.has(parsed.host) || !this.hosts.has(parsed.host)) return { ok: false, failure: "timeout" }
+    const server = this.servers.get(formatAddress(parsed.host, parsed.port))
+    return server ? { ok: true, device: server.device } : { ok: false, failure: "refused" }
+  }
+
+  /** @internal */ resolve(name: string): string[] {
+    return [...(this.names.get(name.toLowerCase().replace(/\.$/, "")) ?? [])]
   }
 
   /** @internal */ async request(from: Node, target: SyncTarget, request: SyncRequest): Promise<SyncResponse> {
@@ -237,6 +277,8 @@ export class MemorySyncShell implements SyncShell {
   onBeacon(listener: (message: string, host: string) => void) { return this.network.onBeacon(this.host, listener) }
   request(target: SyncTarget, request: SyncRequest) { return this.network.request({ device: this.me.device, host: this.host }, target, request) }
   async addresses() { return [this.host] }
+  probe(address: string) { return this.network.probe({ device: this.me.device, host: this.host }, address) }
+  async resolve(name: string) { return this.network.resolve(name) }
 
   /** Para criar o cofre deste aparelho antes da casca: o download passa por esta rede. */
   static fetcher(network: MemorySyncNetwork, node: { device: DeviceId; host: string }): FetchFile {

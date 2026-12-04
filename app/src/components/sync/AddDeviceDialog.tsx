@@ -5,6 +5,7 @@ import { formatCode } from "../../core/sync/pairing"
 import type { DeviceId } from "../../core/sync/types"
 import { Notice } from "../kit/Layout"
 import { Modal, useToast } from "../ui"
+import { PairByAddress } from "./SyncAddresses"
 import { useSync } from "./SyncProvider"
 import { DeviceIcon, PLATFORM_LABEL } from "./SyncSettings"
 import "./sync.css"
@@ -125,6 +126,7 @@ export function AddDeviceDialog({ onClose, onPaired }: { onClose: () => void; on
             </ul>
             <p className="tiny faint">Só aparecem aparelhos com esta tela aberta agora. Enquanto ela está aberta, este aparelho aparece como “{status.identity.name}” para eles.</p>
           </section>
+          {service.canTypeAddress && <PairByAddress own={pairing?.stage === "open" ? pairing.addresses : []} />}
         </div>
         <p className="tiny faint row"><Lock size={14} aria-hidden="true" /> A conexão é cifrada e só aceita aparelhos pareados.</p>
       </>

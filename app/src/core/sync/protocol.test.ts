@@ -11,7 +11,7 @@ const hello: Hello = { device: A, name: "Notebook", platform: "linux", protocol:
 describe("endereços da sincronização", () => {
   it("aceita rede local e loopback; a VPN só com a opção; endereço público nunca", () => {
     const kinds = Object.fromEntries(["192.168.0.12", "10.1.2.3", "172.16.0.1", "172.31.255.255", "172.32.0.1", "127.0.0.1", "100.64.0.1", "100.127.255.255", "100.128.0.1", "8.8.8.8", "::1", "fd7a:115c:a1e0::1", "2001:db8::1", "::ffff:192.168.1.5", "[fe80::1%eth0]", "999.1.1.1", "01.2.3.4", "1.2.3"].map(host => [host, addressKind(host)]))
-    expect(kinds).toEqual({ "192.168.0.12": "lan", "10.1.2.3": "lan", "172.16.0.1": "lan", "172.31.255.255": "lan", "172.32.0.1": null, "127.0.0.1": "loopback", "100.64.0.1": "vpn", "100.127.255.255": "vpn", "100.128.0.1": null, "8.8.8.8": null, "::1": "loopback", "fd7a:115c:a1e0::1": "lan", "2001:db8::1": null, "::ffff:192.168.1.5": "lan", "[fe80::1%eth0]": null, "999.1.1.1": null, "01.2.3.4": null, "1.2.3": null })
+    expect(kinds).toEqual({ "192.168.0.12": "lan", "10.1.2.3": "lan", "172.16.0.1": "lan", "172.31.255.255": "lan", "172.32.0.1": null, "127.0.0.1": "loopback", "100.64.0.1": "vpn", "100.127.255.255": "vpn", "100.128.0.1": null, "8.8.8.8": null, "::1": "loopback", "fd7a:115c:a1e0::1": "vpn", "2001:db8::1": null, "::ffff:192.168.1.5": "lan", "[fe80::1%eth0]": null, "999.1.1.1": null, "01.2.3.4": null, "1.2.3": null })
     expect(syncAddress("100.100.1.2:30210", { vpn: false })).toBeNull()
     expect(syncAddress("100.100.1.2:30210", { vpn: true })).toBe("100.100.1.2:30210")
     expect(syncAddress("[FD00::1]:30210", { vpn: false })).toBe("[fd00::1]:30210")

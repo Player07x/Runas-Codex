@@ -80,6 +80,9 @@ export const IPC = {
   syncTimerClear: "sync:timer-clear",
   /** Do processo principal para a janela: um relógio da sincronização venceu (não desacelera na bandeja). */
   syncTimer: "sync:timer",
+  /** U130: lê o certificado de quem está num endereço (“Testar conexão”, parear pelo endereço) e procura um nome. */
+  syncProbe: "sync:probe",
+  syncResolve: "sync:resolve",
 } as const
 
 export type { RunasCodexBridge } from "../../../app/src/platform/bridge"

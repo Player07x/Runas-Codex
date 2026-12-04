@@ -2942,3 +2942,24 @@ versão instalada, na mesma rede.
 - [ ] Pela VPN (Tailscale ligado nos dois e a opção da VPN ligada nos dois): com um aparelho fora da rede de casa, o
   link do QR leva também o endereço 100.x do Tailscale e o pareamento passa por ele; depois, “Sincronizar agora”
   alcança o outro. (Pelo Tailscale o farol não passa: o par é achado pelo endereço lembrado do pareamento.)
+
+## Atualização 1.10 — G: endereço digitado e “Testar conexão”
+
+Precisa do notebook Linux, do desktop Windows e do celular Android com a mesma versão instalada; os itens da VPN
+precisam do Tailscale nos aparelhos.
+
+- [ ] Pela VPN, com o celular fora do Wi-Fi de casa (dados móveis) e “Aceitar a VPN pessoal” ligada nos dois: no
+  celular, “Adicionar aparelho” › “Pelo endereço” com o 100.x que o notebook mostra. O código é o mesmo nas duas
+  telas; depois de parear, o endereço aparece como “digitado” nas opções do notebook e “Sincronizar agora” alcança.
+- [ ] O mesmo digitando o nome do MagicDNS (`notebook.<rede>.ts.net`). Com a opção da VPN desligada no celular, a tela
+  diz para ligá-la; desligada só no notebook, diz para ligar “Aceitar a VPN pessoal” no notebook.
+- [ ] Firewall do Windows bloqueando o Runas-Codex: no notebook, “Testar conexão” do desktop diz “não respondeu. Pode
+  ser um firewall bloqueando a porta 30210 em …”. Depois de permitir em rede privada, diz “Conectou”.
+- [ ] Desktop com o app fechado: “Testar conexão” diz “recusou a conexão: nada escuta nessa porta”. Desktop desligado
+  ou fora da rede: “não respondeu” ou “está fora do alcance desta rede” (depende do sistema).
+- [ ] Nomes `.local` (mDNS): `desktop.local` digitado no notebook (Avahi) e no Windows acha o aparelho; no Android,
+  onde o `.local` depende da versão, a tela diz “Não achei” quando não resolve, e o IP funciona.
+- [ ] Android: “Testar conexão” e “Pelo endereço” a partir do celular (a sonda e o nome passam pelo plugin), com os
+  três casos acima (conectou, recusou, não respondeu). Este plugin só foi compilado pelo CI.
+- [ ] Outro aparelho no IP lembrado (por exemplo, o roteador deu o IP do desktop para o celular): “Testar conexão”
+  diz que o certificado é de outro aparelho, e nada é sincronizado com ele.

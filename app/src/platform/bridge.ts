@@ -6,6 +6,7 @@ import type { SyncConflict } from "../core/sync-conflicts"
 import type { IncomingRequest, SyncIdentity, SyncReply, SyncRequest, SyncResponse } from "../core/sync/protocol"
 import type { RemoteFile, StateScope, SyncTarget } from "../core/sync/shell"
 import type { FileStat, SyncFile } from "../core/sync/types"
+import type { ProbeResult } from "../core/sync/shell"
 
 /** Esquema dos anexos do cofre na interface do desktop: `vault-file://cofre/<caminho>`. */
 export const VAULT_FILE_SCHEME = "vault-file"
@@ -126,4 +127,8 @@ export interface SyncBridge {
   setTimer(id: number, ms: number): Promise<void>
   clearTimer(id: number): Promise<void>
   onTimer(listener: (id: number) => void): () => void
+  /** U130: a impressão digital de quem está no endereço, sem mandar pedido (“Testar conexão”, parear pelo endereço). */
+  probe?(address: string): Promise<ProbeResult>
+  /** U130: os IPs de um nome digitado, pelo resolvedor do sistema. */
+  resolve?(name: string): Promise<string[]>
 }

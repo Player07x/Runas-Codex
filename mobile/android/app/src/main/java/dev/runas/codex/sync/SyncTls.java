@@ -27,6 +27,8 @@ import javax.net.ssl.X509ExtendedTrustManager;
 final class SyncTls {
     static final String[] PROTOCOLS = { "TLSv1.3" };
     private static final String ALIAS = "runas-codex";
+    /** Marca da sonda no `Trust` (nunca é uma impressão digital: tem 1 caractere). */
+    private static final String ANY_SERVER = "*";
 
     private SyncTls() {}
 
@@ -61,6 +63,14 @@ final class SyncTls {
     /** Contexto do cliente para falar com `device`: o certificado do servidor precisa ter essa impressão digital. */
     static SSLContext client(Material material, String device) throws GeneralSecurityException {
         return context(material, new Trust(device));
+    }
+
+    /**
+     * U130: contexto da sonda, que aceita o certificado de qualquer servidor para ler a impressão digital dele. Só serve
+     * a `SyncClient.probe`, que fecha a conexão sem mandar nenhum pedido; as mensagens usam sempre `client`.
+     */
+    static SSLContext probe(Material material) throws GeneralSecurityException {
+        return context(material, new Trust(ANY_SERVER));
     }
 
     private static SSLContext context(Material material, X509ExtendedTrustManager trust) throws GeneralSecurityException {
@@ -105,6 +115,7 @@ final class SyncTls {
 
         private void server(X509Certificate[] chain) throws CertificateException {
             if (pinned == null) throw new CertificateException("Este contexto só serve de servidor.");
+            if (ANY_SERVER.equals(pinned) && chain != null && chain.length > 0) return;
             if (chain == null || chain.length == 0 || !pinned.equals(fingerprint(chain[0]))) {
                 throw new CertificateException("O certificado do outro aparelho não confere com o pareado.");
             }

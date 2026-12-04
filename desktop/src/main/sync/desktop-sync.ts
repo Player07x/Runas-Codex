@@ -1,5 +1,6 @@
 import { join } from "node:path"
 import { app, ipcMain, type BrowserWindow, type WebContents } from "electron"
+import { isHostName, parseAddress } from "../../../../app/src/core/sync/addresses"
 import { parsePairingLink } from "../../../../app/src/core/sync/pairing"
 import { errorReply, isHex64, routeOf, type SyncReply, type SyncRequest } from "../../../../app/src/core/sync/protocol"
 import { SYNC_MAX_FILE, type FileStat } from "../../../../app/src/core/sync/types"
@@ -170,6 +171,14 @@ export class DesktopSync {
     handle(IPC.syncReply, (id, reply) => { if (count(id)) this.replies.get(id)?.(replyOf(reply)) })
     handle(IPC.syncRequest, (target, request) => this.sync.request(targetOf(target), requestOf(request)))
     handle(IPC.syncAddresses, () => this.sync.addresses())
+    handle(IPC.syncProbe, address => {
+      if (typeof address !== "string" || address.length > 64 || !parseAddress(address)) throw new InvalidArgument("endereço")
+      return this.sync.probe(address)
+    })
+    handle(IPC.syncResolve, name => {
+      if (typeof name !== "string" || !isHostName(name)) throw new InvalidArgument("nome")
+      return this.sync.resolve(name)
+    })
     handle(IPC.syncTimerSet, (id, ms) => {
       if (!count(id) || typeof ms !== "number" || !Number.isFinite(ms)) throw new InvalidArgument("relógio")
       this.clearTimer(id)
