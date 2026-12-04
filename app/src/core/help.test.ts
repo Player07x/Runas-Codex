@@ -5,7 +5,7 @@ import { HELP_GROUPS, HELP_TOPICS, helpHeadings, plainText, searchHelp } from ".
 
 describe("documentação da Ajuda", () => {
   it("mantém um tópico único para cada recurso documentado", () => {
-    expect(HELP_TOPICS).toHaveLength(22)
+    expect(HELP_TOPICS).toHaveLength(23)
     expect(new Set(HELP_TOPICS.map((topic) => topic.id)).size).toBe(HELP_TOPICS.length)
     expect(new Set(HELP_TOPICS.map((topic) => topic.group))).toEqual(new Set(HELP_GROUPS))
   })

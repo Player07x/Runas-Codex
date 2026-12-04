@@ -8,7 +8,9 @@ App único, **offline**, para **Windows, Linux e Android** (independente da Runa
 [ADR 0004](docs/adr/0004-independente-da-runas-suite.md)): um organizador de
 notas Markdown **compatível com o Obsidian** (links, backlinks, gráfico), **Notas**, **Agenda**, **Wiki** (com
 calendários fictícios), **Campanhas**, **Livros** e um **VTT** (Criar Sala / Entrar Sala). O único recurso online é a
-conexão com uma mesa do VTT.
+conexão com uma mesa do VTT. Desde a 1.10, o mesmo cofre também **sincroniza entre os seus aparelhos** (computador e
+celular) direto, pela rede local ou pela VPN pessoal, sem nuvem nem servidor
+([ADR 0040](docs/adr/0040-sincronizacao.md)).
 
 Fase atual: **etapas 3a, 4, 3b, 5 e 6 concluídas** (a 8, Livros, está em andamento). O módulo **Notas** cria, edita,
 renomeia (atualizando os links do cofre) e manda para a lixeira notas de um cofre compatível com o Obsidian, com
