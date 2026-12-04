@@ -15,6 +15,10 @@ final class UpdatePolicy {
     static final String REPOSITORY = "Player07x/Runas-Codex";
     static final String API = "https://api.github.com/repos/" + REPOSITORY + "/releases?per_page=20";
     static final String DOWNLOAD = "https://github.com/" + REPOSITORY + "/releases/download/";
+    /** Sem a API (limite de 60 consultas por hora por endereço, sem login): a página da release mais nova redireciona para a tag dela. */
+    static final String LATEST = "https://github.com/" + REPOSITORY + "/releases/latest";
+    static final String TAG_PAGE = "https://github.com/" + REPOSITORY + "/releases/tag/";
+    static final String TAG_PATTERN = "v?\\d+\\.\\d+\\.\\d+(?:-(?:alpha|beta|rc)\\.\\d+)?";
     static final long MAX_APK = 256L * 1024 * 1024;
     static boolean trustedDownload(String url) {
         try {
@@ -39,6 +43,24 @@ final class UpdatePolicy {
         }
         if (found == null) throw new IOException("A release não tem a soma SHA-256 deste APK.");
         return found;
+    }
+    /** A tag para onde a página da release mais nova redirecionou; recusa destino fora das páginas de versão deste repositório. */
+    static String latestTag(String location, String tagPage) throws IOException {
+        if (location == null || !location.startsWith(tagPage)) throw new IOException("A página da release mais nova não levou a uma versão.");
+        String tag = location.substring(tagPage.length());
+        if (!tag.matches(TAG_PATTERN)) throw new IOException("A página da release mais nova não levou a uma versão.");
+        return tag;
+    }
+    /** Os arquivos que têm soma no SHA256SUMS.txt, mais ele mesmo: são os anexos da release quando a API não respondeu. */
+    static java.util.List<String> sumNames(String sums) {
+        java.util.LinkedHashSet<String> names = new java.util.LinkedHashSet<>();
+        java.util.regex.Pattern line = java.util.regex.Pattern.compile("^[a-fA-F0-9]{64}\\s+\\*?([A-Za-z0-9][A-Za-z0-9._+-]*)$");
+        for (String text : sums.split("\\r?\\n")) {
+            java.util.regex.Matcher match = line.matcher(text.trim());
+            if (match.matches()) names.add(match.group(1));
+        }
+        names.add("SHA256SUMS.txt");
+        return new java.util.ArrayList<>(names);
     }
     interface Progress { void changed(long received, long total); }
     static String copy(InputStream input, OutputStream output, long size, Progress progress) throws IOException {

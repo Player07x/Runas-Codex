@@ -7,7 +7,7 @@ import { Readable } from "node:stream"
 import { pipeline } from "node:stream/promises"
 import type { ReadableStream as WebReadableStream } from "node:stream/web"
 import { installDeb } from "./deb-update"
-import { checksumFor, parseReleases, pickUpdate, RELEASES_REPO, type UpdateInfo, type UpdateInstallResult, type UpdateTarget } from "../../../app/src/core/updates"
+import { checksumFor, LATEST_PAGE, parseReleases, pickUpdate, releaseFromChecksums, RELEASES_REPO, TAG_PAGE, tagFromLatest, type Release, type UpdateInfo, type UpdateInstallResult, type UpdateTarget } from "../../../app/src/core/updates"
 
 /**
  * "Verificar atualizações" (ADR 0017): a única ida à internet fora da sala do VTT, e só quando o usuário clica. Lê as
@@ -25,10 +25,35 @@ export function updateTarget(platform = process.platform, env = process.env): Up
   return null
 }
 
-export async function checkForUpdate(current: string, target: UpdateTarget, api = RELEASES_API, fetcher: typeof fetch = fetch): Promise<UpdateInfo> {
-  const response = await fetcher(api, { headers: { accept: "application/vnd.github+json", "user-agent": `Runas-Codex/${current}` }, signal: AbortSignal.timeout(TIMEOUT_MS) })
-  if (!response.ok) throw new Error(response.status === 403 ? "O GitHub limitou as consultas por agora. Tente de novo em alguns minutos." : `O GitHub respondeu ${response.status}.`)
-  return pickUpdate(current, parseReleases(await response.json()), target)
+/** Onde procurar quando a API recusa por limite: a página da release mais nova, a das tags e a pasta dos downloads. */
+export interface UpdatePages {
+  latest: string
+  tagPage: string
+  download: string
+}
+const PAGES: UpdatePages = { latest: LATEST_PAGE, tagPage: TAG_PAGE, download: DOWNLOAD_PREFIX }
+const LIMIT_MESSAGE = "O GitHub limitou as consultas por agora. Tente de novo em alguns minutos."
+
+export async function checkForUpdate(current: string, target: UpdateTarget, api = RELEASES_API, fetcher: typeof fetch = fetch, pages = PAGES): Promise<UpdateInfo> {
+  const userAgent = `Runas-Codex/${current}`
+  const response = await fetcher(api, { headers: { accept: "application/vnd.github+json", "user-agent": userAgent }, signal: AbortSignal.timeout(TIMEOUT_MS) })
+  if (response.ok) return pickUpdate(current, parseReleases(await response.json()), target)
+  if (response.status !== 403 && response.status !== 429) throw new Error(`O GitHub respondeu ${response.status}.`)
+  // Limite da API (60 consultas por hora por endereço, sem login): a página da release mais nova não conta nele.
+  const latest = await latestFromPage(pages, fetcher, userAgent).catch(() => null)
+  if (!latest) throw new Error(LIMIT_MESSAGE)
+  return pickUpdate(current, [latest], target)
+}
+
+/** A release estável mais nova sem a API: a tag pelo redirecionamento de `releases/latest`, os arquivos pelo `SHA256SUMS.txt`. */
+async function latestFromPage(pages: UpdatePages, fetcher: typeof fetch, userAgent: string): Promise<Release> {
+  const page = await fetcher(pages.latest, { redirect: "manual", headers: { "user-agent": userAgent }, signal: AbortSignal.timeout(TIMEOUT_MS) })
+  const location = page.headers.get("location")
+  const tag = page.status >= 300 && page.status < 400 && location ? tagFromLatest(new URL(location, pages.latest).toString(), pages.tagPage) : null
+  if (!tag) throw new Error("A página da release mais nova não levou a uma versão.")
+  const sums = await fetcher(`${pages.download}${tag}/SHA256SUMS.txt`, { headers: { "user-agent": userAgent }, signal: AbortSignal.timeout(TIMEOUT_MS) })
+  if (!sums.ok) throw new Error(`Não foi possível baixar as somas (${sums.status}).`)
+  return releaseFromChecksums(tag, await sums.text(), pages.download, pages.tagPage)
 }
 
 /**

@@ -119,6 +119,44 @@ export function pickUpdate(current: string, releases: Release[], target: UpdateT
   }
 }
 
+/**
+ * Sem a API (1.10.1): sem login, a API do GitHub aceita 60 consultas por hora por endereço de internet, e redes que
+ * põem muita gente num endereço só esgotam isso. A página `releases/latest` não conta nesse limite: ela redireciona
+ * para a tag da release estável mais nova, e o `SHA256SUMS.txt` dessa release diz quais arquivos ela tem.
+ */
+export const LATEST_PAGE = `https://github.com/${RELEASES_REPO}/releases/latest`
+export const TAG_PAGE = `https://github.com/${RELEASES_REPO}/releases/tag/`
+
+/** A tag para onde `releases/latest` redirecionou; `null` se o destino não for a página de uma versão deste repositório. */
+export function tagFromLatest(location: string, tagPage = TAG_PAGE): string | null {
+  if (!location.startsWith(tagPage)) return null
+  const tag = location.slice(tagPage.length)
+  return /^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?$/.test(tag) ? tag : null
+}
+
+/**
+ * A release montada pelo `SHA256SUMS.txt` dela: cada arquivo com soma vira um anexo em `<download><tag>/<nome>`. O
+ * tamanho não vem (fica 0, e o download usa o que o servidor informa); as notas também não.
+ */
+export function releaseFromChecksums(tag: string, sums: string, download: string, tagPage = TAG_PAGE): Release {
+  const names = new Set<string>()
+  for (const line of sums.split(/\r?\n/)) {
+    const match = /^[a-f0-9]{64}\s+\*?([A-Za-z0-9][A-Za-z0-9._+-]*)$/i.exec(line.trim())
+    if (match) names.add(match[1]!)
+  }
+  names.add("SHA256SUMS.txt")
+  const version = tag.replace(/^v/, "")
+  return {
+    tag,
+    version,
+    prerelease: (parseVersion(version)?.pre.length ?? 0) > 0,
+    notes: "",
+    url: `${tagPage}${tag}`,
+    publishedAt: "",
+    assets: [...names].map((name) => ({ name, size: 0, url: `${download}${tag}/${name}` })),
+  }
+}
+
 /** A soma SHA-256 de um arquivo no `SHA256SUMS.txt` (formato do `sha256sum`). */
 export function checksumFor(sums: string, name: string): string | null {
   for (const line of sums.split(/\r?\n/)) {

@@ -15,6 +15,18 @@ public class UpdatePolicyTest {
         assertFalse(UpdatePolicy.trustedRedirect("https://exemplo.test/apk"));
         assertFalse(UpdatePolicy.trustedRedirect("http://objects.githubusercontent.com/apk"));
     }
+    @Test public void semAApiLeATagSoDeUmaPaginaDeVersaoDesteRepositorio() throws Exception {
+        assertEquals("v1.10.0", UpdatePolicy.latestTag(UpdatePolicy.TAG_PAGE + "v1.10.0", UpdatePolicy.TAG_PAGE));
+        assertEquals("v1.11.0-beta.1", UpdatePolicy.latestTag(UpdatePolicy.TAG_PAGE + "v1.11.0-beta.1", UpdatePolicy.TAG_PAGE));
+        for (String location : new String[] {null, "https://github.com/Player07x/Runas-Codex/releases", "https://github.com/outro/Runas-Codex/releases/tag/v9.9.9", "https://github.com.evil.test/Player07x/Runas-Codex/releases/tag/v9.9.9", UpdatePolicy.TAG_PAGE + "v1.10.0/../x", UpdatePolicy.TAG_PAGE + "v1.10.0?x=1", UpdatePolicy.TAG_PAGE + "nao-e-versao"})
+            assertThrows(String.valueOf(location), IOException.class, () -> UpdatePolicy.latestTag(location, UpdatePolicy.TAG_PAGE));
+    }
+    @Test public void semAApiOsAnexosSaoOsArquivosComSoma() {
+        String hash = new String(new char[64]).replace('\0','a');
+        String sums = hash + "  Runas-Codex-1.10.0-android.apk\r\n" + hash + " *Runas-Codex-Setup-1.10.0.exe\n" + hash + "  ../fora.apk\n" + hash + "  ..\nlinha qualquer\n";
+        assertEquals(java.util.Arrays.asList("Runas-Codex-1.10.0-android.apk", "Runas-Codex-Setup-1.10.0.exe", "SHA256SUMS.txt"), UpdatePolicy.sumNames(sums));
+        assertEquals(java.util.Collections.singletonList("SHA256SUMS.txt"), UpdatePolicy.sumNames(""));
+    }
     @Test public void exigeUmaSomaExataDoArquivoEscolhido() throws Exception {
         String hash = new String(new char[64]).replace('\0','a');
         assertEquals(hash, UpdatePolicy.checksum(hash+" *arquivo.apk\r\n", "arquivo.apk"));

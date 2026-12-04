@@ -1,4 +1,4 @@
-import { checksumFor, compareVersions, parseReleases, parseVersion, pickUpdate } from "./updates"
+import { checksumFor, compareVersions, parseReleases, parseVersion, pickUpdate, releaseFromChecksums, tagFromLatest } from "./updates"
 
 const asset = (name: string) => ({ name, size: 10, browser_download_url: `https://github.com/Player07x/Runas-Codex/releases/download/x/${name}` })
 const release = (tag: string, prerelease: boolean, draft = false) => ({
@@ -67,5 +67,36 @@ describe("APK Android", () => {
     expect(update.asset?.name).toBe("Runas-Codex-0.1.0-beta.14-android.apk")
     expect(update.newer).toBe(true)
     expect(update.checksums?.name).toBe("SHA256SUMS.txt")
+  })
+})
+
+describe("sem a API, pela página da release mais nova (1.10.1)", () => {
+  const tagPage = "https://github.com/Player07x/Runas-Codex/releases/tag/"
+  const download = "https://github.com/Player07x/Runas-Codex/releases/download/"
+  const hash = "a".repeat(64)
+
+  it("lê a tag só de um redirecionamento para uma versão deste repositório", () => {
+    expect(tagFromLatest(`${tagPage}v1.10.0`)).toBe("v1.10.0")
+    expect(tagFromLatest(`${tagPage}v1.11.0-beta.1`)).toBe("v1.11.0-beta.1")
+    for (const location of [
+      "https://github.com/Player07x/Runas-Codex/releases",
+      "https://github.com/outro/Runas-Codex/releases/tag/v9.9.9",
+      "https://github.com.evil.test/Player07x/Runas-Codex/releases/tag/v9.9.9",
+      `${tagPage}v1.10.0/../../x`,
+      `${tagPage}nao-e-versao`,
+      `${tagPage}v1.10.0?x=1`,
+    ]) expect(tagFromLatest(location), location).toBeNull()
+  })
+
+  it("monta a release com os arquivos que têm soma, e o instalador de cada sistema sai dela", () => {
+    const sums = [`${hash}  Runas-Codex-1.10.0-android.apk`, `${hash}  Runas-Codex-1.10.0-linux-amd64.deb`, `${hash} *Runas-Codex-1.10.0-linux-x86_64.AppImage`, `${hash}  Runas-Codex-Setup-1.10.0.exe`, `${hash}  ../fora.exe`, "linha qualquer"].join("\r\n")
+    const release = releaseFromChecksums("v1.10.0", sums, download)
+    expect(release).toMatchObject({ tag: "v1.10.0", version: "1.10.0", prerelease: false, notes: "", url: `${tagPage}v1.10.0` })
+    expect(release.assets.map((asset) => asset.name).sort()).toEqual(["Runas-Codex-1.10.0-android.apk", "Runas-Codex-1.10.0-linux-amd64.deb", "Runas-Codex-1.10.0-linux-x86_64.AppImage", "Runas-Codex-Setup-1.10.0.exe", "SHA256SUMS.txt"])
+    for (const asset of release.assets) expect(asset).toEqual({ name: asset.name, size: 0, url: `${download}v1.10.0/${asset.name}` })
+    const update = pickUpdate("1.9.1", [release], "windows")
+    expect(update).toMatchObject({ newer: true, asset: { name: "Runas-Codex-Setup-1.10.0.exe" }, checksums: { name: "SHA256SUMS.txt" } })
+    expect(pickUpdate("1.9.1", [release], "android").asset?.name).toBe("Runas-Codex-1.10.0-android.apk")
+    expect(releaseFromChecksums("v1.11.0-beta.1", "", download).prerelease).toBe(true)
   })
 })

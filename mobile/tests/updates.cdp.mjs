@@ -13,8 +13,14 @@ const result={checks:{},errors:[]}, check=(name,ok,detail)=>{result.checks[name]
 let mode='ok', origin, socket, sequence=0, pending=new Map()
 const filename='Runas-Codex-0.1.0-beta.14-android.apk'
 const payload=()=>mode==='invalid'?Buffer.from('isto não é um APK'):mode==='signer'?wrongSigner:mode==='package'?otherPackage:apk
+const limitTag='v0.1.0-beta.14', limitDownload='/download/'+limitTag+'/'
 const server=createServer((req,res)=>{
-  if(req.url==='/releases') {
+  // 1.10.1: no modo 'limit' a API recusa (403, como o GitHub sem login) e a página da release redireciona para a tag.
+  if(req.url==='/releases'&&mode==='limit') { res.statusCode=403;res.end() }
+  else if(req.url==='/releases/latest') { res.statusCode=302;res.setHeader('Location','/releases/tag/'+limitTag);res.end() }
+  else if(req.url===limitDownload+'SHA256SUMS.txt') res.end(createHash('sha256').update(payload()).digest('hex')+'  '+filename+'\n')
+  else if(req.url===limitDownload+filename) { res.setHeader('Content-Length',payload().length);res.end(payload()) }
+  else if(req.url==='/releases') {
     res.setHeader('Content-Type','application/json')
     res.end(JSON.stringify([{tag_name:'v0.1.0-beta.14',prerelease:true,body:'Atualização de teste',assets:[{name:filename,size:payload().length+(mode==='incomplete'?1:0),browser_download_url:origin+'/apk'},{name:'SHA256SUMS.txt',size:100,browser_download_url:origin+'/sums'}]}]))
   } else if(req.url==='/apk') { res.setHeader('Content-Length',payload().length);res.end(payload()) }
@@ -75,13 +81,16 @@ try {
     check('recusa APK: '+scenario,Boolean(response.error),response)
     check('não abre instalador após recusa: '+scenario,!/packageinstaller/.test(adb('shell','dumpsys','activity','activities').split('\n').filter(l=>/mResumedActivity|topResumedActivity/.test(l)).join('\n')))
   }
-  mode='ok';await checkNative()
+  // Com a API no limite, a consulta acha a versão pela página da release e o download segue conferido (tamanho pelo servidor, soma do SHA256SUMS.txt).
+  mode='limit';const limited=await run('window.Capacitor.Plugins.RunasUpdates.check()')
+  check('com a API no limite, acha a versão pela página da release',limited?.releases?.[0]?.tag_name===limitTag&&limited.releases[0].assets.some(a=>a.name===filename&&a.browser_download_url===origin+limitDownload+filename),limited)
   adb('shell','appops','set','dev.runas.codex','REQUEST_INSTALL_PACKAGES','deny')
   await startInstall();check('pede autorização do Android',await foreground(/settings/i))
   adb('shell','uiautomator','dump','/sdcard/runas-update-permission.xml')
   adb('shell','input','keyevent','KEYCODE_BACK')
   const denied=await waitResult();check('recusa de autorização mantém o app aberto',denied.error?.includes('não autorizada'),denied)
   adb('shell','appops','set','dev.runas.codex','REQUEST_INSTALL_PACKAGES','allow')
+  mode='ok'
   // Agora percorre os botões da interface de produção, usando o mesmo transporte nativo.
   await run("location.hash='/config';true")
   await until(`document.querySelector('.settings-index a[href="#/config/privacidade"]')`)

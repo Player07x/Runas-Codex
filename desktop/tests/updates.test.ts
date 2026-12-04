@@ -17,7 +17,17 @@ beforeEach(async () => {
   sums = `${sha}  Runas-Codex-0.1.0-beta.2-linux-x86_64.AppImage\n${"0".repeat(64)}  Runas-Codex-Setup-0.1.0-beta.2.exe\n`
   server = createServer((request, response) => {
     const url = request.url ?? "/"
-    if (url.startsWith("/api")) {
+    if (url.startsWith("/limite/api")) {
+      // A API sem login esgotou: 403 (como o GitHub responde) ou 429.
+      response.writeHead(url.endsWith("429") ? 429 : url.endsWith("500") ? 500 : 403)
+      response.end()
+    } else if (url === "/limite/latest") {
+      response.writeHead(302, { location: "/limite/tag/v0.1.0-beta.2" })
+      response.end()
+    } else if (url === "/limite/fora") {
+      response.writeHead(302, { location: "https://exemplo.test/releases/tag/v9.9.9" })
+      response.end()
+    } else if (url.startsWith("/api")) {
       const asset = (name: string, size: number) => ({ name, size, browser_download_url: `${origin}/download/v0.1.0-beta.2/${name}` })
       response.writeHead(200, { "content-type": "application/json" })
       response.end(JSON.stringify([
@@ -67,6 +77,27 @@ describe("atualizações", () => {
     expect(await readdir(join(base, "baixados"))).toEqual([])
     await expect(downloadUpdate(info, join(base, "baixados"), () => undefined)).rejects.toThrow("Endereço de download inesperado")
     expect((await checkForUpdate("0.1.0-beta.2", "windows", `${origin}/api`)).newer).toBe(false)
+  })
+
+  it("com a API no limite, acha a versão pela página da release mais nova e baixa conferindo a soma (1.10.1)", async () => {
+    const pages = { latest: `${origin}/limite/latest`, tagPage: `${origin}/limite/tag/`, download: `${origin}/download/` }
+    for (const api of [`${origin}/limite/api`, `${origin}/limite/api-429`]) {
+      const info = await checkForUpdate("0.1.0-beta.1", "appimage", api, fetch, pages)
+      expect(info).toMatchObject({ newer: true, latest: { version: "0.1.0-beta.2", tag: "v0.1.0-beta.2" }, asset: { name: "Runas-Codex-0.1.0-beta.2-linux-x86_64.AppImage", size: 0 }, checksums: { name: "SHA256SUMS.txt" } })
+    }
+    const info = await checkForUpdate("0.1.0-beta.1", "appimage", `${origin}/limite/api`, fetch, pages)
+    const progress: number[] = []
+    const file = await downloadUpdate(info, join(base, "baixados"), (received) => progress.push(received), `${origin}/download/`)
+    expect(await readFile(file)).toEqual(installer)
+    expect(progress.at(-1)).toBe(installer.length)
+    expect((await checkForUpdate("0.1.0-beta.2", "appimage", `${origin}/limite/api`, fetch, pages)).newer).toBe(false)
+  })
+
+  it("sem saída pela página (outro destino) ou com outro erro da API, diz o que houve", async () => {
+    const pages = { latest: `${origin}/limite/fora`, tagPage: `${origin}/limite/tag/`, download: `${origin}/download/` }
+    await expect(checkForUpdate("0.1.0-beta.1", "windows", `${origin}/limite/api`, fetch, pages)).rejects.toThrow("O GitHub limitou as consultas por agora")
+    await expect(checkForUpdate("0.1.0-beta.1", "windows", `${origin}/limite/api`, fetch, { ...pages, latest: `${origin}/nada` })).rejects.toThrow("O GitHub limitou as consultas por agora")
+    await expect(checkForUpdate("0.1.0-beta.1", "windows", `${origin}/limite/api-500`, fetch, { ...pages, latest: `${origin}/limite/latest` })).rejects.toThrow("O GitHub respondeu 500.")
   })
 
   it("AppImage: troca o próprio arquivo do app e reinicia", async () => {
