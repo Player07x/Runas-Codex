@@ -33,7 +33,9 @@ const quote = text => `'${text.replaceAll("'", "'\\''")}'`
 /** Os arquivos do cofre no aparelho, com o SHA-256 de cada um (pelo shell do adb, sem passar pelo app). */
 function androidSnapshot(filter = () => true) {
   const files = new Map()
-  const listing = adb("shell", `cd ${quote(remote)} && find . -type f -exec sha256sum {} +`)
+  // O app pode apagar um temporário seu (`.runas-tmp`) ou mover um arquivo entre o `find` e o `sha256sum`: o que sumiu
+  // fica de fora desta vez, e quem espera torna a olhar (como no `snapshot` do desktop).
+  const listing = adb("shell", `cd ${quote(remote)} && find . -type f -exec sha256sum {} + 2>/dev/null; true`)
   for (const line of listing.split("\n")) {
     const match = /^([0-9a-f]{64})\s+\.\/(.+?)\r?$/.exec(line)
     if (match && filter(match[2])) files.set(match[2], match[1])
@@ -121,12 +123,13 @@ try {
   }
   /** Espera os dois cofres (o que viaja) ficarem iguais; devolve a diferença que sobrou, se não ficarem. */
   const settle = async (what, ms = 180_000) => {
-    let diff = null
+    let diff = null, failure = null
     await waitFor(what, async () => {
-      diff = compare(await snapshot(root, travels), androidSnapshot(travels))
+      // Uma leitura que falhou no meio de uma rodada não encerra a espera: conta como “ainda não” e olha de novo.
+      try { diff = compare(await snapshot(root, travels), androidSnapshot(travels)) } catch (error) { failure = error; return false }
       return diff.length === 0
     }, ms, 1000).catch(() => undefined)
-    return diff
+    return diff ?? [{ path: "(nenhuma leitura dos dois cofres deu certo)", error: String(failure?.message ?? failure) }]
   }
   let diff = await settle("primeira rodada nos dois sentidos")
   check("primeira rodada: os dois cofres iguais (o do desktop chegou ao Android e o do Android ao desktop)", diff.length === 0, diff.slice(0, 20))
