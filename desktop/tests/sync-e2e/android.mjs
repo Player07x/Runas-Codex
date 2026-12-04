@@ -130,11 +130,19 @@ try {
     [`${dir}/Editar no desktop.md`]: text("desktop", "Editar no desktop") + "\nEditada no desktop depois da primeira rodada.\n",
     [`${dir}/Novo no desktop.md`]: text("desktop", "Novo no desktop"),
   }
+  // As notas que o adb pôs no cofre entram no índice do app quando ele relê a pasta; sem isso o app recusa editá-las.
+  const known = `(() => { const index = e2e.vault() && e2e.vault().index; return !!index && ${JSON.stringify([`${dir}/Editar no celular.md`, `${dir}/Apagar no celular.md`])}.every(path => index.allFiles().some(file => file.path === path)) })()`
+  if (!(await android.until("o app conhece as notas postas pelo adb", known, 15_000).catch(() => false))) {
+    await android.js("e2e.vault().reload().then(() => true)")
+    await android.until("o app conhece as notas postas pelo adb depois de reler a pasta", known, 60_000)
+  }
   // No Android, pelo app (o mesmo caminho de quem edita a nota na tela); no desktop, no disco, como outro editor faria.
   await android.js(`(async () => {
     const vault = e2e.vault()
     await vault.save(${JSON.stringify(`${dir}/Editar no celular.md`)}, ${JSON.stringify(edited[`${dir}/Editar no celular.md`])})
-    await vault.save(${JSON.stringify(`${dir}/Novo no celular.md`)}, ${JSON.stringify(edited[`${dir}/Novo no celular.md`])})
+    // Nota nova pelo “Nova nota” do app (o save só grava nota que já existe).
+    const created = await vault.createNote(${JSON.stringify(dir)}, "Novo no celular", ${JSON.stringify(edited[`${dir}/Novo no celular.md`])})
+    if (created !== ${JSON.stringify(`${dir}/Novo no celular.md`)}) throw new Error("A nota nova foi para outro caminho: " + created)
     await vault.trash(${JSON.stringify(`${dir}/Apagar no celular.md`)})
     return true
   })()`)
