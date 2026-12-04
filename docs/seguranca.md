@@ -50,6 +50,11 @@ tar pede override para a linha 8, que nenhum pai usa ainda, conferindo os builds
 
 Em 04/12 entraram mais duas, com o mesmo critério: o [GHSA-m6qr-m48x-3xhh](https://github.com/advisories/GHSA-m6qr-m48x-3xhh) (cross-spawn, injeção de argumento no Windows), corrigido na mesma 7.1.0 e só nas ferramentas de build, até 14/12; e o [GHSA-hrxw-jjj6-2g2j](https://github.com/advisories/GHSA-hrxw-jjj6-2g2j) (DOMPurify, que entra no app pelo Mermaid), que só vale com a opção `SAFE_FOR_TEMPLATES`, que nem o app nem o Mermaid ligam. A correção 3.5.0 completa as duas semanas da regra 8 em 06/12; a exceção vai até 08/12, para dar tempo de subir pelo lockfile.
 
+Em 04/12, a pedido do João (para fechar a 1.10.1 no mesmo dia, sem esperar 06/12 e 12/12), o DOMPurify e o cross-spawn
+subiram antes das duas semanas da regra 8: DOMPurify 3.4.17 → 3.5.1 (02/12) e cross-spawn 7.0.6 → 7.1.2 (29/11), as
+correções mais novas de cada linha, pelo lockfile (cabem nas faixas dos pais) e sem script de instalação. As três
+exceções deles saíram. O tar segue com as 19 exceções até 12/12: a correção é a linha 8, que muda a API.
+
 Correções pontuais, com datas verificadas no registro npm em 17/11:
 
 | Pacote | Antes | Versão fixada | Publicada |
