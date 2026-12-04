@@ -86,6 +86,8 @@ export async function createBrowserSyncShell(files: BrowserVaultFiles): Promise<
   const node = { device: idOf("navegador"), host: "192.168.0.20" }
   const shell = network.shell({ ...node, name: "Este navegador", platform: "navegador" }, node.host, new BrowserSyncVault(files, MemorySyncShell.fetcher(network, node)))
   await startDemoDesktop(network)
+  // U130: para conferir “Pelo endereço” e o endereço digitado pelo nome. Um IP sem ninguém (192.168.0.77) não responde.
+  network.setName("desktop-exemplo.local", ["192.168.0.31"])
   return shell
 }
 

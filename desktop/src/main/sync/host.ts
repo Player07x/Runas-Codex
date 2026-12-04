@@ -1,8 +1,11 @@
+import { lookup } from "node:dns/promises"
 import { rm } from "node:fs/promises"
 import { networkInterfaces } from "node:os"
 import { basename, join } from "node:path"
+import { isHostName } from "../../../../app/src/core/sync/addresses"
 import { syncPathStatus } from "../../../../app/src/core/sync/paths"
 import { errorReply, syncErrorMessage, type SyncIdentity, type SyncReply, type SyncRequest, type SyncResponse } from "../../../../app/src/core/sync/protocol"
+import type { ProbeResult } from "../../../../app/src/core/sync/shell"
 import type { FileStat, SyncFile } from "../../../../app/src/core/sync/types"
 import { SyncBeacon, type BeaconOptions } from "./beacon"
 import { cleanPartials, downloadVerified, hashSyncFiles, keepInTrash, listSyncFiles, locateSyncFile, publishSyncFile, stageLocalCopy, trashSyncFile, type FileResponse } from "./files"
@@ -44,6 +47,9 @@ export function localAddresses(interfaces = networkInterfaces()): string[] {
   for (const list of Object.values(interfaces)) for (const item of list ?? []) if (!item.internal && !item.address.toLowerCase().startsWith("fe80:")) hosts.push(item.address)
   return hosts
 }
+
+/** Um nome que o sistema não acha logo não vai achar: a tela não fica esperando o resolvedor desistir. */
+const RESOLVE_TIMEOUT = 5_000
 
 export class SyncHost {
   private credentials: Promise<DeviceCredentials> | null = null
@@ -204,6 +210,26 @@ export class SyncHost {
     // Servidor preso a um endereço (o loopback do `--smoke`): o QR leva esse, o único em que alguém conecta.
     const host = this.options.host
     return host && host !== "::" && host !== "0.0.0.0" ? [host] : localAddresses()
+  }
+
+  /** U130: quem está no endereço (a impressão digital), sem mandar pedido. */
+  async probe(address: string): Promise<ProbeResult> {
+    return (await this.client()).probe(address)
+  }
+
+  /**
+   * U130: os IPs de um nome digitado, pelo resolvedor do sistema (o mesmo do navegador: `/etc/hosts`, mDNS `.local`, o
+   * DNS da VPN). Só quando a pessoa digita um nome ou a rodada chega nele; o núcleo recusa o IP de fora das faixas.
+   */
+  async resolve(name: string): Promise<string[]> {
+    if (!isHostName(name)) return []
+    let timer: NodeJS.Timeout | undefined
+    const late = new Promise<string[]>(resolve => { timer = setTimeout(() => resolve([]), RESOLVE_TIMEOUT) })
+    try {
+      return await Promise.race([lookup(name, { all: true, verbatim: true }).then(list => list.map(item => item.address), () => []), late])
+    } finally {
+      clearTimeout(timer)
+    }
   }
 
   /** Sem janela (recarregou, caiu, o app vai sair): servidor, farol e sessões param. */

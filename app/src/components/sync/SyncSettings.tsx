@@ -10,6 +10,7 @@ import { Notice } from "../kit/Layout"
 import { Switch, useToast } from "../ui"
 import { AddDeviceDialog } from "./AddDeviceDialog"
 import { FirstSyncDialog } from "./FirstSyncDialog"
+import { PeerAddresses } from "./SyncAddresses"
 import { SyncPauseNotice } from "./SyncPause"
 import { useSync } from "./SyncProvider"
 import "./sync.css"
@@ -150,15 +151,7 @@ export function SyncSettings() {
                 </div>
                 {open && (
                   <div className="sync-device-more">
-                    <div className="setting-row" style={{ borderTop: 0, padding: 0 }}>
-                      <div>
-                        <span className="small" style={{ fontWeight: 650 }}>Endereços conhecidos</span>
-                        <span className="tiny faint">O app tenta primeiro o do farol, depois o último que funcionou.</span>
-                      </div>
-                    </div>
-                    <ul>
-                      {peer.addresses.length ? peer.addresses.map((address) => <li key={address} className="small" style={{ fontFamily: "var(--font-mono)" }}>{address}</li>) : <li className="tiny faint">Nenhum ainda.</li>}
-                    </ul>
+                    <PeerAddresses peer={peer} />
                     {forgetting === peer.device ? (
                       <Notice
                         tone="warn"
@@ -206,7 +199,7 @@ export function SyncSettings() {
         <div className="setting-row">
           <div>
             <span className="small" style={{ fontWeight: 650 }}>Aceitar a VPN pessoal</span>
-            <span className="tiny faint">Tailscale ou ZeroTier: o endereço da VPN vale como se fosse da rede local. Desligado, só a rede local.</span>
+            <span className="tiny faint">Tailscale (endereços 100.x): o endereço da VPN vale como se fosse da rede local. Desligado, só a rede local. ZeroTier e WireGuard costumam usar faixas da rede local, que já valem.</span>
           </div>
           <Switch on={sync.prefs.vpn} label="Aceitar a VPN pessoal" onChange={(value) => sync.setPref("vpn", value)} />
         </div>
