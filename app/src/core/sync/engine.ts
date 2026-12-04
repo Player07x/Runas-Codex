@@ -1,6 +1,7 @@
 import { keepDeletions, massDeletion, planPull, type NextRecord, type SyncAction } from "./plan"
 import { latestRecords, previewPull, type SyncPreview } from "./preview"
 import { createIndex, deserializeIndex, parseWireRecord, recordsSince, scanIndex, serializeIndex, type ScanResult } from "./sync-index"
+import type { SyncScanEntry } from "./scan-log"
 import type { DeviceId, FileStat, SyncFile, SyncIndex, SyncProblem, SyncRecord, WireRecord } from "./types"
 
 /**
@@ -44,7 +45,14 @@ export interface EngineOptions {
   /** Registros por página ao servir um par. */
   pageSize?: number
   newId?: () => string
+  /** Cada varredura terminada (o “Relatório de problema” mostra as últimas; scan-log.ts). */
+  onScan?: (scan: SyncScanEntry) => void
+  /** Cada vez que o índice é gravado. */
+  onSave?: () => void
 }
+
+/** Contadores deste motor desde que abriu (roteiros de desempenho). */
+export interface EngineMetrics { fullScans: number; pathScans: number; saves: number; hashed: number; scanMs: number }
 
 export type PullResult =
   /** `postponed`: os caminhos que ficaram para depois (mesa aberta), para a tela dizer qual mesa espera. */
@@ -77,6 +85,7 @@ export class SyncEngine {
   private queue: Promise<unknown> = Promise.resolve()
   private scanProblems: SyncProblem[] = []
   private pullProblems = new Map<string, SyncProblem>()
+  private readonly counters: EngineMetrics = { fullScans: 0, pathScans: 0, saves: 0, hashed: 0, scanMs: 0 }
 
   private constructor(readonly device: DeviceId, private readonly vault: SyncVault, private readonly store: SyncStore, private options: EngineOptions, index: SyncIndex) {
     this.index = index
@@ -112,6 +121,8 @@ export class SyncEngine {
     for (const problem of this.scanProblems) all.set(problem.path, problem)
     return [...all.values()]
   }
+
+  metrics(): EngineMetrics { return { ...this.counters } }
 
   /** O que este aparelho sabe de um caminho, com o tamanho e a data no disco (para servir o arquivo e para a tela). */
   record(path: string): SyncRecord | undefined {
@@ -164,14 +175,31 @@ export class SyncEngine {
     if (!this.dirty && !force) return null
     this.dirty = false
     try {
-      const result = await scanIndex(this.index, await this.vault.list(), paths => this.vault.hash(paths), { includeWorlds: this.options.includeWorlds, now: this.now(), maxFileSize: this.options.maxFileSize })
+      const started = this.clock()
+      const files = await this.vault.list()
+      const result = await scanIndex(this.index, files, paths => this.hash(paths), { includeWorlds: this.options.includeWorlds, now: this.now(), maxFileSize: this.options.maxFileSize })
       this.scanProblems = result.problems
+      this.scanned("full", started, files.length, result.changed.length)
       if (result.changed.length) await this.save()
       return result
     } catch (error) {
       this.dirty = true
       throw error
     }
+  }
+
+  private clock(): number { return typeof performance === "undefined" ? Date.now() : performance.now() }
+
+  private hash(paths: string[]): Promise<Record<string, string>> {
+    this.counters.hashed += paths.length
+    return this.vault.hash(paths)
+  }
+
+  private scanned(kind: SyncScanEntry["kind"], started: number, files: number, changed: number): void {
+    const ms = this.clock() - started
+    this.counters[kind === "full" ? "fullScans" : "pathScans"]++
+    this.counters.scanMs += ms
+    this.options.onScan?.({ at: this.now(), ms, kind, files, changed })
   }
 
   private async pullNow(peer: SyncPeer, options: PullOptions): Promise<PullResult> {
@@ -250,6 +278,8 @@ export class SyncEngine {
 
   private async save(): Promise<void> {
     await this.store.save(serializeIndex(this.index))
+    this.counters.saves++
+    this.options.onSave?.()
   }
 }
 
