@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { Image as ImageIcon } from "lucide-react"
-import { DEFAULT_IMAGE_FOLDER, imageRenameTarget, linkedImages, planImageMoves } from "../../core/images"
+import { DEFAULT_IMAGE_FOLDER, imageRenameTarget, imagesOutsideDefault, linkedImages, planImageMoves } from "../../core/images"
 import { basename, dirname, extname } from "../../core/text"
 import { planRename, renameProblem } from "../../core/rename"
 import { flushOpenNotes } from "../../lib/vault-notes"
@@ -43,20 +43,24 @@ export function ImageRenameDialog({ path, onClose }: { path: string; onClose(): 
   </Modal>
 }
 export function ImageFolderSettings() {
-  const vault = useVault(), toast = useToast(), [busy, setBusy] = useState(false)
-  const moves = vault.index ? planImageMoves(vault.index) : []
+  const vault = useVault(), toast = useToast(), [busy, setBusy] = useState(false), [open, setOpen] = useState(false)
+  // A lista de destinos só é montada com “Reunir imagens existentes” aberto, e uma vez por versão do cofre: montada a
+  // cada desenho, deixava a seção com 11 s para abrir num cofre de 10 mil notas (1.10.1). A contagem é barata.
+  const count = useMemo(() => (vault.index ? imagesOutsideDefault(vault.index).length : 0), [vault.index, vault.version])
+  const moves = useMemo(() => (open && vault.index ? planImageMoves(vault.index) : []), [open, vault.index, vault.version])
   const moveAll = async () => {
     setBusy(true)
     try {
       await flushOpenNotes(); await vault.createFolder(DEFAULT_IMAGE_FOLDER)
-      let count = 0
-      for (const move of moves) { await vault.rename(move.from, move.to); count++ }
-      toast(`${count} ${count === 1 ? "imagem reunida" : "imagens reunidas"} na pasta padrão, com referências atualizadas.`)
+      // O plano sai do cofre de agora (a lista aberta pode ser de uma versão anterior), calculado uma vez antes de mover.
+      let moved = 0
+      for (const move of vault.index ? planImageMoves(vault.index) : []) { await vault.rename(move.from, move.to); moved++ }
+      toast(`${moved} ${moved === 1 ? "imagem reunida" : "imagens reunidas"} na pasta padrão, com referências atualizadas.`)
     } catch (error) { toast.error(error) } finally { setBusy(false) }
   }
   return <section className="card"><h2 className="section-title row settings-card-head"><ImageIcon size={16}/> Imagens do cofre</h2>
     <div className="setting-row"><div><strong className="small">Pasta das imagens novas: {DEFAULT_IMAGE_FOLDER}</strong><span className="tiny muted">Inclui as importadas em livros e os recortes do quadro. Nomes repetidos recebem um número. Para renomear ou mover uma imagem, use o menu do link, o botão direito na imagem ou Imagens vinculadas à nota.</span></div>
       <button className="btn sm" disabled={!vault.info || vault.info.readOnly || busy} onClick={() => { setBusy(true); void vault.createFolder(DEFAULT_IMAGE_FOLDER).then(() => toast(`Pasta ${DEFAULT_IMAGE_FOLDER} pronta.`), error => toast.error(error)).finally(() => setBusy(false)) }}>Criar pasta</button></div>
-    <details className="setting-row settings-details"><summary className="small">Reunir imagens existentes ({moves.length})</summary><p className="small muted">Os arquivos abaixo serão movidos; links em notas e quadros serão atualizados. Não apaga imagens.</p><ul className="image-moves">{moves.map(move => <li key={move.from}>{move.from} → {move.to}</li>)}</ul><button className="btn sm" disabled={busy || !moves.length || vault.info?.readOnly} onClick={() => void moveAll()}>Mover {moves.length} {moves.length === 1 ? "imagem" : "imagens"} para a pasta padrão</button></details>
+    <details className="setting-row settings-details" onToggle={event => setOpen(event.currentTarget.open)}><summary className="small">Reunir imagens existentes ({count})</summary><p className="small muted">Os arquivos abaixo serão movidos; links em notas e quadros serão atualizados. Não apaga imagens.</p><ul className="image-moves">{moves.map(move => <li key={move.from}>{move.from} → {move.to}</li>)}</ul><button className="btn sm" disabled={busy || !count || vault.info?.readOnly} onClick={() => void moveAll()}>Mover {count} {count === 1 ? "imagem" : "imagens"} para a pasta padrão</button></details>
   </section>
 }

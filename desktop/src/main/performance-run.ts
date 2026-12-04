@@ -42,6 +42,8 @@ export async function runPerformance(window: BrowserWindow, vaultPath: string | 
     ["Campanhas", "/campanhas", ".page"],
     ["Importar e exportar", "/transferir", "[data-transfer-workspace]"],
     ["Configurações", "/config", ".settings-page"],
+    // Cada seção é uma página (17/11): só abrir /config media a primeira, e Obsidian e anexos levava 11 s sem o CI ver.
+    ...([["Sincronização", "sincronizacao"], ["Backups", "backups"], ["Conflitos de sincronização", "conflitos"], ["Obsidian e anexos", "obsidian"], ["Aparência", "aparencia"], ["Acessibilidade", "acessibilidade"], ["Editor e atalhos", "editor"], ["Agenda e tarefas", "agenda"], ["Privacidade e atualizações", "privacidade"]] as const).map(([title, id]) => ["Configurações › " + title, "/config/" + id, "#config-" + id]),
     ["Início", "/", ".home"],
   ]
   const screens: ScreenMeasurement[] = []

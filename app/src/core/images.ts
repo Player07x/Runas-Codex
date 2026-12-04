@@ -1,6 +1,6 @@
 import { parseNote } from "./parse"
-import { availableAttachmentPath } from "./attachments"
-import { basename, extname } from "./text"
+import { freeAttachmentPath } from "./attachments"
+import { basename, extname, foldName } from "./text"
 import type { VaultIndex } from "./vault-index"
 export const DEFAULT_IMAGE_FOLDER = "Anexos/Imagens"
 export const isVaultImage = (path: string) => /\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i.test(path)
@@ -25,12 +25,17 @@ export function imageRenameTarget(path: string, name: string, folder: string): s
   return `${folder.trim().replace(/^\/+|\/+$/g, "")}/${stem}${ext}`.replace(/^\//, "")
 }
 
+/** Imagens que ainda não estão na pasta padrão (o que “Reunir imagens existentes” moveria). */
+export function imagesOutsideDefault(index: VaultIndex): string[] {
+  return index.allFiles().map(file => file.path).filter(path => isVaultImage(path) && !path.startsWith(DEFAULT_IMAGE_FOLDER + "/"))
+}
+
 /** Simula os nomes finais antes de mover, reservando os destinos sem colidir entre si. */
 export function planImageMoves(index: VaultIndex): { from: string; to: string }[] {
-  const existing = new Set(index.allFiles().map(file => file.path)), moves: { from: string; to: string }[] = []
-  for (const file of index.allFiles().filter(file => isVaultImage(file.path) && !file.path.startsWith(DEFAULT_IMAGE_FOLDER + "/")).sort((a,b) => a.path.localeCompare(b.path,"pt-BR"))) {
-    const to = availableAttachmentPath(DEFAULT_IMAGE_FOLDER, basename(file.path), existing)
-    existing.add(to); moves.push({ from:file.path, to })
+  const taken = new Set(index.allFiles().map(file => foldName(file.path))), moves: { from: string; to: string }[] = []
+  for (const from of imagesOutsideDefault(index).sort((a,b) => a.localeCompare(b,"pt-BR"))) {
+    const to = freeAttachmentPath(DEFAULT_IMAGE_FOLDER, basename(from), taken)
+    taken.add(foldName(to)); moves.push({ from, to })
   }
   return moves
 }

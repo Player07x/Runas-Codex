@@ -60,7 +60,14 @@ export function attachmentPath(setting: string, fileName: string, existing: Iter
 
 /** Caminho livre para `fileName` em `folder`: o próprio nome, ou `nome 1.ext`, `nome 2.ext`… (sem diferenciar maiúsculas). */
 export function availableAttachmentPath(folder: string, fileName: string, existing: Iterable<string>): string {
-  const taken = new Set([...existing].map(foldName))
+  return freeAttachmentPath(folder, fileName, new Set([...existing].map(foldName)))
+}
+
+/**
+ * O mesmo, com os nomes ocupados já passados por `foldName`. Quem escolhe vários nomes seguidos (reunir todas as
+ * imagens) monta o conjunto uma vez só: dobrar o cofre inteiro a cada nome deixava a conta quadrática (1.10.1).
+ */
+export function freeAttachmentPath(folder: string, fileName: string, taken: ReadonlySet<string>): string {
   const ext = extname(fileName)
   const stem = ext ? fileName.slice(0, -ext.length) : fileName
   for (let n = 0; ; n++) {

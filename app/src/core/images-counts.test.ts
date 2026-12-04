@@ -1,4 +1,4 @@
-import { DEFAULT_IMAGE_FOLDER, folderForAttachment, imageLinkAt, imageRenameTarget, linkedImages, planImageMoves } from "./images"
+import { DEFAULT_IMAGE_FOLDER, folderForAttachment, imageLinkAt, imageRenameTarget, imagesOutsideDefault, linkedImages, planImageMoves } from "./images"
 import { planRename } from "./rename"
 import { VaultIndex } from "./vault-index"
 import { vaultCounts } from "./vault-counts"
@@ -52,4 +52,27 @@ it("planeja mover imagens homônimas sem sobrescrever outra imagem", () => {
   const index = vault({"Notas/a.png":"", "Wikis/M/a.png":"", "Anexos/Imagens/a.png":"", "Notas/a.ogg":""})
   const moves = planImageMoves(index)
   expect(moves.map(move=>move.to)).toEqual(["Anexos/Imagens/a 1.png","Anexos/Imagens/a 2.png"])
+})
+
+it("reserva os destinos sem diferenciar maiúsculas, também entre as imagens do mesmo plano", () => {
+  const index = vault({"Notas/Mapa.png":"", "Wikis/mapa.png":"", "Anexos/Imagens/Capa.png":"", "Livros/capa.PNG":""})
+  expect(imagesOutsideDefault(index).sort()).toEqual(["Livros/capa.PNG", "Notas/Mapa.png", "Wikis/mapa.png"])
+  expect(planImageMoves(index)).toEqual([
+    { from: "Livros/capa.PNG", to: "Anexos/Imagens/capa 1.png" },
+    { from: "Notas/Mapa.png", to: "Anexos/Imagens/Mapa.png" },
+    { from: "Wikis/mapa.png", to: "Anexos/Imagens/mapa 1.png" },
+  ])
+})
+
+// 1.10.1: com 10 mil notas e 420 imagens, Configurações › Obsidian e anexos levava 11 s porque o plano passava o
+// cofre inteiro por foldName para cada imagem. Linear, 1500 imagens (mil com o mesmo nome) cabem com folga.
+it("planeja 1500 imagens num cofre de 11 mil arquivos sem conta quadrática", () => {
+  const files: Record<string,string> = {}
+  for (let i = 0; i < 10000; i++) files[`Notas/Grande/N${i}.md`] = ""
+  for (let i = 0; i < 500; i++) files[`Wikis/Pessoas/Capa ${i}.png`] = ""
+  for (let i = 0; i < 1000; i++) files[`Livros/L${i}/capa.png`] = ""
+  const index = vault(files), started = performance.now(), moves = planImageMoves(index)
+  expect(performance.now() - started).toBeLessThan(2000)
+  expect(moves).toHaveLength(1500)
+  expect(new Set(moves.map(move => move.to.toLowerCase())).size).toBe(1500)
 })
