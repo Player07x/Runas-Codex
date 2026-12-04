@@ -49,6 +49,16 @@ describe("classificar conflitos para o lote", () => {
     expect(reviewConflict("a.md", note("---\na: 1\n---\ny\nx", "---\na: 1\nb: 2\n---\nx\nz")).suggestion).toEqual({ text: "---\na: 1\nb: 2\n---\ny\nx\nz" })
   })
 
+  it("frontmatter quebrado num lado: compara o arquivo inteiro, sem juntar pedaços", () => {
+    const original = "---\ndata: \"2026-10-24\"\ncor: red\n---\n"
+    const broken = "---\ndata: \"2026-10-24\"\nLinha nova\ncor: red\n"
+    expect(reviewConflict("a.md", note(original, broken)).detail).toBe("precisa de você: propriedades diferentes")
+    expect(mesclarMaisRecente(original, broken, "original")).toBe(original)
+    expect(mesclar(original, broken)).toContain("> [!conflito] O começo do arquivo era diferente em: Cópia\n> ```\n> ---\n> data:")
+    // Um lado sem frontmatter e o outro com: o frontmatter novo entra inteiro, como acréscimo.
+    expect(reviewConflict("a.md", note("texto", "---\na: 1\n---\ntexto")).suggestion).toEqual({ keep: "copy" })
+  })
+
   it("conta por tipo", () => {
     const reviews = [note("a", "a\r\n"), note("a", "a\nb"), note("a\nx", "a\ny")].map((facts) => reviewConflict("n.md", facts))
     expect(countKinds(reviews)).toEqual({ iguais: 1, contida: 1, juntar: 0, "mais-nova": 0, "sem-original": 0, choque: 1 })

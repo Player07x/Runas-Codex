@@ -163,9 +163,21 @@ interface MergeResult {
 
 function mergeLines(original: string[], copy: string[], mode: Mode, newer: "original" | "copy", labels: { original: string; copy: string }): MergeResult {
   const result: MergeResult = { lines: [], clashes: 0, originalOnly: 0, copyOnly: 0, frontClash: false }
-  const a = splitFrontmatter(original), b = splitFrontmatter(copy)
+  const split = [splitFrontmatter(original), splitFrontmatter(copy)] as const
+  const opens = (lines: string[]) => lines[0]?.trim() === "---"
+  if (Boolean(split[0].front) !== Boolean(split[1].front) && opens(original) && opens(copy)) {
+    // Um lado com frontmatter e o outro com um começo de frontmatter que não fecha: juntar linha a linha poria texto
+    // dentro das propriedades. Fica a versão mais nova inteira; em “mesclar”, a outra vai num aviso no fim.
+    const [kept, other, otherLabel] = newer === "copy" ? [copy, original, labels.original] : [original, copy, labels.copy]
+    result.lines.push(...kept)
+    if (mode === "both") result.lines.push("", `> [!conflito] O começo do arquivo era diferente em: ${otherLabel}`, "> ```", ...quote(other), "> ```")
+    result.clashes++; result.frontClash = true
+    return result
+  }
+  // Só um lado com frontmatter (o outro sem ou com ele quebrado): compara o arquivo inteiro, linha a linha.
+  const [a, b] = split[0].front && split[1].front ? split : [{ front: null, body: original }, { front: null, body: copy }]
   const after: string[] = []
-  if (a.front || b.front) {
+  if (a.front && b.front) {
     const front = mergeBlock(a.front ?? [], b.front ?? [], "union", newer, labels)
     const clean = front.clashes === 0 && !repeatedKeys(front.lines)
     if (clean) {
@@ -177,8 +189,8 @@ function mergeLines(original: string[], copy: string[], mode: Mode, newer: "orig
       result.frontClash = true
       result.clashes++
       const [kept, other, otherLabel] = newer === "copy" ? [b.front, a.front, labels.original] : [a.front, b.front, labels.copy]
-      result.lines.push(...(kept ?? []))
-      if (mode === "both" && other) after.push(`> [!conflito] As propriedades eram diferentes em: ${otherLabel}`, "> ```yaml", ...quote(other.slice(1, -1)), "> ```", "")
+      result.lines.push(...kept)
+      if (mode === "both") after.push(`> [!conflito] As propriedades eram diferentes em: ${otherLabel}`, "> ```yaml", ...quote(other.slice(1, -1)), "> ```", "")
     }
   }
   const body = mergeBlock(a.body, b.body, mode, newer, labels)
