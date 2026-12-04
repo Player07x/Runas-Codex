@@ -1,0 +1,68 @@
+name: Auditoria de dependências
+
+# Antes era um job do CI e rodava em todo PR: um alerta novo publicado no registro do npm deixava vermelhos, ao mesmo
+# tempo, todos os PRs abertos, mesmo os que não mexem em dependências (foi o que aconteceu com cross-spawn e DOMPurify
+# em 03/12). Agora roda nos PRs que mudam dependências ou a própria auditoria, a cada push na main, uma vez por dia e à
+# mão. O alerta novo aparece na execução diária, que abre um aviso (issue), e o Lançar versão exige esta auditoria
+# verde no commit, como exige o CI.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "package-lock.json"
+      - "**/package.json"
+      - ".github/auditoria.mjs"
+      - ".github/auditoria-excecoes.json"
+      - ".github/workflows/auditoria.yml"
+  schedule:
+    # 10h UTC = 7h em Brasília. Também confere as exceções que vencem (auditoria-excecoes.json).
+    - cron: "0 10 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Auditoria de dependências (inclui ferramentas de build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Recusar vulnerabilidades altas ou críticas
+        # O npm audit sai com erro em qualquer alerta; quem decide é o auditoria.mjs, que só aceita as exceções
+        # registradas, com motivo e prazo, em .github/auditoria-excecoes.json.
+        run: |
+          npm audit --json > "$RUNNER_TEMP/npm-audit.json" || true
+          node .github/auditoria.mjs "$RUNNER_TEMP/npm-audit.json"
+      - name: Guardar relatório completo, inclusive alertas moderados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: auditoria-dependencias
+          path: ${{ runner.temp }}/npm-audit.json
+
+  avisar:
+    # Só na execução diária: sem PR aberto, ninguém veria o vermelho. Abre um aviso; se já houver um aberto, não repete.
+    name: Abrir aviso de alerta novo
+    needs: audit
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Auditoria de dependências: alerta alto ou crítico sem exceção"
+          open="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number --jq 'length')"
+          if [ "$open" != "0" ]; then echo "Já existe um aviso aberto."; exit 0; fi
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "A auditoria diária da main falhou: $RUN_URL
+
+          Corrija atualizando a dependência (versão exata, publicada há mais de duas semanas; regra 8 do AGENTS.md) ou registre uma exceção com motivo e prazo em \`.github/auditoria-excecoes.json\`. Feche este aviso quando a auditoria voltar a passar. Enquanto ela estiver vermelha, o Lançar versão recusa."

@@ -48,29 +48,6 @@ jobs:
           name: desempenho-cofre-sintetico
           path: ${{ runner.temp }}/runas-performance
 
-  audit:
-    name: Auditoria de dependências (inclui ferramentas de build)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - name: Recusar vulnerabilidades altas ou críticas
-        # O npm audit sai com erro em qualquer alerta; quem decide é o auditoria.mjs, que só aceita as exceções
-        # registradas, com motivo e prazo, em .github/auditoria-excecoes.json.
-        run: |
-          npm audit --json > "$RUNNER_TEMP/npm-audit.json" || true
-          node .github/auditoria.mjs "$RUNNER_TEMP/npm-audit.json"
-      - name: Guardar relatório completo, inclusive alertas moderados
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: auditoria-dependencias
-          path: ${{ runner.temp }}/npm-audit.json
-
   sync-e2e:
     # 1.10, U131 (ADR 0040): dois apps de verdade na mesma máquina, cada um com cofre, perfil e identidade próprios,
     # pareados pelas telas e sincronizando por TLS no loopback (desktop/tests/sync-e2e/dois-aparelhos.mjs).
