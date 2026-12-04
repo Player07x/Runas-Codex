@@ -27,6 +27,11 @@ A auditoria inicial completa, incluindo desenvolvimento, encontrou 12 alertas mo
 Electron e undici). O CI passa a executar `npm audit --audit-level=high --json`, guardar o relatório e recusar
 alertas altos/críticos. Os moderados continuam visíveis no artefato e devem ser acompanhados.
 
+Em 04/12 a auditoria saiu do CI e ganhou workflow próprio (`.github/workflows/auditoria.yml`): um alerta novo no
+registro do npm deixava vermelhos todos os PRs abertos ao mesmo tempo, mesmo os que não mexem em dependências. Ela
+roda nos PRs que mudam `package.json`, `package-lock.json` ou a própria auditoria, a cada push na main, todo dia às 7h
+(abre um aviso no GitHub se falhar) e à mão. O Lançar versão recusa se a auditoria do commit não estiver verde.
+
 Um alerta alto sem versão corrigida pode virar exceção em `.github/auditoria-excecoes.json`, com o motivo e um prazo
 de revisão; vencido o prazo, o CI volta a recusar. Em 17/11 entrou o
 [GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf) (picomatch ≤ 4.0.7, sem correção publicada),
