@@ -184,4 +184,9 @@ describe("dois desktops sincronizando pela rede de verdade (TLS no loopback)", (
     await expect(first.vault.list()).rejects.toThrow("O cofre mudou")
     await expect(first.saveState("vault", "indice", "{}")).rejects.toThrow("O cofre mudou")
   })
+
+  it("servidor preso ao loopback (o `--smoke`): o QR leva só esse endereço, não os da rede", async () => {
+    const notebook = await device("notebook", { "Notas/a.md": "a" })
+    expect(notebook.host.addresses()).toEqual(["127.0.0.1"])
+  })
 })

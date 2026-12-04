@@ -20,7 +20,7 @@ import type { IncomingSyncRequest, SyncTarget } from "./transport"
 export interface DesktopSyncOptions {
   window(): BrowserWindow | null
   vault: VaultService
-  /** No `--smoke`, o servidor escuta só no loopback e a janela continua escondida. */
+  /** No `--smoke`, o servidor e o farol ficam no loopback e a janela continua escondida. */
   smoke?: boolean
 }
 
@@ -109,7 +109,9 @@ export class DesktopSync {
       folder: join(app.getPath("userData"), "sincronizacao"),
       root: () => vault.rootPath,
       write: (root, path, task) => vault.syncWrite(root, path, task),
-      ...(this.options.smoke ? { host: "127.0.0.1" } : {}),
+      // No `--smoke` nada sai da máquina: o servidor escuta só no loopback, e o farol vai só para lá também. Mandado para
+      // a rede, o par ouvia o IP da rede local, passava a usá-lo e o aviso de mudança caía numa porta fechada.
+      ...(this.options.smoke ? { host: "127.0.0.1", beacon: { targets: () => ["127.0.0.1"] } } : {}),
       onBeacon: (text, host) => this.send(IPC.syncBeacon, text, host),
     }))
   }

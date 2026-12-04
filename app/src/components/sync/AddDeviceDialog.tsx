@@ -22,7 +22,8 @@ export function AddDeviceDialog({ onClose, onPaired }: { onClose: () => void; on
 
   useEffect(() => {
     if (!service) return
-    service.openPairing().catch((error: unknown) => toast.error(error))
+    // Já pareando como convidado (o link do QR): a janela só acompanha, sem abrir este aparelho como anfitrião.
+    if (service.status().pairing?.role !== "guest") service.openPairing().catch((error: unknown) => toast.error(error))
     return () => { void service.closePairing() }
   }, [service, toast])
 
