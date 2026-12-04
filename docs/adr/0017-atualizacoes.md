@@ -90,3 +90,25 @@ sistema; ali, o `freedownloadmanager`, cuja pós-instalação falha porque o `ap
 
 A pós-instalação do electron-builder não foi a causa: ela termina com 0 (só o AppArmor pode falhar, e o modelo dele já
 pula o perfil quando o `apparmor_parser` recusa). Por isso não há `afterInstall` próprio.
+
+## Sem a API quando ela está no limite — 1.10.1 (04/12/2026)
+
+Sem login, a API do GitHub aceita 60 consultas por hora por endereço de internet. Em redes que põem muita gente atrás
+de um endereço só (comum nas operadoras de celular e em algumas de banda larga), o limite esgota sem que a pessoa tenha
+consultado nada, e “Verificar” respondia “O GitHub limitou as consultas por agora”. Aconteceu com o João em 04/12, na
+primeira tentativa de atualizar para a 1.10.0.
+
+Quando a API responde 403 ou 429, o desktop (`desktop/src/main/updates.ts`) e o plugin `RunasUpdates` do Android
+consultam `https://github.com/Player07x/Runas-Codex/releases/latest`, que não conta nesse limite:
+
+- a página redireciona para `…/releases/tag/<tag>` da release estável mais nova; vale só uma tag de versão deste
+  repositório (`tagFromLatest` em `app/src/core/updates.ts`, `UpdatePolicy.latestTag` no Android);
+- os arquivos da release saem do `SHA256SUMS.txt` dela, baixado de `…/releases/download/<tag>/`; só nomes simples,
+  sem barra (`releaseFromChecksums`, `UpdatePolicy.sumNames`);
+- o tamanho não vem: o download usa o `Content-Length` do servidor, com o mesmo teto de 256 MB no Android; a soma
+  SHA-256 continua obrigatória, e no Android também o pacote, a versão e a assinatura;
+- a página só mostra a estável mais nova: quem está numa beta, nesse caso, não vê betas mais novas até a API voltar;
+- as notas da release ficam vazias (a tela do app não as usa).
+
+Se a página também falhar, fica a mesma mensagem do limite. A consulta diária da ADR 0038 é a mesma do botão e ganha
+o mesmo caminho.

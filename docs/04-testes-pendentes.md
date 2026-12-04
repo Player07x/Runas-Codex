@@ -2996,3 +2996,11 @@ precisa de rede de verdade, de aparelhos físicos ou de olhos na tela.
   nomes dos botões citados batem com a tela.
 - [ ] Conferir na 1.10.0 instalada, nos aparelhos de verdade, as seções “Sincronização 1.10” e “Atualização 1.10” acima
   (telas, conflitos e pausa, Android, desktop, endereço digitado e “Testar conexão”, e o roteiro do H à mão).
+
+## 1.10.1 — atualização com a API do GitHub no limite
+
+- [ ] Numa rede em que `curl -s https://api.github.com/rate_limit` mostra `"remaining": 0` no `core` (ou depois de
+  esgotar com umas 60 consultas): Configurações › Privacidade e atualizações › **Verificar** no desktop (Linux e
+  Windows) mostra a versão nova em vez de “O GitHub limitou as consultas”, e **Baixar e instalar** termina.
+- [ ] O mesmo no Android: a versão nova aparece, o APK baixa, a soma confere e o instalador do Android abre.
+- [ ] Com a API respondendo normalmente, nada muda: a versão nova aparece e instala como antes.

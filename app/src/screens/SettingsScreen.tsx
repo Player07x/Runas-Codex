@@ -326,7 +326,7 @@ function AutoUpdateRow() {
   const { auto } = useUpdates()
   if (!platform.checkUpdate || !platform.installUpdate) return null
   return (
-    <Row title="Procurar atualizações sozinho" hint="Uma vez por dia, ao abrir, o app pergunta ao GitHub (api.github.com) qual é a versão mais nova. Nada do cofre é enviado. Com versão nova, aparece “Atualizar para …” no fim da barra lateral (no celular, em Mais).">
+    <Row title="Procurar atualizações sozinho" hint="Uma vez por dia, ao abrir, o app pergunta ao GitHub (api.github.com ou, se ela estiver no limite de consultas, a página da versão mais nova em github.com) qual é a versão mais nova. Nada do cofre é enviado. Com versão nova, aparece “Atualizar para …” no fim da barra lateral (no celular, em Mais).">
       <Switch on={auto} label="Procurar atualizações sozinho" onChange={(on) => updates().setAuto(on)} />
     </Row>
   )

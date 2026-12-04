@@ -35,6 +35,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** Rede apenas por ação explícita; o renderer nunca fornece um endereço para baixar. */
 @CapacitorPlugin(name = "RunasUpdates")
 public class RunasUpdatesPlugin extends Plugin {
+    /** A API do GitHub recusou por limite de consultas (403 ou 429): a consulta tenta a página da release mais nova. */
+    private static final class RateLimited extends IOException {
+        RateLimited() { super("O GitHub limitou as consultas. Tente novamente em alguns minutos."); }
+    }
     private final AtomicBoolean busy = new AtomicBoolean();
     private JSONArray releases;
     private File pendingFile;
@@ -64,7 +68,7 @@ public class RunasUpdatesPlugin extends Plugin {
                 if (!UpdatePolicy.trustedRedirect(address) && !testUrl(address)) throw new IOException("Redirecionamento inesperado no download.");
                 continue;
             }
-            if (status != 200) { connection.disconnect(); throw new IOException(status == 403 || status == 429 ? "O GitHub limitou as consultas. Tente novamente em alguns minutos." : "O servidor respondeu " + status + "."); }
+            if (status != 200) { connection.disconnect(); if (status == 403 || status == 429) throw new RateLimited(); throw new IOException("O servidor respondeu " + status + "."); }
             return connection;
         }
         throw new IOException("O download redirecionou vezes demais.");
@@ -82,13 +86,43 @@ public class RunasUpdatesPlugin extends Plugin {
         releases = null;
         new Thread(() -> {
             try {
-                JSONArray found = new JSONArray(text(testOrigin == null ? UpdatePolicy.API : testOrigin + "/releases", true, 4 * 1024 * 1024));
+                JSONArray found;
+                try { found = new JSONArray(text(testOrigin == null ? UpdatePolicy.API : testOrigin + "/releases", true, 4 * 1024 * 1024)); }
+                catch (RateLimited limited) { found = latestPage(limited); }
                 PackageInfo current = installed();
                 releases = found; checkedAt = System.currentTimeMillis();
                 JSObject out = new JSObject(); out.put("current", current.versionName); out.put("releases", new JSArray(found.toString()));
                 busy.set(false); call.resolve(out);
             } catch (Exception error) { fail(call, error); }
         }, "runas-verificar-atualizacao").start();
+    }
+    /**
+     * Com a API no limite (60 consultas por hora por endereço, sem login), a release estável mais nova pela página dela,
+     * que não conta nesse limite: a tag pelo redirecionamento de releases/latest, os arquivos pelo SHA256SUMS.txt. Sai no
+     * formato da API, com tamanho 0 (o download usa o que o servidor informa). Se não der, fica o aviso do limite.
+     */
+    private JSONArray latestPage(RateLimited limited) throws IOException {
+        String page = testOrigin == null ? UpdatePolicy.LATEST : testOrigin + "/releases/latest";
+        String tagPage = testOrigin == null ? UpdatePolicy.TAG_PAGE : testOrigin + "/releases/tag/";
+        String download = testOrigin == null ? UpdatePolicy.DOWNLOAD : testOrigin + "/download/";
+        try {
+            String location;
+            HttpURLConnection connection = (HttpURLConnection) new URL(page).openConnection();
+            try {
+                connection.setConnectTimeout(20000); connection.setReadTimeout(20000); connection.setInstanceFollowRedirects(false);
+                connection.setRequestProperty("User-Agent", "Runas-Codex/Android");
+                int status = connection.getResponseCode();
+                if (status < 300 || status > 399) throw new IOException("A página da release mais nova respondeu " + status + ".");
+                location = connection.getHeaderField("Location");
+            } finally { connection.disconnect(); }
+            if (location == null) throw new IOException("A página da release mais nova não informou o destino.");
+            String tag = UpdatePolicy.latestTag(URI.create(page).resolve(location).toString(), tagPage);
+            String sums = text(download + tag + "/SHA256SUMS.txt", false, 256 * 1024);
+            JSONArray assets = new JSONArray();
+            for (String name : UpdatePolicy.sumNames(sums)) assets.put(new JSONObject().put("name", name).put("size", 0).put("browser_download_url", download + tag + "/" + name));
+            JSONObject release = new JSONObject().put("tag_name", tag).put("draft", false).put("prerelease", tag.contains("-")).put("body", "").put("html_url", tagPage + tag).put("assets", assets);
+            return new JSONArray().put(release);
+        } catch (Exception error) { throw limited; }
     }
     private JSONObject asset(JSONObject release, String pattern) throws IOException {
         JSONArray assets = release.optJSONArray("assets");
@@ -124,10 +158,12 @@ public class RunasUpdatesPlugin extends Plugin {
                 if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("Não foi possível preparar o download.");
                 File file = new File(folder, "atualizacao.apk"); pendingFile = file;
                 HttpURLConnection connection = open(address, false);
+                // Pela página da release (API no limite) o tamanho não vem: vale o que o servidor informa, com o mesmo teto.
+                final long declared = apk.optLong("size"), size = declared > 0 ? declared : connection.getContentLengthLong();
                 String hash;
                 try (InputStream input = connection.getInputStream(); FileOutputStream output = new FileOutputStream(file)) {
                     final long[] notified = {0};
-                    hash = UpdatePolicy.copy(input, output, apk.optLong("size"), (received, total) -> {
+                    hash = UpdatePolicy.copy(input, output, size, (received, total) -> {
                         long now = System.currentTimeMillis();
                         if (received == total || now - notified[0] >= 200) {
                             notified[0] = now; JSObject progress = new JSObject(); progress.put("received", received); progress.put("total", total); notifyListeners("progress", progress);
