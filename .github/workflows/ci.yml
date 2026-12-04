@@ -70,3 +70,61 @@ jobs:
         with:
           name: auditoria-dependencias
           path: ${{ runner.temp }}/npm-audit.json
+
+  sync-e2e:
+    # 1.10, U131 (ADR 0040): dois apps de verdade na mesma máquina, cada um com cofre, perfil e identidade próprios,
+    # pareados pelas telas e sincronizando por TLS no loopback (desktop/tests/sync-e2e/dois-aparelhos.mjs).
+    name: Sincronização entre dois desktops (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run desktop:build
+      - name: Parear, primeira rodada, edições, conflito, exclusão em massa e reabrir
+        if: runner.os == 'Linux'
+        # Como no Orçamento de desempenho: o runner restringe namespaces; a flag só é aceita pelo executor no GitHub Actions.
+        run: xvfb-run -a node desktop/tests/sync-e2e/dois-aparelhos.mjs "$RUNNER_TEMP/runas-sync-e2e" --ci-no-sandbox
+      - name: Parear, primeira rodada, edições, conflito, exclusão em massa e reabrir
+        if: runner.os == 'Windows'
+        shell: bash
+        run: node desktop/tests/sync-e2e/dois-aparelhos.mjs "$RUNNER_TEMP/runas-sync-e2e"
+      - name: Guardar o resultado e o registro dos dois apps
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sincronizacao-dois-desktops-${{ runner.os }}
+          path: ${{ runner.temp }}/runas-sync-e2e
+          if-no-files-found: warn
+
+  sync-performance:
+    # 1.10, U131: a primeira rodada com um cofre de 10 mil notas (varredura com SHA-256, prévia, transferência) e uma
+    # rodada sem mudanças, com teto base × fator + folga (desktop/benchmarks/sincronizacao-orcamento.json).
+    name: Orçamento da sincronização (10 mil notas)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run desktop:build
+      - name: Dois apps no loopback, um deles com 10 mil notas
+        run: xvfb-run -a node desktop/benchmarks/sincronizacao.mjs "$RUNNER_TEMP/runas-sync-10000" --ci-no-sandbox
+      - name: Guardar os números
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desempenho-sincronizacao
+          path: ${{ runner.temp }}/runas-sync-10000
+          if-no-files-found: warn
