@@ -432,4 +432,36 @@ final class DocumentVaultStore implements VaultFs {
         if (!documents.folder) throw new VaultError("A pasta interna das mesas não é uma pasta.");
         return new DocumentVaultStore(new DocumentSubtree(tree, documents), journalBase);
     }
+
+    // ---------- Sincronização (1.10, ADR 0040): acrescentado ao lado da gravação segura, sem mudar o que existe ----------
+
+    /** Sincronização: para a `.trash` só se o arquivo ainda está na versão que o plano viu. Aceita os dados das mesas. */
+    synchronized String trashIfUnchanged(String path, Version expected) throws IOException {
+        String p = path(path, false);
+        VaultStore.checkSyncPath(p);
+        Node source = find(p, true);
+        if (source.folder) throw new VaultError("Escolha um arquivo do cofre: " + p);
+        if (expected == null || !VaultStore.sameVersion(new Entry(p, source.size, source.mtime), expected)) throw new VaultError("“" + p + "” mudou neste aparelho.");
+        folder(".trash");
+        int dot = source.name.lastIndexOf('.');
+        String stem = dot > 0 ? source.name.substring(0, dot) : source.name;
+        String ext = dot > 0 ? source.name.substring(dot) : "";
+        for (int n = 0; ; n++) {
+            String target = ".trash/" + stem + (n == 0 ? "" : " " + n) + ext;
+            if (optional(target, true) == null) { move(p, target, true); return target; }
+        }
+    }
+
+    /** Sincronização: guarda na `.trash` um arquivo baixado e conferido fora do cofre, sem substituir nada. */
+    synchronized String keepInTrash(String name, File verified) throws IOException {
+        if (name == null || name.isEmpty() || name.startsWith(".") || name.contains("/") || name.contains("\\") || name.indexOf('\0') >= 0) throw new VaultError("Nome inválido para a lixeira.");
+        if (verified.length() > BinaryContent.MAX_SIZE) throw new VaultError("O arquivo passa de 512 MB.");
+        folder(".trash");
+        int dot = name.lastIndexOf('.');
+        String stem = dot > 0 ? name.substring(0, dot) : name, ext = dot > 0 ? name.substring(dot) : "";
+        for (int n = 0; ; n++) {
+            String target = ".trash/" + stem + (n == 0 ? "" : " " + n) + ext;
+            if (optional(target, true) == null) { write(target, BinaryContent.file(verified), null, true); return target; }
+        }
+    }
 }

@@ -37,6 +37,14 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
 
+            <!-- 1.10 (ADR 0040): o QR "Adicionar aparelho" (runas://parear?…) lido pela câmera do sistema abre o pareamento. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="runas" android:host="parear" />
+            </intent-filter>
+
         </activity>
 
         <provider
@@ -61,6 +69,8 @@
                 android:resource="@xml/agenda_widget_info" />
         </receiver>
         <service android:name=".room.RoomService" android:exported="false" android:foregroundServiceType="connectedDevice" android:stopWithTask="true" />
+        <!-- 1.10 (S4): a rodada da sincronização em andamento vai até o fim sob este serviço, mesmo com o app em segundo plano. -->
+        <service android:name=".sync.SyncRoundService" android:exported="false" android:foregroundServiceType="dataSync" android:stopWithTask="true" />
     </application>
 
     <!-- A aba do mestre usa um navegador que oferece Custom Tabs (sem acesso à ponte do cofre). -->
@@ -85,4 +95,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <!-- 1.10 (ADR 0040): ouvir o farol dos outros aparelhos (o Wi-Fi descarta broadcast sem MulticastLock). -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- 1.10: o serviço em primeiro plano da rodada é do tipo dataSync (Android 14+). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 </manifest>

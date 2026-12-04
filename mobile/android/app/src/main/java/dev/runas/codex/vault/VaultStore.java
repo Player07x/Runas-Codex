@@ -544,4 +544,54 @@ public final class VaultStore implements VaultFs {
         for (byte b : bytes) hex.append(String.format(Locale.ROOT, "%02x", b));
         return hex.toString();
     }
+
+    // ---------- Sincronização (1.10, ADR 0040): acrescentado ao lado da gravação segura, sem mudar o que existe ----------
+
+    /** Caminho que a sincronização pode mexer: visível, ou dos dados das mesas (`.runas/mesas/…`). */
+    static void checkSyncPath(String path) throws VaultError {
+        for (String part : split(path)) if (part.startsWith(".") && !VaultTransfer.accepts(path)) throw new VaultError("A sincronização não mexe em pastas ou arquivos ocultos: " + path);
+    }
+
+    /**
+     * Sincronização: manda para a lixeira do cofre (`.trash`) só se o arquivo ainda está na versão que o plano viu.
+     * Aceita os dados das mesas, cuja versão que perde um conflito também vai para a `.trash` do cofre.
+     */
+    public synchronized String trashIfUnchanged(String path, Version expected) throws IOException {
+        checkSyncPath(path);
+        File file = resolveInside(path);
+        if (!file.isFile() || isSymlink(file)) throw new VaultError("Escolha um arquivo do cofre: " + path);
+        if (expected == null || !sameVersion(new Entry(path, file.length(), file.lastModified()), expected)) throw new VaultError("“" + path + "” mudou neste aparelho.");
+        return trash(path);
+    }
+
+    /**
+     * Sincronização: guarda na `.trash` do cofre um arquivo baixado e conferido fora do cofre (versão que perdeu um
+     * conflito nos dados das mesas). Temporário, fsync e troca; nunca substitui um arquivo da lixeira.
+     */
+    public synchronized String keepInTrash(String name, File verified) throws IOException {
+        if (name == null || name.isEmpty() || name.startsWith(".") || name.contains("/") || name.contains("\\") || name.indexOf('\0') >= 0) throw new VaultError("Nome inválido para a lixeira.");
+        if (verified.length() > BinaryContent.MAX_SIZE) throw new VaultError("O arquivo passa de 512 MB.");
+        File trash = new File(root.getCanonicalFile(), ".trash");
+        if (trash.exists() && isSymlink(trash)) throw new VaultError("A lixeira do cofre não pode ser um link simbólico.");
+        if (!trash.isDirectory() && !trash.mkdirs()) throw new VaultError("Não deu para criar a lixeira do cofre.");
+        File temp = new File(trash, ".runas-sync-" + randomHex() + ".runas-tmp");
+        try {
+            try (InputStream in = new FileInputStream(verified); FileOutputStream out = new FileOutputStream(temp)) {
+                BinaryContent.copy(in, out, verified.length());
+                out.getFD().sync();
+            }
+            int dot = name.lastIndexOf('.');
+            String stem = dot > 0 ? name.substring(0, dot) : name, ext = dot > 0 ? name.substring(dot) : "";
+            for (int n = 0; ; n++) {
+                String candidate = n == 0 ? stem + ext : stem + " " + n + ext;
+                File target = new File(trash, candidate);
+                if (!target.exists()) {
+                    if (!temp.renameTo(target)) throw new VaultError("Não deu para guardar “" + name + "” na lixeira.");
+                    return ".trash/" + candidate;
+                }
+            }
+        } finally {
+            if (temp.exists()) temp.delete();
+        }
+    }
 }

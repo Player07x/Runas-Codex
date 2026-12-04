@@ -2895,6 +2895,30 @@ No navegador, `npm run dev` com `?sincronizacao-exemplo` no endereço: o Desktop
 - [ ] Desktop: com a janela de jogador aberta (também a de “Entrar Sala”) e algo chegando para a mesa, sair dela fecha a
   janela de jogador junto. Ver se isso atrapalha o jogo.
 
+## Sincronização 1.10 — casca do Android (U127)
+
+O emulador do CI (job `android-vault`, `mobile/tests/sync-shell.cdp.mjs`) já confere o TLS 1.3 mútuo com a chave do
+AndroidKeyStore, o download retomado e publicado, as mesas na lixeira, o servidor com Range, o serviço em primeiro
+plano e o link `runas://parear`, contra um par em Node. Falta em aparelhos de verdade, com as telas do PR E:
+
+- [ ] Celular Android 10+ e desktop na mesma rede Wi-Fi: com Configurações › Sincronização aberta, cada um aparece na
+  lista da rede do outro em até 30 s (farol UDP na 30211).
+- [ ] QR “Adicionar aparelho” do desktop lido pela câmera do sistema no Android: abre o Runas-Codex direto no
+  pareamento, com o app já aberto, em segundo plano e fechado (o link espera o cofre abrir).
+- [ ] Rodada com o app na tela: aparece a notificação “Sincronizando o cofre” e ela some uns 10 s depois do fim.
+  Trocar de app no meio da rodada: ela vai até o fim. Fechar o app pela lista de recentes: a notificação some.
+- [ ] Android 14 e 15: a notificação aparece sem erro (serviço do tipo `dataSync`); a primeira rodada de um cofre
+  grande termina.
+- [ ] Cofre escolhido pelo SAF (sem acesso a todos os arquivos): baixar uma nota, apagar uma nota e perder um conflito
+  numa mesa (`.runas/mesas/…`) funcionam; a versão que perdeu aparece na Lixeira.
+- [ ] Cofre de 5 mil notas: a primeira rodada calcula o SHA-256 sem travar a interface. Desligar o Wi-Fi no meio de um
+  anexo grande e religar: a rodada seguinte retoma o anexo de onde parou.
+- [ ] Android 9 ou mais antigo: a sincronização avisa “A sincronização precisa do Android 10 ou mais novo (TLS 1.3).”
+  e o resto do app segue igual.
+- [ ] Pela VPN (Tailscale ou WireGuard), com os dois aparelhos fora da mesma rede Wi-Fi: com o par feito pelo QR, a
+  rodada conecta pelo endereço da VPN.
+- [ ] Reinstalar o app (ou limpar os dados) muda o id do aparelho: o desktop pede para parear de novo.
+
 ## Atualização 1.10 — C: sincronização no desktop
 
 Depende das telas (PR E). O que segue precisa de dois computadores (o notebook Linux e o desktop Windows) com a mesma

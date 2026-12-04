@@ -280,6 +280,29 @@ public class DocumentVaultStoreTest {
 
     private static final class PowerLoss extends Error {}
 
+    // ---------- Sincronização (1.10): lixeira com versão esperada e guarda direta na `.trash`, também pelo SAF ----------
+
+    @Test public void sincronizacaoMandaParaALixeiraSoNaVersaoVistaEAceitaAsMesas() throws Exception {
+        File journal = temp.newFolder(), source = temp.newFile();
+        java.nio.file.Files.write(source.toPath(), "{}".getBytes(StandardCharsets.UTF_8));
+        VaultStore.Entry note = store.writeText("Notas/Velha.md", "velha", null, true);
+        refuses("mudou neste aparelho", () -> SyncDisk.trash(store, "Notas/Velha.md", new VaultStore.Version(note.size + 1, note.mtime)));
+        assertEquals(".trash/Velha.md", SyncDisk.trash(store, "Notas/Velha.md", new VaultStore.Version(note.size, note.mtime)));
+        VaultStore.Entry scene = SyncDisk.publish(store, journal, ".runas/mesas/porto/cenas/abc.json", source, null);
+        assertEquals(".runas/mesas/porto/cenas/abc.json", scene.path);
+        assertEquals(".trash/abc.json", SyncDisk.trash(store, scene.path, new VaultStore.Version(scene.size, scene.mtime)));
+        refuses("ocultos", () -> SyncDisk.trash(store, ".obsidian/app.json", new VaultStore.Version(0, 0)));
+    }
+
+    @Test public void sincronizacaoGuardaNaLixeiraSemSubstituir() throws Exception {
+        File first = temp.newFile(), second = temp.newFile();
+        java.nio.file.Files.write(first.toPath(), "1".getBytes(StandardCharsets.UTF_8));
+        java.nio.file.Files.write(second.toPath(), "22".getBytes(StandardCharsets.UTF_8));
+        assertEquals(".trash/mesa.json", SyncDisk.keep(store, ".runas/mesas/porto/mesa.json", first));
+        assertEquals(".trash/mesa 1.json", SyncDisk.keep(store, ".runas/mesas/porto/mesa.json", second));
+        assertEquals(2, store.entry(".trash/mesa 1.json").size);
+    }
+
     private static final class MemoryDocuments implements DocumentTree {
         private static final class Item {
             String id, parent, name; boolean folder; long mtime; byte[] data = new byte[0];

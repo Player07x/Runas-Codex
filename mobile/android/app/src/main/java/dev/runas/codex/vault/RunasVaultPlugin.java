@@ -189,6 +189,15 @@ public class RunasVaultPlugin extends Plugin {
         return VaultTransfer.worlds(writableStore(), new File(getContext().getFilesDir(), "vault-transactions"), true);
     }
 
+    /**
+     * A sincronização (1.10) usa o cofre aberto como um sincronizador de fora: lê sempre; grava só com a gravação
+     * liberada (e o backup do dia antes), e o observador avisa a interface como uma mudança feita fora do app.
+     */
+    public VaultFs syncStore(boolean writing) throws IOException { return writing ? writableStore() : requireStore(); }
+
+    /** Registro da troca no SAF (o mesmo da sala e da importação de mesas). */
+    public File syncJournal() { return new File(getContext().getFilesDir(), "vault-transactions"); }
+
     private static JSObject entryJson(VaultStore.Entry e) {
         JSObject o = new JSObject();
         o.put("path", e.path);

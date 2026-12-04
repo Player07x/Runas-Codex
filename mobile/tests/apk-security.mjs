@@ -30,6 +30,8 @@ const allowed = new Set([
   'REQUEST_INSTALL_PACKAGES', 'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_CONNECTED_DEVICE', 'WAKE_LOCK', 'ACCESS_WIFI_STATE',
   'CHANGE_WIFI_STATE', 'POST_NOTIFICATIONS', 'SCHEDULE_EXACT_ALARM', 'RECEIVE_BOOT_COMPLETED', 'VIBRATE',
   'ACCESS_NETWORK_STATE', 'DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION',
+  // 1.10 (ADR 0040): o farol da sincronização (MulticastLock) e o serviço da rodada (dataSync).
+  'CHANGE_WIFI_MULTICAST_STATE', 'FOREGROUND_SERVICE_DATA_SYNC',
 ])
 const permissions = [...manifest.matchAll(/<uses-permission(?:-sdk-23)?\b[^>]*android:name="([^"]+)"/g)].map(m => m[1])
 const unexpected = permissions.filter(name => !allowed.has(name.replace(/^android\.permission\./, '').replace(/^dev\.runas\.codex\./, '')))
