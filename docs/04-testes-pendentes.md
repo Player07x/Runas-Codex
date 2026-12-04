@@ -3004,3 +3004,13 @@ precisa de rede de verdade, de aparelhos físicos ou de olhos na tela.
   Windows) mostra a versão nova em vez de “O GitHub limitou as consultas”, e **Baixar e instalar** termina.
 - [ ] O mesmo no Android: a versão nova aparece, o APK baixa, a soma confere e o instalador do Android abre.
 - [ ] Com a API respondendo normalmente, nada muda: a versão nova aparece e instala como antes.
+
+## 1.10.1 — Configurações rápidas
+
+- [ ] No seu cofre, no desktop: trocar entre as seções das Configurações (principalmente **Obsidian e anexos** e
+  **Aparência**) responde na hora, sem a espera de alguns segundos da 1.10.0.
+- [ ] O mesmo no celular Android.
+- [ ] Obsidian e anexos › Imagens do cofre › **Reunir imagens existentes**: o número entre parênteses bate com as
+  imagens fora de `Anexos/Imagens`, a lista aparece ao abrir e **Mover** reúne as imagens com os links atualizados
+  (num cofre de teste ou com backup).
+- [ ] Conflitos de sincronização: as cópias cujo original sumiu continuam marcadas como tal.

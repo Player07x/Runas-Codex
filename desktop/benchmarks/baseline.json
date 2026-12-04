@@ -1,10 +1,10 @@
 {
   "baseline": {
-    "openMs": 3890,
-    "indexMs": 2156,
-    "switchMs": 10877.09999999404,
-    "wiki420Ms": 393.2999999821186,
-    "jsBytes": 18423493
+    "openMs": 3261,
+    "indexMs": 1528.199999988079,
+    "switchMs": 403.7000000476837,
+    "wiki420Ms": 182.60000002384186,
+    "jsBytes": 9845170
   },
   "factors": {
     "openMs": 3,
@@ -20,6 +20,27 @@
     "wiki420Ms": 500,
     "jsBytes": 100000
   },
+  "screens": {
+    "Notas": 214.10000002384186,
+    "Wiki": 416,
+    "Categoria com 420 artigos": 187.9000000357628,
+    "Livro": 149.20000004768372,
+    "Mesa": 403.7000000476837,
+    "Agenda": 79,
+    "Campanhas": 59.19999998807907,
+    "Importar e exportar": 148.20000004768372,
+    "Configurações": 60,
+    "Configurações › Sincronização": 43.30000001192093,
+    "Configurações › Backups": 32.60000002384186,
+    "Configurações › Conflitos de sincronização": 32.80000001192093,
+    "Configurações › Obsidian e anexos": 32.80000001192093,
+    "Configurações › Aparência": 32.69999998807907,
+    "Configurações › Acessibilidade": 27.19999998807907,
+    "Configurações › Editor e atalhos": 49.39999997615814,
+    "Configurações › Agenda e tarefas": 55.200000047683716,
+    "Configurações › Privacidade e atualizações": 32.80000001192093,
+    "Início": 49.09999996423721
+  },
   "reference": {
     "fixture": {
       "format": "runas-performance-v1",
@@ -30,19 +51,19 @@
       "bytes": 1300000000
     },
     "numbers": {
-      "openMs": 3890,
-      "indexMs": 2156,
-      "switchMs": 10877.09999999404,
-      "wiki420Ms": 393.2999999821186,
-      "jsBytes": 18423493
+      "openMs": 3261,
+      "indexMs": 1528.199999988079,
+      "switchMs": 403.7000000476837,
+      "wiki420Ms": 182.60000002384186,
+      "jsBytes": 9845170
     },
     "environment": {
-      "electron": "44.4.2",
-      "node": "24.21.0",
+      "electron": "44.10.1",
+      "node": "24.22.1",
       "platform": "linux",
       "cpu": "Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz",
       "cpuCount": 8,
-      "ramBytes": 16048463872,
+      "ramBytes": 16048451584,
       "viewport": [
         1366,
         900
@@ -50,20 +71,57 @@
       "profiling": true
     },
     "runs": 3,
-    "method": "Mediana de três perfis novos; cache de arquivos do sistema não foi esvaziado; build de produção com Profiler.",
-    "sourceCommit": "80eb718 (main v1.4.0) + instrumentação A1",
-    "screenMethod": "Para cada tela, maior valor das três execuções (inclui o primeiro Livro de 5697 ms); teto = base × 3 + 300 ms. Métricas gerais usam mediana."
-  },
-  "screens": {
-    "Notas": 198.59999999403954,
-    "Wiki": 202.90000000596046,
-    "Categoria com 420 artigos": 432.2999999821186,
-    "Livro": 5697.4000000059605,
-    "Mesa": 331.39999997615814,
-    "Agenda": 116.2999999821186,
-    "Campanhas": 48.5,
-    "Importar e exportar": 136.59999999403954,
-    "Configurações": 10941.800000011921,
-    "Início": 49.900000005960464
+    "method": "Mediana de três perfis novos (o teto vale para a mediana); cache de arquivos do sistema não foi esvaziado; build de produção com Profiler.",
+    "screens": {
+      "Notas": 200.80000001192093,
+      "Wiki": 399.19999998807907,
+      "Categoria com 420 artigos": 182.60000002384186,
+      "Livro": 132.39999997615814,
+      "Mesa": 343.89999997615814,
+      "Agenda": 53.19999998807907,
+      "Campanhas": 32.69999998807907,
+      "Importar e exportar": 97.39999997615814,
+      "Configurações": 37.69999998807907,
+      "Configurações › Sincronização": 33,
+      "Configurações › Backups": 32.5,
+      "Configurações › Conflitos de sincronização": 32.69999998807907,
+      "Configurações › Obsidian e anexos": 32.80000001192093,
+      "Configurações › Aparência": 32.59999996423721,
+      "Configurações › Acessibilidade": 26.69999998807907,
+      "Configurações › Editor e atalhos": 32.80000001192093,
+      "Configurações › Agenda e tarefas": 54.09999996423721,
+      "Configurações › Privacidade e atualizações": 32.80000001192093,
+      "Início": 32.80000001192093
+    },
+    "runsByMetric": {
+      "openMs": [
+        3330,
+        3261,
+        3210
+      ],
+      "indexMs": [
+        1514,
+        1528,
+        1611
+      ],
+      "switchMs": [
+        399,
+        416,
+        404
+      ],
+      "wiki420Ms": [
+        183,
+        164,
+        188
+      ],
+      "jsBytes": [
+        9845170,
+        9845170,
+        9845170
+      ]
+    },
+    "regressions": [],
+    "sourceCommit": "9aed569 (main depois do #243) + correção das Configurações (1.10.1)",
+    "screenMethod": "Para cada tela, maior valor das três execuções; teto = base × 3 + 300 ms. Métricas gerais usam mediana. Desde a 1.10.1 o roteiro abre cada seção das Configurações: a base anterior (1.4.0) tinha Configurações em 10 941 ms e switchMs em 10 877 ms por causa do plano de imagens quadrático, e o teto de 33 s escondia o defeito."
   }
 }

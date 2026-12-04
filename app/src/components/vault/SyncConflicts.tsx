@@ -108,7 +108,8 @@ export function SyncConflictSettings() {
   const [comparing, setComparing] = useState<SyncConflict | null>(null)
   const [busy, setBusy] = useState(false)
   const readOnly = Boolean(vault.info?.readOnly)
-  const exists = (path: string) => Boolean(vault.index?.allFiles().some((file) => file.path === path))
+  // Consulta direta ao índice: copiar o cofre inteiro para cada conflito custava 200 ms com 300 cópias (1.10.1).
+  const exists = (path: string) => Boolean(vault.index?.hasFile(path))
 
   const archive = async (conflict: SyncConflict) => {
     // No computador o processo principal faz o backup antes; no celular e no navegador, a lixeira do cofre basta.
