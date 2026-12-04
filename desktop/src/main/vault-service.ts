@@ -353,4 +353,18 @@ export class VaultService {
       return writeManagedTransfer(root, path, bytes, expected)
     })
   }
+
+  /**
+   * 1.10 (U126): gravação da sincronização no cofre `root`, que precisa ainda ser o aberto e estar liberado para
+   * gravar. Entra na mesma fila por caminho das gravações do app e no mesmo ritmo (U91). Não registra a gravação no
+   * observador: ele a avisa à interface como mudança de fora, que é o que ela é (ADR 0040).
+   */
+  async syncWrite<T>(root: string, path: string, write: () => Promise<T>): Promise<T> {
+    if (this.path !== root) throw new Error("O cofre mudou durante a sincronização.")
+    const writable = this.writableRoot()
+    return this.writes.run(writable + "\0" + path, async () => {
+      await this.pace()
+      return write()
+    })
+  }
 }

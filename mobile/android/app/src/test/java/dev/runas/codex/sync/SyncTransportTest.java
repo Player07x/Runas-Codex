@@ -85,6 +85,41 @@ public class SyncTransportTest {
         assertEquals(phone.device, last.get().peer);
     }
 
+    @Test public void sondaLeAImpressaoDigitalSemMandarPedido() throws Exception {
+        SyncTls.Material desktop = SyncTestKeys.device("Desktop"), phone = SyncTestKeys.device("Celular");
+        int port = start(desktop);
+        client = new SyncClient(phone, null);
+        SyncClient.Probe probe = client.probe("127.0.0.1:" + port);
+        assertEquals(desktop.device, probe.device);
+        assertNull(probe.failure);
+        // Nenhum pedido chegou ao núcleo; a mensagem seguinte, fixada nessa impressão, passa normalmente.
+        assertNull(last.get());
+        assertEquals(200, client.request(probe.device, "127.0.0.1:" + port, "GET", "/sync/v1/pair/status", null, null).status);
+    }
+
+    @Test public void sondaDizPorQueNaoConectou() throws Exception {
+        SyncTls.Material phone = SyncTestKeys.device("Celular");
+        client = new SyncClient(phone, null);
+        assertEquals("refused", client.probe("127.0.0.1:" + freePort()).failure);
+        assertEquals("address", client.probe("8.8.8.8:30210").failure);
+        assertEquals("address", client.probe("notebook.local:30210").failure);
+        // Outro programa na porta, que responde texto em vez de TLS.
+        try (ServerSocket other = new ServerSocket(0)) {
+            Thread answer = new Thread(() -> {
+                try (java.net.Socket socket = other.accept()) {
+                    socket.getOutputStream().write("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
+                    socket.getOutputStream().flush();
+                    Thread.sleep(200);
+                } catch (Exception ignored) { /* o teste já terminou */ }
+            });
+            answer.start();
+            SyncClient.Probe probe = client.probe("127.0.0.1:" + other.getLocalPort());
+            assertNull(probe.device);
+            assertTrue(probe.failure, probe.failure.equals("tls") || probe.failure.equals("closed"));
+            answer.join(2000);
+        }
+    }
+
     @Test public void recusaServidorComOutroCertificado() throws Exception {
         SyncTls.Material desktop = SyncTestKeys.device("Desktop"), impostor = SyncTestKeys.device("Outro"), phone = SyncTestKeys.device("Celular");
         int port = start(impostor);

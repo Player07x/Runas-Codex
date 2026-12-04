@@ -76,5 +76,7 @@ export function createElectronPlatform(bridge: RunasCodexBridge): Platform {
     checkWrite: bridge.checkWrite ? () => bridge.checkWrite!() : undefined,
     openSecuritySettings: bridge.openSecuritySettings ? () => bridge.openSecuritySettings!() : undefined,
     thumbnailUrl: (path, width) => `${VAULT_FILE_SCHEME}://cofre/${path.split("/").map(encodeURIComponent).join("/")}?w=${width}`,
+    // 1.10 (U126, ADR 0040): a sincronização com os aparelhos pareados; sem `sync` (preload antigo), o recurso some.
+    syncShell: bridge.sync ? async () => (await import("./electron-sync")).createElectronSyncShell(bridge.sync!) : undefined,
   }
 }

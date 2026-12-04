@@ -4,6 +4,7 @@ import { basename, dirname, extname, isAbsolute, join, resolve, sep } from "node
 import { zipSync } from "fflate"
 import type { BackupInfo, VaultEntry } from "../shared/ipc"
 import { replaceFile } from "./replace-file"
+import { copyFile } from "node:fs/promises"
 
 /** Erro com mensagem para o usuário (chega à interface sem o prefixo do Electron). */
 export class VaultError extends Error {}
@@ -327,4 +328,40 @@ export async function listBackups(folder: string): Promise<BackupInfo[]> {
       }),
   )
   return backups.sort((a, b) => b.createdAt - a.createdAt)
+}
+
+/**
+ * 1.10 (U126, ADR 0040; autorizada pela tarefa, regra 4): publica no cofre um arquivo que a sincronização já baixou e
+ * conferiu fora do cofre (`source`, com `size` bytes). As regras são as da gravação segura, sem mudá-la:
+ * - `expected` = a versão que o plano da rodada viu; se o arquivo mudou desde então, recusa (vira conflito depois);
+ * - `expected === null` = só cria, recusa se já existir;
+ * - copia para um temporário ao lado e troca de uma vez; confere a versão de novo logo antes da troca, porque copiar
+ *   um anexo grande demora.
+ * `root` pode ser a área das mesas (`.runas/mesas`), como na importação de pacotes.
+ */
+export async function publishVerifiedFile(root: string, path: string, source: string, size: number, expected: { mtime: number; size: number } | null): Promise<VaultEntry> {
+  const full = await resolveForWrite(root, path)
+  const check = async () => {
+    let current: VaultEntry | null = null
+    try {
+      current = await entryOf(full, path)
+    } catch {
+      current = null
+    }
+    if (expected === null && current) throw new VaultError(`Já existe “${path}”.`)
+    if (expected && (!current || !sameVersion(current, expected))) throw new VaultError(`“${path}” mudou neste aparelho durante a sincronização.`)
+  }
+  await check()
+  await mkdir(dirname(full), { recursive: true })
+  const temp = join(dirname(full), `.${basename(full)}.${randomBytes(4).toString("hex")}.runas-tmp`)
+  try {
+    await copyFile(source, temp)
+    if ((await stat(temp)).size !== size) throw new VaultError(`A cópia de “${path}” saiu incompleta.`)
+    await check()
+    await replaceFile(temp, full)
+  } catch (error) {
+    await rm(temp, { force: true })
+    throw error
+  }
+  return entryOf(full, path)
 }

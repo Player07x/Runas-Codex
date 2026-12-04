@@ -1,6 +1,6 @@
 import { registerPlugin, type PluginListenerHandle } from "@capacitor/core"
-import { errorReply, syncErrorMessage, type IncomingRequest, type SyncIdentity, type SyncReply, type SyncRequest, type SyncResponse } from "../core/sync/protocol"
-import type { RemoteFile, ShellVault, StateScope, SyncShell, SyncTarget } from "../core/sync/shell"
+import { errorReply, isHex64, syncErrorMessage, type IncomingRequest, type SyncIdentity, type SyncReply, type SyncRequest, type SyncResponse } from "../core/sync/protocol"
+import { CONNECT_FAILURES, type ConnectFailure, type ProbeResult, type RemoteFile, type ShellVault, type StateScope, type SyncShell, type SyncTarget } from "../core/sync/shell"
 import type { FileStat, SyncFile } from "../core/sync/types"
 
 /**
@@ -34,6 +34,10 @@ export interface RunasSyncPlugin {
   keep(options: NativeFile): Promise<void>
   copy(options: { from: string; to: string; hash: string; expectedFrom: Expected; expected: Expected }): Promise<FileStat>
   trash(options: { path: string; expected: Expected }): Promise<void>
+  /** U130: a impressão digital de quem está no endereço, sem mandar pedido. */
+  probe(options: { address: string }): Promise<{ ok: boolean; device?: string; failure?: string; detail?: string }>
+  /** U130: os IPs de um nome, pelo resolvedor do Android. */
+  resolve(options: { name: string }): Promise<{ addresses: string[] }>
   addListener(event: "request", listener: (data: NativeIncoming) => void): Promise<PluginListenerHandle>
   addListener(event: "beacon", listener: (data: { message: string; host: string }) => void): Promise<PluginListenerHandle>
   addListener(event: "pairLink", listener: (data: { link: string }) => void): Promise<PluginListenerHandle>
@@ -70,6 +74,13 @@ function downloadError(error: unknown): unknown {
   if (data?.code !== "http" || typeof data.data?.status !== "number") return error
   const body = parseBody(typeof data.data.body === "string" ? data.data.body : null)
   return syncErrorMessage({ status: data.data.status, body: body.ok ? body.value : null }, "O outro aparelho")
+}
+
+/** A resposta da sonda conferida (o plugin é de confiança, mas o formato é o do núcleo). */
+export function probeResult(raw: { ok?: unknown; device?: unknown; failure?: unknown; detail?: unknown } | null | undefined): ProbeResult {
+  if (raw?.ok === true && isHex64(raw.device)) return { ok: true, device: raw.device }
+  const failure = CONNECT_FAILURES.find(item => item === raw?.failure) ?? ("network" satisfies ConnectFailure)
+  return { ok: false, failure, ...(typeof raw?.detail === "string" && raw.detail ? { detail: raw.detail.slice(0, 64) } : {}) }
 }
 
 class AndroidSyncVault implements ShellVault {
@@ -172,6 +183,19 @@ export function createAndroidSyncShell(plugin: RunasSyncPlugin = RunasSync): Syn
     },
 
     addresses: async () => (await plugin.addresses()).addresses,
+
+    async probe(address) {
+      try { return probeResult(await plugin.probe({ address })) } catch (error) { return { ok: false, failure: "network", detail: error instanceof Error ? error.message.slice(0, 64) : "erro" } }
+    },
+
+    async resolve(name) {
+      try {
+        const { addresses } = await plugin.resolve({ name })
+        return Array.isArray(addresses) ? addresses.filter((item): item is string => typeof item === "string").slice(0, 16) : []
+      } catch {
+        return []
+      }
+    },
   }
 }
 

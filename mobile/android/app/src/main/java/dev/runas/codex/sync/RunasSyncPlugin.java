@@ -474,6 +474,44 @@ public class RunasSyncPlugin extends Plugin {
         });
     }
 
+    /** U130: a impressão digital de quem está no endereço, sem mandar pedido (“Testar conexão”, parear pelo endereço). */
+    @PluginMethod
+    public void probe(PluginCall call) {
+        background(call, c -> {
+            SyncClient.Probe probe = client().probe(c.getString("address", ""));
+            JSObject out = new JSObject();
+            out.put("ok", probe.device != null);
+            if (probe.device != null) out.put("device", probe.device);
+            else {
+                out.put("failure", probe.failure);
+                if (probe.detail != null) out.put("detail", probe.detail);
+            }
+            c.resolve(out);
+        });
+    }
+
+    /**
+     * U130: os IPs de um nome digitado, pelo resolvedor do sistema (o DNS da rede ou da VPN). O núcleo recusa o IP que
+     * não for da rede local ou da VPN pessoal; um nome que não existe volta vazio.
+     */
+    @PluginMethod
+    public void resolve(PluginCall call) {
+        background(call, c -> {
+            String name = c.getString("name", "");
+            JSONArray out = new JSONArray();
+            if (SyncAddresses.isName(name)) {
+                try {
+                    for (InetAddress address : InetAddress.getAllByName(name)) out.put(SyncAddresses.text(address));
+                } catch (java.net.UnknownHostException ignored) {
+                    // Nome que esta rede não conhece.
+                }
+            }
+            JSObject result = new JSObject();
+            result.put("addresses", out);
+            c.resolve(result);
+        });
+    }
+
     // ---------- Arquivos do cofre ----------
 
     @PluginMethod

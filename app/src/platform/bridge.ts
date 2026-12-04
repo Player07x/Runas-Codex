@@ -3,6 +3,10 @@ import type { VttApi } from "../vtt/shared/ipc"
 import type { BackupInfo, SystemShortcutStatus, VaultChange, VaultEntry, VaultInfo, WriteCheck } from "./platform"
 import type { BackupSchedule } from "../core/backup-schedule"
 import type { SyncConflict } from "../core/sync-conflicts"
+import type { IncomingRequest, SyncIdentity, SyncReply, SyncRequest, SyncResponse } from "../core/sync/protocol"
+import type { RemoteFile, StateScope, SyncTarget } from "../core/sync/shell"
+import type { FileStat, SyncFile } from "../core/sync/types"
+import type { ProbeResult } from "../core/sync/shell"
 
 /** Esquema dos anexos do cofre na interface do desktop: `vault-file://cofre/<caminho>`. */
 export const VAULT_FILE_SCHEME = "vault-file"
@@ -87,4 +91,44 @@ export interface RunasCodexBridge {
   /** U91: “Testar gravação” no cofre aberto e a proteção contra ransomware do Windows. */
   checkWrite?(): Promise<WriteCheck>
   openSecuritySettings?(): Promise<void>
+  /** 1.10 (U126, ADR 0040): a sincronização com os aparelhos pareados, feita no processo principal. */
+  sync?: SyncBridge
+}
+
+/**
+ * A casca da sincronização no processo principal (rede, farol, disco, estado fora do cofre). `session` vem de
+ * `forVault` e prende os pedidos ao cofre aberto naquela hora; `0` = o cofre aberto agora.
+ */
+export interface SyncBridge {
+  identity(): Promise<SyncIdentity>
+  forVault(): Promise<number>
+  loadState(session: number, scope: StateScope, name: string): Promise<string | null>
+  saveState(session: number, scope: StateScope, name: string, text: string): Promise<void>
+  list(session: number): Promise<SyncFile[]>
+  hash(session: number, paths: string[]): Promise<Record<string, string>>
+  download(session: number, file: RemoteFile, target: string, expected: FileStat | null): Promise<FileStat>
+  copy(session: number, from: string, to: string, hash: string, expectedFrom: FileStat, expected: FileStat | null): Promise<FileStat>
+  trash(session: number, path: string, expected: FileStat): Promise<void>
+  keep(session: number, file: RemoteFile): Promise<void>
+  listen(session: number): Promise<{ port: number }>
+  close(session: number): Promise<void>
+  announce(message: string | null): Promise<void>
+  /** Liga o ouvido do farol; devolve a função que desliga. */
+  onBeacon(listener: (message: string, host: string) => void): () => void
+  /** Atende os pedidos que chegam dos pares (o processo principal espera a resposta). */
+  /**
+   * Mais de um ouvinte pode estar ligado (a casca da tela, o `--smoke`): cada um responde só pelas sessões que são
+   * dele e devolve `undefined` para as outras. Se ninguém responder, o processo principal fecha o pedido com 503.
+   */
+  serve(handler: (session: number, request: IncomingRequest) => Promise<SyncReply | undefined>): () => void
+  request(target: SyncTarget, request: SyncRequest): Promise<SyncResponse>
+  addresses(): Promise<string[]>
+  /** Relógio do processo principal: não desacelera com a janela escondida. */
+  setTimer(id: number, ms: number): Promise<void>
+  clearTimer(id: number): Promise<void>
+  onTimer(listener: (id: number) => void): () => void
+  /** U130: a impressão digital de quem está no endereço, sem mandar pedido (“Testar conexão”, parear pelo endereço). */
+  probe?(address: string): Promise<ProbeResult>
+  /** U130: os IPs de um nome digitado, pelo resolvedor do sistema. */
+  resolve?(name: string): Promise<string[]>
 }

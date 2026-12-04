@@ -141,8 +141,9 @@ export function routeOf(request: SyncRequest): SyncRoute | null {
 }
 
 /** Motivos de recusa. A tela traduz com `syncErrorMessage`. */
-export type SyncErrorCode = "bad-request" | "not-found" | "not-paired" | "folder" | "changed" | "protocol" | "pairing-closed" | "pairing-busy" | "pairing-token" | "pairing-failed"
-const CODES: readonly SyncErrorCode[] = ["bad-request", "not-found", "not-paired", "folder", "changed", "protocol", "pairing-closed", "pairing-busy", "pairing-token", "pairing-failed"]
+/** `address` (U130): o outro lado não aceita o endereço deste aparelho (da VPN pessoal, com a opção desligada lá). */
+export type SyncErrorCode = "bad-request" | "not-found" | "not-paired" | "folder" | "changed" | "protocol" | "pairing-closed" | "pairing-busy" | "pairing-token" | "pairing-failed" | "address"
+const CODES: readonly SyncErrorCode[] = ["bad-request", "not-found", "not-paired", "folder", "changed", "protocol", "pairing-closed", "pairing-busy", "pairing-token", "pairing-failed", "address"]
 
 export const errorReply = (status: number, error: SyncErrorCode): SyncResponse => ({ status, body: { error, protocol: SYNC_PROTOCOL } })
 
@@ -174,6 +175,7 @@ export function syncErrorMessage(response: SyncResponse, other: string): SyncRem
     "pairing-busy": `${other} está pareando com outro aparelho agora.`,
     "pairing-token": "Este QR já foi usado ou venceu. Mostre o QR de novo no outro aparelho.",
     "pairing-failed": "O pareamento não conferiu. Comece de novo.",
+    address: `${other} não aceita o endereço deste aparelho. Se for pela VPN pessoal, ligue “Aceitar a VPN pessoal” em ${other}.`,
   }
   return new SyncRemoteError(code, code ? messages[code] : `${other} respondeu com erro (${response.status}).`)
 }

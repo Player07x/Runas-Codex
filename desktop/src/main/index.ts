@@ -25,6 +25,8 @@ import { SaveStreams } from "./save-stream"
 import { configureSmokeEnvironment, startSmokeCleanup } from "./smoke-environment"
 import { runPerformance } from "./performance-run"
 import { checkPagePermissions, configurePagePermissions, showAppNotification } from "./page-permissions"
+import { DesktopSync } from "./sync/desktop-sync"
+import { checkSync } from "./sync/sync-smoke"
 
 // Instalado ou em desenvolvimento, as configurações ficam na mesma pasta: %APPDATA%\runas-codex no Windows e
 // ~/.config/runas-codex no Linux (o nome do produto no instalador não muda a pasta).
@@ -292,6 +294,7 @@ async function runSmoke(window: BrowserWindow): Promise<void> {
     const master = result.master as { key?: string | null } | undefined
     if (result.room && master?.key) result.masterCheck = await checkMaster(window, (result.room as { port: number }).port, master.key, String(result.masterScene ?? ""), () => vtt.master.rotate(), argValue("shot-master"))
     if (result.vault && !(result.vault as { readOnly: boolean }).readOnly) result.transfers = await checkTransfers(window)
+    if (result.vault) result.sync = await checkSync(window, desktopSync)
     const shot = argValue("shot")
     if (shot) await writeFile(shot, (await window.webContents.capturePage()).toPNG())
     result.pagePermissions = await checkPagePermissions(window)
@@ -303,6 +306,7 @@ async function runSmoke(window: BrowserWindow): Promise<void> {
     console.log(JSON.stringify(result, null, 2))
     ok = smokePassed(result, vault.rootPath !== null) && spellcheckPassed(spellcheckReport()) && (!result.transfers || (result.transfers as { ok?: boolean }).ok === true) && result.windowTitle === "Runas-Codex"
     ok = ok && result.pagePermissions === true
+    ok = ok && (!result.sync || (result.sync as { ok?: boolean }).ok === true)
     // `--hold=<segundos>`: mantém a sala aberta para conferir a página dos jogadores num navegador.
     const hold = Number(argValue("hold") ?? 0)
     if (hold > 0) await new Promise((resolve) => setTimeout(resolve, Math.min(hold, 600) * 1000))
@@ -367,3 +371,10 @@ if (smoke) process.on("uncaughtException", (error) => {
   console.error("Smoke: exceção não tratada no processo principal:", error)
   app.exit(1)
 })
+
+// 1.10 (U126, ADR 0040): sincronização com os aparelhos pareados. A janela principal roda o motor; o processo principal
+// guarda a rede, o farol, o disco e o relógio das rodadas, que segue andando com a janela escondida na bandeja.
+const desktopSync = new DesktopSync({ window: () => mainWindow, vault, smoke })
+desktopSync.register()
+deepLinks.onPair((link) => desktopSync.deliverLink(link))
+app.on("will-quit", () => { void desktopSync.stop() })

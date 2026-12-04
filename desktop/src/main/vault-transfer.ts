@@ -45,3 +45,8 @@ export async function writeManagedTransfer(root: string, path: string, bytes: Ui
   const entry = await writeBinarySafe(folder!, relative, bytes, expected)
   return { ...entry, path }
 }
+
+/** 1.10 (U126): a área das mesas (`.runas/mesas`) como subcofre, para a sincronização ler e publicar os dados delas. */
+export function managedWorldsRoot(root: string, create: boolean): Promise<string | null> {
+  return worldsRoot(root, create)
+}

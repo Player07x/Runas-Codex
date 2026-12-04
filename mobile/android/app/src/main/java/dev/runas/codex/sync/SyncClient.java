@@ -9,8 +9,11 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.ConnectException;
 import java.net.InetSocketAddress;
+import java.net.NoRouteToHostException;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
@@ -24,6 +27,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLException;
 import javax.net.ssl.SSLSocket;
 
 /**
@@ -46,6 +50,17 @@ final class SyncClient {
         final int status;
         final String body;
         RemoteError(int status, String body) { super("O outro aparelho respondeu com erro (" + status + ")."); this.status = status; this.body = body; }
+    }
+
+    /**
+     * U130: o que a sonda achou: a impressão digital de quem está no endereço (`device`), ou por que não conectou
+     * (`failure`, um dos motivos de `ConnectFailure` em `app/src/core/sync/shell.ts`).
+     */
+    static final class Probe {
+        final String device, failure, detail;
+        private Probe(String device, String failure, String detail) { this.device = device; this.failure = failure; this.detail = detail; }
+        static Probe found(String device) { return new Probe(device, null, null); }
+        static Probe failed(String failure, String detail) { return new Probe(null, failure, detail); }
     }
 
     static final class Response {
@@ -121,6 +136,56 @@ final class SyncClient {
         } catch (IOException e) {
             try { raw.close(); } catch (IOException ignored) { /* nada a fechar */ }
             throw e;
+        }
+    }
+
+    private SSLContext probeContext;
+
+    private synchronized SSLContext probeContext() throws IOException {
+        if (probeContext == null) {
+            try { probeContext = SyncTls.probe(material); } catch (GeneralSecurityException e) { throw new IOException("Não deu para preparar a conexão segura.", e); }
+        }
+        return probeContext;
+    }
+
+    /**
+     * U130: abre a conexão TLS 1.3 com `address` só para ler a impressão digital do certificado do outro lado e fecha,
+     * sem mandar nenhum pedido e sem fixar nada (“Testar conexão” compara com o par; parear digitando o endereço
+     * autentica pelo código de 6 dígitos). O prazo de conectar vale para o TCP e, de novo, para o TLS. Nunca lança.
+     */
+    Probe probe(String address) {
+        InetSocketAddress target;
+        try { target = SyncAddresses.parse(address); } catch (IOException e) { return Probe.failed("address", null); }
+        Socket raw = new Socket();
+        boolean connected = false;
+        try {
+            raw.connect(target, CONNECT_MS);
+            connected = true;
+            try (SSLSocket socket = (SSLSocket) probeContext().getSocketFactory().createSocket(raw, target.getAddress().getHostAddress(), target.getPort(), true)) {
+                SyncTls.restrict(socket);
+                socket.setUseClientMode(true);
+                socket.setSoTimeout(CONNECT_MS);
+                socket.startHandshake();
+                return Probe.found(SyncTls.peer(socket));
+            }
+        } catch (SocketTimeoutException e) {
+            // TCP aberto e TLS mudo: outro programa na porta.
+            return Probe.failed(connected ? "tls" : "timeout", null);
+        } catch (NoRouteToHostException e) {
+            return Probe.failed("unreachable", null);
+        } catch (ConnectException e) {
+            String text = String.valueOf(e.getMessage());
+            if (text.contains("ENETUNREACH") || text.contains("EHOSTUNREACH") || text.contains("unreachable")) return Probe.failed("unreachable", null);
+            if (text.contains("ETIMEDOUT") || text.contains("timed out")) return Probe.failed("timeout", null);
+            return Probe.failed("refused", null);
+        } catch (SSLException e) {
+            // O outro lado fechou no meio do handshake (recusou este endereço) ou não fala TLS.
+            boolean closed = e.getCause() instanceof EOFException || String.valueOf(e.getMessage()).contains("terminated");
+            return Probe.failed(closed ? "closed" : "tls", null);
+        } catch (IOException e) {
+            return Probe.failed(connected ? "closed" : "network", e.getClass().getSimpleName());
+        } finally {
+            try { raw.close(); } catch (IOException ignored) { /* já fechada */ }
         }
     }
 

@@ -46,3 +46,24 @@ dados e custo). O túnel rápido muda de endereço a cada vez, então não serve
 - Verificação: testes do núcleo com três aparelhos simulados, testes do transporte com TLS de verdade no loopback,
   smoke com dois Electron e o job Android; a conferência com os três aparelhos do João fica em
   `docs/04-testes-pendentes.md`.
+
+## Adendo (04/12): endereço digitado, faixas e nomes (fase G, U130)
+
+1. **Parear digitando o endereço.** A conexão só fecha com a impressão digital fixada, e quem digita o endereço ainda
+   não sabe o id do outro. Digitar também a impressão digital seria longo demais, e o QR pede câmera, que o desktop não
+   tem. Decisão: a casca abre uma conexão TLS só para ler o certificado de quem está no endereço (a sonda, `probe`),
+   sem mandar nenhum pedido, e o pareamento segue fixado nessa impressão digital, sem token, como pela lista da rede.
+   Quem estiver no meio consegue se passar pelo outro aparelho na sonda, mas não acertar o código de 6 dígitos: ele
+   sai das duas impressões digitais e dos números sorteados (o do convidado com compromisso), então as duas telas
+   mostram números diferentes (há teste disso com um intermediário). Nada é guardado antes de as duas pessoas
+   confirmarem, e a tela do outro aparelho tem de estar aberta, como no pareamento pela lista.
+2. **“Testar conexão”** usa a mesma sonda: compara a impressão digital lida com a do par antes de qualquer pedido e,
+   se bater, manda o `hello` fixado. As falhas voltam da casca como dado (não como exceção), porque as propriedades do
+   erro não atravessam o IPC do Electron.
+3. **Faixas.** A faixa IPv6 do Tailscale (`fd7a:115c:a1e0::/48`) conta como VPN, como a 100.64.0.0/10: só com a opção
+   ligada. ZeroTier e WireGuard usam faixas privadas e continuam valendo como rede local. Endereço público nunca.
+4. **Nomes** digitados são procurados pela casca no resolvedor do sistema e o núcleo confere cada IP pela faixa; nome
+   que só aponta para fora é recusado. O DNS só é consultado quando a pessoa digita um nome ou a rodada chega num nome
+   digitado.
+5. **Código de erro `address`:** o par responde 403 `address` quando o pedido chega da faixa da VPN e a opção está
+   desligada lá, para a tela dizer em qual aparelho ligar.

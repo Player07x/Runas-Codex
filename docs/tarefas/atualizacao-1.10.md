@@ -140,6 +140,34 @@ usado pela plataforma em memória). Cada casca implementa `SyncShell` (`app/src/
 `SyncVault.trash` e `keep` precisam aceitar os dados das mesas (`.runas/mesas/…`): a versão que perde um conflito ali
 vai para a `.trash` do cofre.
 
+**C entregue assim** (`desktop/src/main/sync/`, `app/src/platform/electron-sync.ts`):
+
+- `identity.ts`: chave EC P-256 e certificado X.509 autoassinado montado em DER no próprio código (o Node não cria
+  certificados; nenhuma dependência nova), CN fixo “Runas-Codex” (o nome do aparelho não vai no certificado), em
+  `userData/sincronizacao/aparelho.json` com modo 0600. Id do aparelho = SHA-256 do DER, igual no Android (o fio entre
+  as cascas está combinado com o PR D).
+- `transport.ts`: servidor `https` só TLS 1.3, certificado do cliente obrigatório e conexão fora das faixas privadas
+  fechada antes do TLS; cliente com keep-alive por par que confere a impressão digital **antes** de mandar qualquer
+  byte do pedido. Arquivo por hash com `Range` (`parseByteRange`), 409 se o disco mudou desde a varredura.
+- `files.ts`: lista o cofre inteiro (sem entrar em `.git` e `.trash`, que nunca viajam), SHA-256 em lote, `.parcial`
+  em `userData/sincronizacao/parciais/` (retoma com `Range`, tenta de novo se a conexão cair, confere tamanho e
+  SHA-256), cópia local conferida, lixeira e `keep` aceitando `.runas/mesas/…` (pela área das mesas, como a
+  importação de pacotes). A função nova ao lado da gravação segura é `publishVerifiedFile` (`vault.ts`).
+- `beacon.ts`: broadcast IPv4 (geral e dirigido de cada interface da rede local ou da VPN) a cada 30 s; ouve em
+  30211 com `reuseAddr` e descarta datagrama grande ou em excesso.
+- `host.ts` (`SyncHost`, sem Electron) junta tudo; `desktop-sync.ts` liga à janela principal pelo IPC (só ela; as
+  janelas de nota não), confere cada parâmetro e entrega o link `runas://parear` (`deep-links.ts`) como o evento
+  `runas-codex:parear`.
+- **Mudança do plano (núcleo):** `SyncShell` ganhou dois ganchos opcionais, usados pelo `SyncService.open`:
+  `forVault()` prende cada serviço a uma sessão do cofre aberto (depois de trocar de cofre, o que o serviço antigo
+  ainda pedir é recusado, para nada dele cair no cofre novo) e `timers`, o relógio do processo principal. É assim que
+  “quem dispara a rodada é o processo principal”: as esperas, o aviso aos pares e a rodada periódica vencem no
+  processo principal, que não desacelera com a janela na bandeja, e só então chamam o motor na janela.
+- Testes em `desktop/tests/sync-*.test.ts`, inclusive dois `SyncService` de verdade pareando e sincronizando por TLS
+  no loopback (notas, anexos, mesas, edição, lixeira, conflito), e o `--smoke` confere a casca dentro do Electron.
+- **Fica para depois:** o farol não usa IPv6 nem multicast, e o Tailscale não leva broadcast: pela VPN, o par é achado
+  pelo endereço lembrado do pareamento (endereço digitado à mão é do G). Sincronizar com o app fechado continua fora.
+
 ### E · telas (U128) e F · conflitos (U129)
 
 Maquete antes. Configurações › Sincronização (aparelhos, adicionar, esquecer, endereços extras, “Incluir as mesas do
@@ -217,3 +245,34 @@ escolher só algumas wikis ou campanhas por aparelho; sincronizar preferências.
 - O `.parcial` fica na pasta interna do app (`files/sync/parcial/`), fora do cofre, e é apagado depois de 7 dias sem
   uso.
 - O job `android-vault` ganhou o passo “Casca da sincronização” (`mobile/tests/sync-shell.cdp.mjs`).
+
+## Notas da fase G (endereços, U130), 04/12
+
+- PR empilhado sobre o PR C (#236), que ainda não estava mesclado quando a fase G começou.
+- **Endereços de um par** (Configurações › Sincronização › opções do aparelho): a lista mostra o do farol, os que já
+  responderam e os digitados, nessa ordem, que é a da rodada. “Acrescentar um endereço” aceita IP ou nome, com a porta
+  opcional (30210 se faltar), e testa logo depois; só os digitados têm “Remover”. Ficam em `manual`, no arquivo de
+  aparelhos (fora do cofre), até 4 por par e à parte dos lembrados, para um endereço lembrado novo não empurrar o
+  digitado para fora. Lista antiga, sem `manual`, continua valendo.
+- **Faixas:** rede local sempre; VPN pessoal só com “Aceitar a VPN pessoal”; endereço público nunca. A faixa IPv6 do
+  Tailscale (`fd7a:115c:a1e0::/48`) passou a contar como VPN, como a 100.64.0.0/10; antes caía em `fc00::/7` e valia
+  sempre. ZeroTier e WireGuard usam faixas privadas e valem como rede local. A dica da opção diz isso.
+- **Nomes:** a casca procura o nome (`resolve`: `dns.lookup` no desktop, com 5 s de teto; `InetAddress` no Android) e o
+  núcleo confere cada IP pela faixa. Nome que só aponta para fora é recusado e diz para onde aponta. O DNS só é
+  consultado quando a pessoa digita um nome ou a rodada chega num nome digitado.
+- **“Testar conexão”** (`SyncService.testConnection`, textos em `core/sync/connection.ts`): a sonda TLS lê o
+  certificado de quem está no endereço sem mandar pedido; se for o do par, segue com o `hello` fixado. Cada recusa tem
+  a sua frase: recusou (nada escuta na porta), não respondeu (firewall ou aparelho desligado), fora do alcance desta
+  rede, outro programa na porta, fechou antes do certificado, o certificado é de outro aparelho, é este próprio
+  aparelho, o par não reconhece este, outro cofre aberto lá, versão diferente do protocolo (diz qual atualizar) e o par
+  recusa o endereço deste. Para o último, o protocolo ganhou o código `address` (403): o par responde assim quando o
+  pedido chega da faixa da VPN e a opção está desligada lá.
+- **Parear pelo endereço** (“Pelo endereço”, terceira parte do “Adicionar aparelho”): este aparelho vira convidado de
+  quem estiver no endereço. A sonda lê a impressão digital e o pareamento segue fixado nela, sem token, como pela lista
+  da rede; o código de 6 dígitos nas duas telas confirma que é o aparelho certo. O que foi digitado fica no par como
+  digitado. A decisão e o porquê estão no adendo da ADR 0040.
+- **Cascas:** desktop `SyncClient.probe` (TLS 1.3 sem conferir o certificado, só para ler a impressão digital, e fecha
+  sem mandar nada) e os canais `sync:probe` e `sync:resolve`, que conferem endereço e nome antes de chamar a casca;
+  Android `SyncClient.probe` (contexto TLS próprio, que aceita qualquer certificado só na sonda) e os métodos `probe` e
+  `resolve` do plugin; memória `setFirewall` e `setName`, e o farol não passa pela VPN (o Tailscale não leva broadcast).
+- No navegador, o Desktop de exemplo também responde como `desktop-exemplo.local`.

@@ -46,6 +46,17 @@ final class SyncAddresses {
         return new InetSocketAddress(address, port);
     }
 
+    private static final Pattern NAME = Pattern.compile("^(?=.{1,253}\\.?$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\\.?$");
+
+    /** U130: nome de aparelho digitado (`notebook.local`, o nome na VPN), como `isHostName` do núcleo; nunca um IP. */
+    static boolean isName(String text) {
+        if (text == null) return false;
+        String name = text.toLowerCase(java.util.Locale.ROOT);
+        if (!NAME.matcher(name).matches()) return false;
+        String[] labels = name.replaceAll("\\.$", "").split("\\.");
+        return !labels[labels.length - 1].matches("\\d+");
+    }
+
     /** O IP como o núcleo lê (`normalizeHost` desfaz o IPv4 mapeado e a zona). */
     static String text(InetAddress address) {
         String host = address.getHostAddress();

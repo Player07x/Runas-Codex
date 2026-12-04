@@ -2918,3 +2918,71 @@ plano e o link `runas://parear`, contra um par em Node. Falta em aparelhos de ve
 - [ ] Pela VPN (Tailscale ou WireGuard), com os dois aparelhos fora da mesma rede Wi-Fi: com o par feito pelo QR, a
   rodada conecta pelo endereço da VPN.
 - [ ] Reinstalar o app (ou limpar os dados) muda o id do aparelho: o desktop pede para parear de novo.
+
+## Atualização 1.10 — C: sincronização no desktop
+
+Depende das telas (PR E). O que segue precisa de dois computadores (o notebook Linux e o desktop Windows) com a mesma
+versão instalada, na mesma rede.
+
+- [ ] Windows: na primeira vez que a sincronização liga (Configurações › Sincronização › Adicionar aparelho), o
+  firewall pergunta. Permitir em rede privada; depois disso o notebook acha o desktop na lista da rede.
+- [ ] Parear pela lista da rede: o código de 6 dígitos é o mesmo nas duas telas; a primeira rodada traz as notas, os
+  anexos e as mesas para os dois lados, e as preferências do Obsidian (`.obsidian`) não viajam.
+- [ ] Link do QR: no Linux, abrir um link `runas://parear?…` (por exemplo, colado no navegador) abre o app instalado,
+  já em Configurações › Sincronização, pareando como convidado; com o app já aberto, a janela vem para a frente. O
+  mesmo no Windows.
+- [ ] Bandeja: com “Continuar na bandeja ao fechar a janela” ligado, fechar a janela no desktop e editar uma nota no
+  notebook. Em poucos segundos a edição chega ao desktop (abrir a janela para conferir), sem esperar minutos.
+- [ ] Anexo grande (uns 200 MB): desligar o Wi-Fi no meio da cópia e ligar de novo. A rodada seguinte continua de onde
+  parou (o pedaço fica em `~/.config/runas-codex/sincronizacao/parciais` ou `%APPDATA%\runas-codex\sincronizacao\parciais`)
+  e o arquivo chega inteiro.
+- [ ] Trocar de cofre em Configurações › Cofre com um par por perto: nada do cofre novo aparece no par, e nada do par
+  cai no cofre novo (outro cofre só sincroniza depois de parear de novo com ele).
+- [ ] Cofre em somente leitura: a rodada não grava e mostra “Cofre em somente leitura”.
+- [ ] Pela VPN (Tailscale ligado nos dois e a opção da VPN ligada nos dois): com um aparelho fora da rede de casa, o
+  link do QR leva também o endereço 100.x do Tailscale e o pareamento passa por ele; depois, “Sincronizar agora”
+  alcança o outro. (Pelo Tailscale o farol não passa: o par é achado pelo endereço lembrado do pareamento.)
+
+## Atualização 1.10 — G: endereço digitado e “Testar conexão”
+
+Precisa do notebook Linux, do desktop Windows e do celular Android com a mesma versão instalada; os itens da VPN
+precisam do Tailscale nos aparelhos.
+
+- [ ] Pela VPN, com o celular fora do Wi-Fi de casa (dados móveis) e “Aceitar a VPN pessoal” ligada nos dois: no
+  celular, “Adicionar aparelho” › “Pelo endereço” com o 100.x que o notebook mostra. O código é o mesmo nas duas
+  telas; depois de parear, o endereço aparece como “digitado” nas opções do notebook e “Sincronizar agora” alcança.
+- [ ] O mesmo digitando o nome do MagicDNS (`notebook.<rede>.ts.net`). Com a opção da VPN desligada no celular, a tela
+  diz para ligá-la; desligada só no notebook, diz para ligar “Aceitar a VPN pessoal” no notebook.
+- [ ] Firewall do Windows bloqueando o Runas-Codex: no notebook, “Testar conexão” do desktop diz “não respondeu. Pode
+  ser um firewall bloqueando a porta 30210 em …”. Depois de permitir em rede privada, diz “Conectou”.
+- [ ] Desktop com o app fechado: “Testar conexão” diz “recusou a conexão: nada escuta nessa porta”. Desktop desligado
+  ou fora da rede: “não respondeu” ou “está fora do alcance desta rede” (depende do sistema).
+- [ ] Nomes `.local` (mDNS): `desktop.local` digitado no notebook (Avahi) e no Windows acha o aparelho; no Android,
+  onde o `.local` depende da versão, a tela diz “Não achei” quando não resolve, e o IP funciona.
+- [ ] Android: “Testar conexão” e “Pelo endereço” a partir do celular (a sonda e o nome passam pelo plugin), com os
+  três casos acima (conectou, recusou, não respondeu). Este plugin só foi compilado pelo CI.
+- [ ] Outro aparelho no IP lembrado (por exemplo, o roteador deu o IP do desktop para o celular): “Testar conexão”
+  diz que o certificado é de outro aparelho, e nada é sincronizado com ele.
+
+## Atualização 1.10 — H: testes de ponta a ponta da sincronização
+
+O CI agora roda dois desktops de verdade na mesma máquina (Linux e Windows), o app no emulador contra um desktop
+(cofre em acesso direto e pelo SAF) e o orçamento com 10 mil notas, tudo pelo loopback. O que segue fica de fora porque
+precisa de rede de verdade, de aparelhos físicos ou de olhos na tela.
+
+- [ ] Link do QR no aparelho convidado: abrir o `runas://parear?…` (câmera no Android, link colado no desktop) com o
+  app em outra tela. A janela “Adicionar aparelho” abre sozinha em Configurações › Sincronização e mostra o mesmo
+  código de 6 dígitos do outro aparelho, com “Os números são iguais”. Antes desta versão o código só aparecia no
+  anfitrião.
+- [ ] Notebook Linux e desktop Windows na mesma rede Wi-Fi, sem VPN: o roteiro do CI à mão (parear, primeira rodada,
+  editar, renomear e apagar dos dois lados, um conflito, apagar umas 60 notas de uma vez). A exclusão em massa pausa no
+  outro com a lista, “Manter os arquivos” devolve as notas e “Mandar para a lixeira” as põe na `.trash`.
+- [ ] Celular Android de verdade com o desktop, pela rede Wi-Fi (o CI passa pelo adb): pareamento pelo QR, primeira
+  rodada nos dois sentidos e uma edição de cada lado chegando sozinha, com o cofre em acesso direto e com o cofre
+  escolhido pelo SAF.
+- [ ] Cofre de 10 mil notas num computador mais fraco que o runner do CI: a primeira rodada termina, a interface não
+  trava durante a varredura e a rodada sem mudanças é quase instantânea. Anotar os tempos ao lado dos de
+  `desktop/benchmarks/sincronizacao-orcamento.json`.
+- [ ] Fechar o app num aparelho e abrir de novo: o outro volta a mostrá-lo como disponível e a próxima edição
+  atravessa. Se ficar o aviso “… não respondeu” até a próxima mudança, anotar quanto tempo durou (o farol do mesmo
+  endereço não pede uma rodada nova por 3 min).

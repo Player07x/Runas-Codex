@@ -1,11 +1,12 @@
-import { formatAddress, hostAllowed, normalizeHost, syncAddress, type AddressOptions } from "./addresses"
-import { parseDevices, parseFolder, rememberAddress, serializeDevices, serializeFolder, type PairedDevice } from "./devices"
+import { addressKind, formatAddress, hostAllowed, normalizeHost, parseTypedAddress, syncAddress, typedText, type AddressOptions, type TypedAddress } from "./addresses"
+import { certificateMessage, connectFailureMessage, TYPED_ADDRESS_HELP, type ConnectionProblem, type ConnectionTest } from "./connection"
+import { addTypedAddress, MAX_MANUAL_ADDRESSES, parseDevices, parseFolder, rememberAddress, removeTypedAddress, serializeDevices, serializeFolder, type PairedDevice } from "./devices"
 import { SyncEngine, type PullOptions, type SyncPeer, type SyncVault } from "./engine"
 import { commitmentOf, newNonce, newToken, PAIRING_TTL, pairedFolder, pairingCode, pairingLink, parseConfirm, parsePairStart, parsePairStartReply, parsePairState, parseReveal, systemRandom, type PairStartReply, type PairState, type RandomBytes } from "./pairing"
 import { syncPathStatus } from "./paths"
 import { otherSynchronizer, type FirstSyncPreview } from "./preview"
-import { beaconMessage, errorReply, parseBeacon, parseChanged, parseHello, parseRecordBatch, protocolProblem, routeOf, SYNC_PROTOCOL, syncErrorMessage, SyncRemoteError, syncRequests, type Hello, type IncomingRequest, type SyncIdentity, type SyncReply, type SyncResponse } from "./protocol"
-import type { RemoteFile, ShellVault, SyncShell, SyncTarget } from "./shell"
+import { beaconMessage, errorCode, errorReply, parseBeacon, parseChanged, parseHello, parseRecordBatch, protocolProblem, routeOf, SYNC_PORT, SYNC_PROTOCOL, syncErrorMessage, SyncRemoteError, syncRequests, type Hello, type IncomingRequest, type SyncIdentity, type SyncReply, type SyncResponse } from "./protocol"
+import type { ProbeResult, RemoteFile, ShellVault, SyncShell, SyncTarget } from "./shell"
 import type { DeviceId, SyncProblem, WireRecord } from "./types"
 
 /**
@@ -62,7 +63,8 @@ export interface DiscoveredDevice extends SyncIdentity { address: string }
 
 export type PairingRole = "host" | "guest"
 export type PairingView =
-  | { role: "host"; stage: "open"; link: string; expiresAt: number }
+  /** `addresses`: os deste aparelho, para digitar no outro (U130). */
+  | { role: "host"; stage: "open"; link: string; expiresAt: number; addresses: string[] }
   | { role: PairingRole; stage: "connecting"; other: string | null }
   /** `mine`/`theirs`: quem já confirmou que o código bate. */
   | { role: PairingRole; stage: "comparing"; code: string; other: SyncIdentity; mine: boolean; theirs: boolean }
@@ -98,10 +100,14 @@ interface HostSession {
   state: "connecting" | "comparing" | "paired" | "failed"
   error?: string
 }
-interface HostPairing { token: string; expiresAt: number; link: string; timer: unknown; session: HostSession | null }
+interface HostPairing { token: string; expiresAt: number; link: string; addresses: string[]; timer: unknown; session: HostSession | null }
 
 interface GuestPairing {
-  target: SyncTarget
+  /** `null` enquanto a sonda ainda procura quem está no endereço digitado (U130). */
+  target: SyncTarget | null
+  /** O endereço digitado (U130): fica no par como digitado, para a próxima rodada tentar o nome de novo. */
+  typed?: string
+  token?: string
   name: string | null
   nonce: string
   folder: string | null
@@ -113,6 +119,8 @@ interface GuestPairing {
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
+/** Os IPs para tentar a partir de um endereço digitado ou guardado, ou por que nenhum vale agora (U130). */
+type Reach = { ok: true; addresses: string[] } | { ok: false; problem: ConnectionProblem; message: string }
 const identityOf = (item: SyncIdentity): SyncIdentity => ({ device: item.device, name: item.name, platform: item.platform })
 
 /** O cofre da casca visto pelo motor: o download ganha o endereço e a requisição do arquivo. */
@@ -152,11 +160,13 @@ export class SyncService {
   private readonly random: RandomBytes
 
   private constructor(private readonly shell: SyncShell, readonly identity: SyncIdentity, private engine: SyncEngine, private devices: Map<DeviceId, PairedDevice>, private folder: string | null, private options: SyncServiceOptions) {
-    this.timers = options.timers ?? systemTimers
+    this.timers = options.timers ?? shell.timers ?? systemTimers
     this.random = options.random ?? systemRandom
   }
 
   static async open(shell: SyncShell, options: SyncServiceOptions): Promise<SyncService> {
+    // Desktop: tudo o que este serviço pedir fica preso ao cofre aberto agora (PR C).
+    shell = (await shell.forVault?.()) ?? shell
     const identity = await shell.identity()
     const devices = parseDevices(await shell.loadState("device", "aparelhos"))
     const folder = parseFolder(await shell.loadState("vault", "pasta"))
@@ -220,7 +230,8 @@ export class SyncService {
   async handle(request: IncomingRequest): Promise<SyncReply> {
     if (this.closed) return errorReply(503, "bad-request")
     const host = normalizeHost(request.address)
-    if (!hostAllowed(host, this.addressOptions)) return errorReply(403, "not-paired")
+    // U130: da VPN pessoal com a opção desligada aqui, o outro lado fica sabendo por quê (“ligue a VPN”).
+    if (!hostAllowed(host, this.addressOptions)) return errorReply(403, addressKind(host) === "vpn" ? "address" : "not-paired")
     const route = routeOf(request)
     if (!route) return errorReply(404, "not-found")
     switch (route.kind) {
@@ -378,31 +389,166 @@ export class SyncService {
     }
   }
 
-  /** Tenta os endereços do par (o do farol primeiro) até um responder ao `hello`. */
+  /**
+   * Tenta os endereços do par até um responder ao `hello`: o do farol, os que já responderam e, por fim, os digitados
+   * (U130; um nome vira os IPs dele que valem agora).
+   */
   private async connect(id: DeviceId): Promise<SyncTarget> {
     const device = this.devices.get(id)!
     const fresh = this.live.get(id)
-    const addresses = [...new Set([...(fresh ? [fresh.address] : []), ...device.addresses])].filter(address => syncAddress(address, this.addressOptions) === address)
-    if (!addresses.length) throw new Error(`${device.name} não foi achado na rede.`)
+    const listed = [...new Set([...(fresh ? [fresh.address] : []), ...device.addresses, ...(device.manual ?? [])])]
     const port = await this.ensureListening()
-    for (const address of addresses) {
-      const target = { device: id, address }
-      let response: SyncResponse
-      try { response = await this.shell.request(target, syncRequests.hello(this.hello(port))) } catch { continue }
-      if (response.status !== 200) throw syncErrorMessage(response, device.name)
-      const hello = parseHello(response.body)
-      if (!hello || hello.device !== id) throw new Error(`${device.name} respondeu fora do formato.`)
-      const problem = protocolProblem(SYNC_PROTOCOL, hello.protocol, hello.name)
-      if (problem) throw new SyncRemoteError("protocol", problem)
-      const remembered = rememberAddress(this.devices.get(id) ?? device, address)
-      if (remembered !== device) this.devices.set(id, remembered)
-      this.met(id, address, hello)
-      if (remembered !== device) await this.saveDevices()
-      if (!this.folder || hello.folder !== this.folder) throw new SyncRemoteError("folder", `${hello.name} está com outro cofre aberto.`)
-      return target
+    const tried = new Set<string>()
+    for (const item of listed) {
+      const typed = parseTypedAddress(item, SYNC_PORT)
+      const reach = typed ? await this.reach(typed) : null
+      if (!reach?.ok) continue
+      for (const address of reach.addresses) {
+        if (tried.has(address)) continue
+        tried.add(address)
+        const target = { device: id, address }
+        let response: SyncResponse
+        try { response = await this.shell.request(target, syncRequests.hello(this.hello(port))) } catch { continue }
+        if (response.status !== 200) throw syncErrorMessage(response, device.name)
+        const hello = parseHello(response.body)
+        if (!hello || hello.device !== id) throw new Error(`${device.name} respondeu fora do formato.`)
+        const problem = protocolProblem(SYNC_PROTOCOL, hello.protocol, hello.name)
+        if (problem) throw new SyncRemoteError("protocol", problem)
+        await this.reached(id, address, hello)
+        if (!this.folder || hello.folder !== this.folder) throw new SyncRemoteError("folder", `${hello.name} está com outro cofre aberto.`)
+        return target
+      }
     }
+    if (!tried.size) throw new Error(`${device.name} não foi achado na rede.`)
     this.live.delete(id)
     throw new Error(`${device.name} não respondeu. Ele está com o app aberto e na mesma rede?`)
+  }
+
+  /** O par respondeu ao `hello` neste endereço: ele vai para a frente da lista e o par conta como na rede. */
+  private async reached(id: DeviceId, address: string, hello: Hello): Promise<void> {
+    const device = this.devices.get(id)
+    if (!device) return
+    const remembered = rememberAddress(device, address)
+    if (remembered !== device) this.devices.set(id, remembered)
+    this.met(id, address, hello)
+    if (remembered !== device) await this.saveDevices()
+  }
+
+  // ── Endereços digitados e “Testar conexão” (U130) ─────────────────────────────────────────────────────────────────
+
+  /** A casca sabe abrir uma conexão só para ver o certificado: dá para testar e parear digitando o endereço. */
+  get canTypeAddress(): boolean {
+    return typeof this.shell.probe === "function"
+  }
+
+  /**
+   * Os IPs que valem agora para um endereço: o próprio IP, se a faixa vale (a VPN só com a opção), ou os IPs do nome.
+   * Um nome que só aponta para fora da rede local e da VPN é recusado, como um IP público.
+   */
+  private async reach(typed: TypedAddress): Promise<Reach> {
+    const shown = typedText(typed)
+    const fail = (problem: ConnectionProblem, text: string): Reach => ({ ok: false, problem, message: text })
+    const allowed = (host: string) => { const kind = addressKind(host); return kind === "loopback" || kind === "lan" || (kind === "vpn" && this.options.vpn) }
+    if (!typed.name) {
+      const kind = addressKind(typed.host)
+      if (kind === null) return fail("public", `${shown} não é da rede local nem da VPN pessoal. A sincronização não sai da sua rede.`)
+      if (!allowed(typed.host)) return fail("vpn", `${shown} é da VPN pessoal. Ligue “Aceitar a VPN pessoal” para usar esse endereço.`)
+      return { ok: true, addresses: [shown] }
+    }
+    if (!this.shell.resolve) return fail("name", "Este aparelho não procura nomes na rede. Digite o IP do outro aparelho.")
+    let hosts: string[]
+    try { hosts = (await this.shell.resolve(typed.host)).map(normalizeHost) } catch { hosts = [] }
+    if (!hosts.length) return fail("name", `Não achei “${typed.host}” nesta rede. Confira o nome ou digite o IP.`)
+    const usable = [...new Set(hosts.filter(allowed).map(host => formatAddress(host, typed.port)))]
+    if (usable.length) return { ok: true, addresses: usable }
+    const vpn = hosts.find(host => addressKind(host) === "vpn")
+    if (vpn) return fail("vpn", `“${typed.host}” é ${vpn}, da VPN pessoal. Ligue “Aceitar a VPN pessoal” para usar esse endereço.`)
+    return fail("public", `“${typed.host}” aponta para ${hosts[0]}, fora da rede local e da VPN pessoal. A sincronização não sai da sua rede.`)
+  }
+
+  /**
+   * Acrescenta um endereço digitado a um par (IP ou nome, porta 30210 se não disser outra). Só guarda o que vale agora:
+   * rede local, VPN pessoal com a opção ligada e nome que aponta para um desses. Devolve o endereço como ficou guardado.
+   */
+  async addAddress(id: DeviceId, text: string): Promise<string> {
+    if (!this.devices.has(id)) throw new Error("Este aparelho não está pareado.")
+    const typed = parseTypedAddress(text, SYNC_PORT)
+    if (!typed) throw new Error(TYPED_ADDRESS_HELP)
+    const reach = await this.reach(typed)
+    if (!reach.ok) throw new Error(reach.message)
+    const device = this.devices.get(id)
+    if (!device) throw new Error("Este aparelho não está pareado.")
+    const address = typedText(typed)
+    const next = addTypedAddress(device, address)
+    if (!next) throw new Error(`Cada aparelho guarda até ${MAX_MANUAL_ADDRESSES} endereços digitados. Remova um antes de acrescentar outro.`)
+    if (next !== device) {
+      this.devices.set(id, next)
+      await this.saveDevices()
+      this.emit()
+    }
+    return address
+  }
+
+  /** Tira um endereço digitado da lista do par. */
+  async removeAddress(id: DeviceId, address: string): Promise<void> {
+    const device = this.devices.get(id)
+    if (!device || !(device.manual ?? []).includes(address)) return
+    this.devices.set(id, removeTypedAddress(device, address))
+    await this.saveDevices()
+    this.emit()
+  }
+
+  private async probe(address: string): Promise<ProbeResult> {
+    if (!this.shell.probe) return { ok: false, failure: "network", detail: "sem sonda" }
+    try { return await this.shell.probe(address) } catch (error) { return { ok: false, failure: "network", detail: message(error) } }
+  }
+
+  /**
+   * “Testar conexão” com um par num endereço (U130): abre a conexão TLS, confere que o certificado é o do par e faz o
+   * `hello`. Diz em português o que aconteceu: recusou, não respondeu, o certificado é de outro, o par não reconhece
+   * este aparelho, outro cofre aberto, versão diferente. Um nome é testado em cada IP dele até um passar.
+   */
+  async testConnection(id: DeviceId, address: string): Promise<ConnectionTest> {
+    const device = this.devices.get(id)
+    if (!device) throw new Error("Este aparelho não está pareado.")
+    const typed = parseTypedAddress(address, SYNC_PORT)
+    if (!typed) return { address, ok: false, problem: "invalid", message: TYPED_ADDRESS_HELP }
+    const reach = await this.reach(typed)
+    if (!reach.ok) return { address, ok: false, problem: reach.problem, message: reach.message }
+    let first: ConnectionTest | null = null
+    for (const candidate of reach.addresses) {
+      const test = await this.testAt(device, address, candidate, typed.name)
+      if (test.ok) return test
+      first ??= test
+    }
+    return first!
+  }
+
+  private async testAt(device: PairedDevice, address: string, candidate: string, named: boolean): Promise<ConnectionTest> {
+    const via = named ? { via: candidate } : {}
+    const fail = (problem: ConnectionProblem, text: string): ConnectionTest => ({ address, ok: false, problem, message: text, ...via })
+    const name = device.name
+    if (this.shell.probe) {
+      const probe = await this.probe(candidate)
+      if (!probe.ok) return fail(probe.failure, connectFailureMessage(probe.failure, candidate, name, probe.detail))
+      if (probe.device === this.identity.device) return fail("self", `${candidate} é este próprio aparelho, não ${name}.`)
+      if (probe.device !== device.device) return fail("certificate", certificateMessage(candidate, name))
+    }
+    const port = await this.ensureListening()
+    let response: SyncResponse
+    try { response = await this.shell.request({ device: device.device, address: candidate }, syncRequests.hello(this.hello(port))) } catch (error) { return fail("network", message(error)) }
+    if (response.status !== 200) {
+      const code = errorCode(response)
+      const problem: ConnectionProblem = code === "not-paired" ? "not-paired" : code === "address" ? "their-address" : code === "protocol" ? "protocol" : code === "folder" ? "folder" : "answer"
+      return fail(problem, syncErrorMessage(response, name).message)
+    }
+    const hello = parseHello(response.body)
+    if (!hello || hello.device !== device.device) return fail("answer", `${name} respondeu fora do formato.`)
+    const problem = protocolProblem(SYNC_PROTOCOL, hello.protocol, hello.name)
+    if (problem) return fail("protocol", problem)
+    await this.reached(device.device, candidate, hello)
+    if (!this.folder || hello.folder !== this.folder) return fail("folder", `${hello.name} está com outro cofre aberto. Abra lá o cofre que vocês sincronizam.`)
+    return { address, ok: true, problem: null, message: `Conectou com ${hello.name}: o certificado confere e o cofre é o mesmo.`, ...via }
   }
 
   private remotePeer(target: SyncTarget, name: string): SyncPeer {
@@ -527,7 +673,7 @@ export class SyncService {
     const token = newToken(this.random)
     const addresses = (await this.shell.addresses()).map(host => syncAddress(formatAddress(normalizeHost(host), port), this.addressOptions)).filter((address): address is string => address !== null)
     if (this.host) this.timers.clear(this.host.timer)
-    this.host = { token, expiresAt: this.now() + PAIRING_TTL, link: pairingLink({ device: this.identity.device, name: this.identity.name, token, addresses }), session: null, timer: this.timers.set(() => this.track(this.closePairing()), PAIRING_TTL) }
+    this.host = { token, expiresAt: this.now() + PAIRING_TTL, link: pairingLink({ device: this.identity.device, name: this.identity.name, token, addresses }), addresses, session: null, timer: this.timers.set(() => this.track(this.closePairing()), PAIRING_TTL) }
     await this.announce()
     this.emit()
   }
@@ -627,26 +773,81 @@ export class SyncService {
   /** Pede para entrar no cofre de outro aparelho (convidado), pelo QR (com `token`) ou pela lista da rede. */
   async pair(target: { device: DeviceId; address: string; token?: string; name?: string }): Promise<void> {
     if (target.device === this.identity.device) throw new Error("Este é o próprio aparelho.")
-    if (this.host?.session && (this.host.session.state === "connecting" || this.host.session.state === "comparing")) throw new Error("Termine antes o pareamento em andamento.")
+    this.assertNotPairing()
     const address = syncAddress(target.address, this.addressOptions)
     if (!address) throw new Error("Esse endereço não é da rede local nem da VPN pessoal.")
+    const guest = await this.beginGuest(target.name ?? null, { device: target.device, address }, target.token)
+    await this.startGuest(guest)
+  }
+
+  /**
+   * Parear digitando o endereço do outro aparelho (U130), para a VPN pessoal ou redes que não deixam os aparelhos se
+   * acharem. A conexão fixa o certificado, e aqui ainda não se sabe o id do outro: a casca abre uma conexão só para ler a
+   * impressão digital de quem está no endereço (`probe`, sem mandar nada) e o pareamento segue como pela lista da rede,
+   * fixado nessa impressão. Quem estiver no meio consegue se passar pelo outro aparelho nessa leitura, mas não acertar o
+   * código: ele sai das duas impressões digitais e dos números sorteados (com o compromisso), então as duas telas
+   * mostram códigos diferentes. Nada é guardado antes de as duas pessoas confirmarem.
+   */
+  async pairAddress(text: string): Promise<void> {
+    const typed = parseTypedAddress(text, SYNC_PORT)
+    if (!typed) throw new Error(TYPED_ADDRESS_HELP)
+    if (!this.shell.probe) throw new Error("Este aparelho não consegue parear pelo endereço.")
+    this.assertNotPairing()
+    // Endereço que não vale (público, VPN com a opção desligada, nome que não existe): a pessoa corrige o que digitou.
+    const reach = await this.reach(typed)
+    if (!reach.ok) throw new Error(reach.message)
+    const guest = await this.beginGuest(text.trim(), null)
+    try {
+      let failure: string | null = null
+      for (const address of reach.addresses) {
+        const probe = await this.probe(address)
+        if (this.guest !== guest) return
+        if (!probe.ok) { failure ??= connectFailureMessage(probe.failure, address, null, probe.detail); continue }
+        if (probe.device === this.identity.device) throw new Error(`${address} é este próprio aparelho. Digite o endereço do outro.`)
+        const paired = this.devices.get(probe.device)
+        if (paired) throw new Error(`Esse endereço é de ${paired.name}, que já está pareado. Para usá-lo, acrescente-o nas opções de ${paired.name}.`)
+        guest.target = { device: probe.device, address }
+        guest.typed = typedText(typed)
+        await this.startGuest(guest)
+        return
+      }
+      throw new Error(failure ?? `Ninguém respondeu em ${typedText(typed)}.`)
+    } catch (error) {
+      this.failGuest(guest, error)
+    }
+  }
+
+  private assertNotPairing(): void {
+    if (this.host?.session && (this.host.session.state === "connecting" || this.host.session.state === "comparing")) throw new Error("Termine antes o pareamento em andamento.")
+  }
+
+  /** Este aparelho vira convidado: fecha o “Adicionar aparelho” daqui e mostra “Conectando…”. */
+  private async beginGuest(name: string | null, target: SyncTarget | null, token?: string): Promise<GuestPairing> {
     if (this.host) this.timers.clear(this.host.timer)
     this.host = null
-    const port = await this.ensureListening()
+    await this.ensureListening()
     await this.announce()
-    const guest: GuestPairing = { target: { device: target.device, address }, name: target.name ?? null, nonce: newNonce(this.random), folder: this.folder, host: null, code: null, mine: false, stage: "connecting" }
+    const guest: GuestPairing = { target, ...(token ? { token } : {}), name, nonce: newNonce(this.random), folder: this.folder, host: null, code: null, mine: false, stage: "connecting" }
     this.guest = guest
     this.emit()
-    const other = target.name ?? "O outro aparelho"
+    return guest
+  }
+
+  /** O pedido, o compromisso e a revelação do número; depois, as duas telas comparam o código. */
+  private async startGuest(guest: GuestPairing): Promise<void> {
+    const target = guest.target
+    if (!target) return
+    const other = guest.name ?? "O outro aparelho"
     try {
-      const body = { ...this.identity, protocol: SYNC_PROTOCOL, app: this.options.app, port, folder: guest.folder, commitment: commitmentOf(guest.nonce), ...(target.token ? { token: target.token } : {}) }
-      const response = await this.shell.request(guest.target, syncRequests.pairStart(body))
+      const port = await this.ensureListening()
+      const body = { ...this.identity, protocol: SYNC_PROTOCOL, app: this.options.app, port, folder: guest.folder, commitment: commitmentOf(guest.nonce), ...(guest.token ? { token: guest.token } : {}) }
+      const response = await this.shell.request(target, syncRequests.pairStart(body))
       if (response.status !== 200) throw syncErrorMessage(response, other)
       const reply = parsePairStartReply(response.body)
       if (!reply || reply.device !== target.device) throw new Error(`${other} respondeu fora do formato.`)
       const problem = protocolProblem(SYNC_PROTOCOL, reply.protocol, reply.name)
       if (problem) throw new Error(problem)
-      const revealed = await this.shell.request(guest.target, syncRequests.pairReveal(guest.nonce))
+      const revealed = await this.shell.request(target, syncRequests.pairReveal(guest.nonce))
       if (revealed.status !== 200) throw syncErrorMessage(revealed, reply.name)
       if (this.guest !== guest) return
       guest.host = reply
@@ -681,19 +882,19 @@ export class SyncService {
       return
     }
     const guest = this.guest
-    if (guest?.stage === "comparing" && guest.host) await this.answerAsGuest(guest, guest.host, accept)
+    if (guest?.stage === "comparing" && guest.host && guest.target) await this.answerAsGuest(guest, guest.target, guest.host, accept)
   }
 
-  private async answerAsGuest(guest: GuestPairing, host: PairStartReply, accept: boolean): Promise<void> {
+  private async answerAsGuest(guest: GuestPairing, target: SyncTarget, host: PairStartReply, accept: boolean): Promise<void> {
     if (!accept) {
       this.failGuest(guest, new Error("Você recusou: o código não bateu."))
-      try { await this.shell.request(guest.target, syncRequests.pairConfirm(false)) } catch { /* o outro lado vence sozinho */ }
+      try { await this.shell.request(target, syncRequests.pairConfirm(false)) } catch { /* o outro lado vence sozinho */ }
       return
     }
     guest.mine = true
     this.emit()
     try {
-      let response = await this.shell.request(guest.target, syncRequests.pairConfirm(true))
+      let response = await this.shell.request(target, syncRequests.pairConfirm(true))
       const deadline = this.now() + PAIRING_TTL
       for (;;) {
         if (response.status !== 200) throw syncErrorMessage(response, host.name)
@@ -703,13 +904,13 @@ export class SyncService {
         if (this.now() > deadline) throw new Error(`${host.name} não confirmou a tempo.`)
         await new Promise<void>(resolve => this.timers.set(resolve, this.options.pollMs ?? 1000))
         if (this.guest !== guest || this.closed) return
-        response = await this.shell.request(guest.target, syncRequests.pairStatus())
+        response = await this.shell.request(target, syncRequests.pairStatus())
       }
       if (this.guest !== guest) return
       await this.setFolder(pairedFolder(host.folder, guest.folder, host.nonce, guest.nonce))
-      this.devices.set(host.device, { ...identityOf(host), addresses: [guest.target.address], pairedAt: this.now(), lastSync: null })
+      this.devices.set(host.device, { ...identityOf(host), addresses: [target.address], ...(guest.typed ? { manual: [guest.typed] } : {}), pairedAt: this.now(), lastSync: null })
       await this.saveDevices()
-      this.live.set(host.device, { address: guest.target.address, seen: this.now() })
+      this.live.set(host.device, { address: target.address, seen: this.now() })
       guest.stage = "paired"
       await this.announce()
       this.emit()
@@ -730,7 +931,7 @@ export class SyncService {
     const host = this.host
     if (!host) return null
     const role = "host" as const, session = host.session
-    if (!session) return { role, stage: "open", link: host.link, expiresAt: host.expiresAt }
+    if (!session) return { role, stage: "open", link: host.link, expiresAt: host.expiresAt, addresses: host.addresses }
     if (session.state === "failed") return { role, stage: "failed", error: session.error ?? "O pareamento não deu certo." }
     if (session.state === "paired") return { role, stage: "paired", other: session.guest }
     if (session.state === "connecting" || !session.code) return { role, stage: "connecting", other: session.guest.name }

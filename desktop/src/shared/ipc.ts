@@ -54,6 +54,35 @@ export const IPC = {
   /** U91: “Testar gravação” e a página de proteção contra ransomware do Windows. */
   vaultCheckWrite: "vault:check-write",
   openSecuritySettings: "desktop:open-security-settings",
+  /** 1.10 (U126, ADR 0040): a casca da sincronização com os aparelhos pareados (só a janela principal). */
+  syncIdentity: "sync:identity",
+  syncForVault: "sync:for-vault",
+  syncLoadState: "sync:load-state",
+  syncSaveState: "sync:save-state",
+  syncList: "sync:list",
+  syncHash: "sync:hash",
+  syncDownload: "sync:download",
+  syncCopy: "sync:copy",
+  syncTrash: "sync:trash",
+  syncKeep: "sync:keep",
+  syncListen: "sync:listen",
+  syncClose: "sync:close",
+  syncAnnounce: "sync:announce",
+  syncHear: "sync:hear",
+  /** Do processo principal para a janela: um farol ouvido na rede local. */
+  syncBeacon: "sync:beacon",
+  /** Do processo principal para a janela: pedido de um par; a janela responde por `syncReply`. */
+  syncIncoming: "sync:incoming",
+  syncReply: "sync:reply",
+  syncRequest: "sync:request",
+  syncAddresses: "sync:addresses",
+  syncTimerSet: "sync:timer-set",
+  syncTimerClear: "sync:timer-clear",
+  /** Do processo principal para a janela: um relógio da sincronização venceu (não desacelera na bandeja). */
+  syncTimer: "sync:timer",
+  /** U130: lê o certificado de quem está num endereço (“Testar conexão”, parear pelo endereço) e procura um nome. */
+  syncProbe: "sync:probe",
+  syncResolve: "sync:resolve",
 } as const
 
 export type { RunasCodexBridge } from "../../../app/src/platform/bridge"
