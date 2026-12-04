@@ -77,13 +77,26 @@ try {
   // A confirmação do mestre vem do diálogo nativo; aqui ela é aceita pelo teste.
   await app.run(`window.confirm=()=>true;true`)
   const started = Date.now()
-  await appButton('Gerar link público')
   let link = null, error = null
-  for (let n = 0; n < 120 && !link && !error; n++) {
-    await sleep(1000)
-    const state = await app.run(`({link:document.querySelector('[aria-label="Link da sala"]')?.value??'',error:document.querySelector('.player-panel .error')?.textContent??null})`)
-    if (/trycloudflare\.com/.test(state.link)) link = state.link
-    else if (state.error) error = state.error
+  // O Quick Tunnel gratuito às vezes se recusa a criar o túnel: o cloudflared sai uns 4 s depois do pedido com “quick
+  // tunnel provisioning failed” (4 vezes em 03 e 04/12). Isso é o serviço da Cloudflare, não o app, e a pessoa pode
+  // tocar de novo. O teste faz o mesmo: até 3 tentativas, com pausa, só quando a recusa é essa; qualquer outro erro
+  // falha na hora. O erro do botão aparece em `.scene-error`; o `.error` é o aviso de túnel que caiu.
+  for (let attempt = 1; attempt <= 3 && !link; attempt++) {
+    if (attempt > 1) {
+      result.retries.push(`túnel #${attempt - 1}: ${error}`)
+      await app.run(`document.querySelector('.player-panel .scene-error')?.click();true`)
+      await sleep(15000 * (attempt - 1))
+    }
+    error = null
+    await appButton('Gerar link público')
+    for (let n = 0; n < 120 && !link && !error; n++) {
+      await sleep(1000)
+      const state = await app.run(`({link:document.querySelector('[aria-label="Link da sala"]')?.value??'',error:document.querySelector('.player-panel .scene-error, .player-panel .error')?.textContent??null})`)
+      if (/trycloudflare\.com/.test(state.link)) link = state.link
+      else if (state.error) error = state.error
+    }
+    if (!link && !/provisioning failed/.test(error ?? '')) break
   }
   result.timings.tunnelMs = Date.now() - started
   check('o celular abre o túnel e o painel mostra o link público', link, error ?? 'sem link em 120 s')
