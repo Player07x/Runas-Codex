@@ -17,6 +17,17 @@ export interface ScanOptions {
   includeWorlds: boolean
   now: number
   maxFileSize?: number
+  /**
+   * Varredura parcial (1.11, D2): `files` traz só o que existe nestes caminhos (arquivos ou pastas inteiras). Um registro
+   * fora deles fica como está; dentro deles, o que não veio na lista virou lápide.
+   */
+  scope?: readonly string[]
+}
+
+/** O caminho é um dos de `scope` ou está dentro de uma das pastas. */
+export function inScope(scope: readonly string[]): (path: string) => boolean {
+  const exact = new Set(scope), folders = scope.map(path => path + "/")
+  return path => exact.has(path) || folders.some(folder => path.startsWith(folder))
 }
 export interface ScanResult {
   /** Caminhos que ganharam versão nova neste aparelho (editados, criados ou apagados). */
@@ -32,7 +43,13 @@ export interface ScanResult {
 export async function scanIndex(index: SyncIndex, files: readonly SyncFile[], hash: (paths: string[]) => Promise<Record<string, string>>, options: ScanOptions): Promise<ScanResult> {
   const max = options.maxFileSize ?? SYNC_MAX_FILE
   const problems: SyncProblem[] = [], present = new Map<string, FileStat>(), seen = new Set<string>(), folded = new Map<string, string>()
+  const within = options.scope ? inScope(options.scope) : () => true
+  // Parcial com arquivo novo: os nomes que já viajam valem para a conferência de maiúsculas e acentos.
+  if (options.scope && files.some(file => !index.records.has(file.path))) {
+    for (const record of index.records.values()) if (record.hash !== null && !within(record.path)) folded.set(foldName(record.path), record.path)
+  }
   for (const file of files) {
+    if (!within(file.path)) continue
     const status = syncPathStatus(file.path, options.includeWorlds)
     if (status.kind === "skip") continue
     if (status.kind === "problem") { problems.push({ path: file.path, reason: status.reason }); continue }
@@ -55,7 +72,7 @@ export async function scanIndex(index: SyncIndex, files: readonly SyncFile[], ha
     changed.push(path)
   }
   for (const record of index.records.values()) {
-    if (record.hash === null || seen.has(record.path)) continue
+    if (record.hash === null || seen.has(record.path) || !within(record.path)) continue
     if (syncPathStatus(record.path, options.includeWorlds).kind !== "sync") continue // deixou de viajar: não é exclusão
     index.records.set(record.path, { path: record.path, hash: null, size: 0, mtime: options.now, version: bumpVersion(record.version, index.device), origin: index.device, deletedAt: options.now, seq: ++index.seq, stat: null })
     changed.push(record.path)

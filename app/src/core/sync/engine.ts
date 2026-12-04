@@ -1,6 +1,6 @@
 import { keepDeletions, massDeletion, planPull, type NextRecord, type SyncAction } from "./plan"
 import { latestRecords, previewPull, type SyncPreview } from "./preview"
-import { createIndex, deserializeIndex, parseWireRecord, recordsSince, scanIndex, serializeIndex, type ScanResult } from "./sync-index"
+import { createIndex, deserializeIndex, inScope, parseWireRecord, recordsSince, scanIndex, serializeIndex, type ScanResult } from "./sync-index"
 import type { SyncScanEntry } from "./scan-log"
 import type { DeviceId, FileStat, SyncFile, SyncIndex, SyncProblem, SyncRecord, WireRecord } from "./types"
 
@@ -12,6 +12,11 @@ import type { DeviceId, FileStat, SyncFile, SyncIndex, SyncProblem, SyncRecord, 
 export interface SyncVault {
   /** Arquivos do cofre, inclusive os dados das mesas (`.runas/mesas/…`). */
   list(): Promise<SyncFile[]>
+  /**
+   * Opcional (1.11, D2): só os arquivos em cada caminho ou dentro dele (pasta), para varrer o que o app acabou de gravar
+   * sem listar o cofre inteiro. Um caminho que não existe não traz nada. Sem ela, toda varredura lista o cofre todo.
+   */
+  listPaths?(paths: string[]): Promise<SyncFile[]>
   /** SHA-256 em hexadecimal; um caminho que não deu para ler fica de fora. */
   hash(paths: string[]): Promise<Record<string, string>>
   /** Baixa `source` do par para `target`, confere o hash e publica com a versão esperada. */
@@ -79,7 +84,13 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
  */
 export class SyncEngine {
   private index: SyncIndex
-  private dirty = true
+  /** A próxima varredura lista o cofre inteiro: ao abrir, a cada 10 min, ao voltar ao app e quando eventos se perdem. */
+  private full = true
+  /** O que o app gravou, renomeou ou apagou desde a última varredura (D2): só isso é varrido. */
+  private readonly paths = new Set<string>()
+  /** O índice na memória mudou e ainda não foi gravado (D2: grava no fim da rodada, não a cada varredura). */
+  private unsaved = false
+  private saving: Promise<void> = Promise.resolve()
   /** Varreduras e rodadas na fila ou rodando. */
   private pending = 0
   private queue: Promise<unknown> = Promise.resolve()
@@ -107,11 +118,28 @@ export class SyncEngine {
     return this.index.peers.get(device)
   }
 
-  /** O cofre mudou (observador, gravação do app): a próxima rodada varre de novo. */
-  markDirty(): void { this.dirty = true }
+  /**
+   * O cofre mudou: a próxima varredura olha estes caminhos (arquivos ou pastas). Sem caminhos (não se sabe o quê), ela
+   * lista o cofre inteiro.
+   */
+  markDirty(paths?: readonly string[]): void {
+    if (!paths) this.full = true
+    else for (const path of paths) { const clean = path.replace(/\/+$/, ""); if (clean) this.paths.add(clean) }
+  }
+
+  /** Há algo para varrer. */
+  get dirty(): boolean { return this.full || this.paths.size > 0 }
+
+  /** Há mudanças no índice ainda não gravadas (o serviço grava depois de um tempo sem mudanças). */
+  get unsavedChanges(): boolean { return this.unsaved }
+
+  /** Grava o índice se ele mudou desde a última gravação. */
+  flush(): Promise<void> {
+    return this.unsaved ? this.save() : this.saving
+  }
 
   setOptions(options: Partial<EngineOptions>): void {
-    if (options.includeWorlds !== undefined && options.includeWorlds !== this.options.includeWorlds) this.dirty = true
+    if (options.includeWorlds !== undefined && options.includeWorlds !== this.options.includeWorlds) this.full = true
     this.options = { ...this.options, ...options }
   }
 
@@ -136,6 +164,9 @@ export class SyncEngine {
   /** Responde ao par: o que mudou desde `since`. Índice diferente do que o par guardou: manda tudo desde o começo. */
   async records(since: number, index: string | null, limit = this.options.pageSize ?? 2000): Promise<RecordBatch> {
     if (this.dirty && !this.pending) await this.scan()
+    // O par vai guardar até onde viu: o que ele vê precisa estar gravado, senão um índice relido depois de o app
+    // fechar sem gravar repetiria números de sequência que ele já pulou.
+    await this.flush()
     const from = index === this.index.id ? since : 0
     return { index: this.index.id, ...recordsSince(this.index, from, this.options.includeWorlds, limit) }
   }
@@ -172,18 +203,25 @@ export class SyncEngine {
   }
 
   private async scanNow(force: boolean): Promise<ScanResult | null> {
-    if (!this.dirty && !force) return null
-    this.dirty = false
+    const full = force || this.full || (this.paths.size > 0 && !this.vault.listPaths)
+    if (!full && !this.paths.size) return null
+    const scope = full ? undefined : [...this.paths]
+    this.full = false
+    this.paths.clear()
     try {
       const started = this.clock()
-      const files = await this.vault.list()
-      const result = await scanIndex(this.index, files, paths => this.hash(paths), { includeWorlds: this.options.includeWorlds, now: this.now(), maxFileSize: this.options.maxFileSize })
-      this.scanProblems = result.problems
-      this.scanned("full", started, files.length, result.changed.length)
-      if (result.changed.length) await this.save()
+      const files = scope ? await this.vault.listPaths!(scope) : await this.vault.list()
+      const result = await scanIndex(this.index, files, paths => this.hash(paths), { includeWorlds: this.options.includeWorlds, now: this.now(), maxFileSize: this.options.maxFileSize, scope })
+      if (scope) {
+        const within = inScope(scope)
+        this.scanProblems = [...this.scanProblems.filter(problem => !within(problem.path)), ...result.problems]
+      } else this.scanProblems = result.problems
+      this.scanned(scope ? "paths" : "full", started, files.length, result.changed.length)
+      if (result.changed.length) this.unsaved = true
       return result
     } catch (error) {
-      this.dirty = true
+      if (scope) for (const path of scope) this.paths.add(path)
+      else this.full = true
       throw error
     }
   }
@@ -276,10 +314,16 @@ export class SyncEngine {
     }
   }
 
-  private async save(): Promise<void> {
-    await this.store.save(serializeIndex(this.index))
-    this.counters.saves++
-    this.options.onSave?.()
+  /** Gravações em fila: cada uma serializa o índice na hora de gravar, então a última gravada é sempre a mais nova. */
+  private save(): Promise<void> {
+    this.unsaved = false
+    const run = this.saving.then(async () => {
+      await this.store.save(serializeIndex(this.index))
+      this.counters.saves++
+      this.options.onSave?.()
+    })
+    this.saving = run.catch(() => { this.unsaved = true })
+    return run
   }
 }
 

@@ -60,6 +60,7 @@ export function createElectronSyncShell(bridge: SyncBridge): SyncShell {
   const make = (session: number): SyncShell => {
     const vault: ShellVault = {
       list: () => bridge.list(session),
+      ...(bridge.listPaths ? { listPaths: (paths: string[]) => bridge.listPaths!(session, paths) } : {}),
       hash: paths => bridge.hash(session, paths),
       download: (file, target, expected) => bridge.download(session, file, target, expected),
       copy: (from, to, hash, expectedFrom, expected) => bridge.copy(session, from, to, hash, expectedFrom, expected),

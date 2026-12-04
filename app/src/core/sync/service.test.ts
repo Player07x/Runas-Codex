@@ -393,3 +393,28 @@ describe("prévia da primeira rodada (U128)", () => {
     expect(Object.keys(phone.vault.snapshot()).filter(path => path.includes(".sync-conflict-"))).toHaveLength(1)
   })
 })
+
+describe("sincronização mais leve (1.11, D2)", () => {
+  it("digitar numa nota só varre a nota: nenhuma lista do cofre inteiro, e o outro recebe o texto", async () => {
+    const { device } = world()
+    const notebook = await device(NOTEBOOK, "Notebook", "linux", "192.168.0.11"), phone = await device(PHONE, "Celular", "android", "192.168.0.40")
+    for (let i = 0; i < 30; i++) notebook.vault.write(`Notas/Nota ${i}.md`, `nota ${i}`)
+    await pair(notebook, phone)
+    await phone.service.firstSync(NOTEBOOK)
+    await notebook.service.firstSync(PHONE)
+    await settle(notebook, phone)
+    // A partir daqui o app diz o que gravou (o VaultProvider), como no aparelho de verdade.
+    notebook.vault.onChange = () => undefined
+    phone.vault.onChange = () => undefined
+    const lists = { notebook: notebook.vault.listings.full, phone: phone.vault.listings.full }
+    for (const text of ["S", "Se", "Ses", "Sessão"]) {
+      notebook.vault.write("Notas/Nota 3.md", text)
+      notebook.service.vaultChanged(["Notas/Nota 3.md"])
+    }
+    await settle(notebook, phone)
+    expect(phone.vault.text("Notas/Nota 3.md")).toBe("Sessão")
+    expect(notebook.vault.listings.full).toBe(lists.notebook)
+    expect(phone.vault.listings.full).toBe(lists.phone)
+    expect(notebook.service.metrics().pathScans).toBeGreaterThan(0)
+  })
+})
