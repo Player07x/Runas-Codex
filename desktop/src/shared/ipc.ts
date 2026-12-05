@@ -83,6 +83,8 @@ export const IPC = {
   /** U130: lê o certificado de quem está num endereço (“Testar conexão”, parear pelo endereço) e procura um nome. */
   syncProbe: "sync:probe",
   syncResolve: "sync:resolve",
+  /** 1.11 (D2): só os arquivos dos caminhos que o app gravou, sem listar o cofre inteiro. */
+  syncListPaths: "sync:list-paths",
 } as const
 
 export type { RunasCodexBridge } from "../../../app/src/platform/bridge"

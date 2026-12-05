@@ -17,6 +17,8 @@ interface NativeFile extends NativeCall { file: { path: string; hash: string; si
 interface NativeIncoming { id: string; method: string; path: string; query: Record<string, string>; body: string | null; peer: string; address: string }
 type NativeAnswer = { id: string; status: number; body: string } | { id: string; file: { path: string; size: number; mtime: number } }
 
+export interface ListChanges { token: string; full: boolean; entries: SyncFile[]; removed: string[] }
+
 export interface RunasSyncPlugin {
   identity(): Promise<SyncIdentity>
   loadState(options: { scope: StateScope; name: string }): Promise<{ text: string | null }>
@@ -29,6 +31,11 @@ export interface RunasSyncPlugin {
   addresses(): Promise<{ addresses: string[] }>
   request(options: NativeCall): Promise<{ status: number; body: string }>
   list(): Promise<{ entries: SyncFile[] }>
+  /**
+   * 1.11 (D4): a lista pelas diferenças desde a resposta de `since`: o lado nativo guarda a anterior e manda só o que
+   * mudou (`entries`) e o que sumiu (`removed`). `full`: veio a lista inteira (primeira vez, outro cofre, número velho).
+   */
+  listChanges(options: { since?: string }): Promise<ListChanges>
   hash(options: { paths: string[] }): Promise<{ hashes: Record<string, string> }>
   download(options: NativeFile & { target: string; expected: Expected }): Promise<FileStat>
   keep(options: NativeFile): Promise<void>
@@ -86,7 +93,34 @@ export function probeResult(raw: { ok?: unknown; device?: unknown; failure?: unk
 class AndroidSyncVault implements ShellVault {
   constructor(private readonly plugin: RunasSyncPlugin) {}
 
-  async list() { return (await this.plugin.list()).entries }
+  /** A lista como a tela a montou pelas diferenças (D4), e o número da resposta que a deixou assim. */
+  private files: Map<string, SyncFile> | null = null
+  private token: string | null = null
+  /** Uma lista por vez: a resposta de uma diferença só vale sobre a lista que a pediu. */
+  private listing: Promise<unknown> = Promise.resolve()
+
+  list(): Promise<SyncFile[]> {
+    const run = this.listing.then(() => this.refresh())
+    this.listing = run.catch(() => undefined)
+    return run
+  }
+
+  private async refresh(): Promise<SyncFile[]> {
+    let answer: ListChanges
+    try {
+      answer = await this.plugin.listChanges(this.token && this.files ? { since: this.token } : {})
+    } catch (error) {
+      // APK sem o método novo (atualizado só pela metade, como no Live Reload): a lista inteira, como antes.
+      if ((error as { code?: string } | null)?.code !== "UNIMPLEMENTED") { this.files = this.token = null; throw error }
+      return (await this.plugin.list()).entries
+    }
+    const files = answer.full || !this.files ? new Map<string, SyncFile>() : this.files
+    for (const entry of answer.entries) files.set(entry.path, { path: entry.path, size: entry.size, mtime: entry.mtime })
+    for (const path of answer.removed) files.delete(path)
+    this.files = files
+    this.token = answer.token
+    return [...files.values()]
+  }
 
   async hash(paths: string[]) {
     const result: Record<string, string> = {}

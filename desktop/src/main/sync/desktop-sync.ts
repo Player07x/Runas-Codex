@@ -181,6 +181,10 @@ export class DesktopSync {
       if (typeof name !== "string" || !isHostName(name)) throw new InvalidArgument("nome")
       return this.sync.resolve(name)
     })
+    handle(IPC.syncListPaths, (session, paths) => {
+      if (!Array.isArray(paths) || paths.length > 10_000 || !paths.every(path => typeof path === "string" && path.length > 0 && path.length <= 4096)) throw new InvalidArgument("caminhos")
+      return this.sync.listPaths(sessionOf(session), paths as string[])
+    })
     handle(IPC.syncTimerSet, (id, ms) => {
       if (!count(id) || typeof ms !== "number" || !Number.isFinite(ms)) throw new InvalidArgument("relógio")
       this.clearTimer(id)

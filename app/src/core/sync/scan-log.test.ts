@@ -37,6 +37,9 @@ describe("Registro das varreduras (1.11, D1)", () => {
     vault.write("Notas/a.md", "a")
     const engine = await SyncEngine.open(A, directVault(vault), new MemorySyncStore(), { includeWorlds: true, now: () => time, onScan: recordSyncScan, onSave: recordSyncIndexSave })
     await engine.scan()
+    // D2: a varredura não grava o índice; quem grava é a rodada, o par pedindo ou o tempo sem mudanças.
+    expect(engine.metrics().saves).toBe(0)
+    await engine.flush()
     expect(recentSyncScans()).toEqual([expect.objectContaining({ kind: "full", files: 1, changed: 1 })])
     expect(engine.metrics()).toMatchObject({ fullScans: 1, pathScans: 0, saves: 1, hashed: 1 })
     expect(syncScanTotals().saves).toBe(1)

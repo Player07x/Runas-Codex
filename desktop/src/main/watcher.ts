@@ -14,6 +14,8 @@ export class VaultWatcher {
   private pending = new Set<string>()
   private timer: NodeJS.Timeout | null = null
   private readonly ownWrites = new Map<string, { mtime: number; size: number; at: number }>()
+  /** O sistema avisou sem dizer o quê (fila cheia) ou o observador caiu: a sincronização lista o cofre inteiro (D2). */
+  private lost = false
 
   constructor(
     private readonly root: string,
@@ -23,15 +25,21 @@ export class VaultWatcher {
 
   async start(): Promise<void> {
     const realRoot = await realpath(this.root)
+    const later = () => {
+      if (this.timer) clearTimeout(this.timer)
+      this.timer = setTimeout(() => void this.flush(realRoot), this.delay)
+    }
     this.watcher = watch(realRoot, { recursive: true }, (_event, filename) => {
-      if (!filename) return
+      if (!filename) { this.lost = true; later(); return }
       const path = filename.toString().split(/[\\/]/).join("/")
       if (path.split("/").some((part) => part.startsWith("."))) return
       this.pending.add(path)
-      if (this.timer) clearTimeout(this.timer)
-      this.timer = setTimeout(() => void this.flush(realRoot), this.delay)
+      later()
     })
-    this.watcher.on("error", () => this.stop())
+    this.watcher.on("error", () => {
+      this.stop()
+      this.onChanges([{ type: "rescan" }])
+    })
   }
 
   /** Registra uma gravação do próprio app, para não avisá-la como mudança externa. */
@@ -47,7 +55,8 @@ export class VaultWatcher {
   private async flush(realRoot: string): Promise<void> {
     const paths = [...this.pending]
     this.pending.clear()
-    const changes: VaultChange[] = []
+    const changes: VaultChange[] = this.lost ? [{ type: "rescan" }] : []
+    this.lost = false
     const now = Date.now()
     for (const [path, own] of this.ownWrites) if (now - own.at > 5000) this.ownWrites.delete(path)
     for (const path of paths) {

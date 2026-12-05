@@ -29,6 +29,8 @@ export type ProbeResult = { ok: true; device: DeviceId } | { ok: false; failure:
 export interface ShellVault {
   /** Todos os arquivos do cofre, inclusive os ocultos (o núcleo escolhe o que viaja). */
   list(): Promise<SyncFile[]>
+  /** Opcional (1.11, D2): só os arquivos em cada caminho ou dentro dele (`SyncVault.listPaths`). */
+  listPaths?(paths: string[]): Promise<SyncFile[]>
   hash(paths: string[]): Promise<Record<string, string>>
   /**
    * Baixa para um `.parcial` fora do cofre (retomando com `Range` se cair), confere tamanho e SHA-256 e publica em

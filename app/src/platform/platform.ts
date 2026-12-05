@@ -33,6 +33,8 @@ export interface VaultInfo {
 
 /** Mudança feita fora do app (Obsidian, sincronização) ou pelo próprio app em outra janela. */
 export type VaultChange = { type: "changed"; entry: VaultEntry } | { type: "deleted"; path: string } | { type: "conflict"; conflict: SyncConflict }
+  /** 1.11 (D2): o observador perdeu eventos (fila cheia no sistema, erro); não se sabe o que mudou. */
+  | { type: "rescan" }
 
 export interface BackupInfo {
   id: string

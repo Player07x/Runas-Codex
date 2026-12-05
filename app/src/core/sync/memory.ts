@@ -1,4 +1,5 @@
 import { Sha256 } from "../transfer/sha256"
+import { inScope } from "./sync-index"
 import { addressKind, formatAddress, parseAddress } from "./addresses"
 import { SYNC_PORT, syncErrorMessage, type IncomingRequest, type SyncIdentity, type SyncReply, type SyncRequest, type SyncResponse } from "./protocol"
 import type { ProbeResult, RemoteFile, ShellVault, StateScope, SyncShell, SyncTarget } from "./shell"
@@ -80,7 +81,17 @@ export class MemorySyncVault implements ShellVault, MemoryFiles {
   }
 
   async list(): Promise<SyncFile[]> {
+    this.listings.full++
     return [...this.files].map(([path, file]) => ({ path, size: file.bytes.length, mtime: file.mtime }))
+  }
+
+  /** Quantas vezes o cofre foi listado inteiro e por caminhos (os testes conferem que a digitação não lista tudo). */
+  readonly listings = { full: 0, paths: 0 }
+
+  async listPaths(paths: string[]): Promise<SyncFile[]> {
+    this.listings.paths++
+    const within = inScope(paths)
+    return [...this.files].filter(([path]) => within(path)).map(([path, file]) => ({ path, size: file.bytes.length, mtime: file.mtime }))
   }
 
   async hash(paths: string[]): Promise<Record<string, string>> {

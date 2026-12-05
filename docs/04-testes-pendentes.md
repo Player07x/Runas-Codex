@@ -3020,6 +3020,29 @@ precisa de rede de verdade, de aparelhos físicos ou de olhos na tela.
 - [ ] Configurações › Privacidade e atualizações › **Enviar relatório…** com a sincronização ligada e pareada: o texto
   traz “Sincronização: últimas varreduras” com a hora, o tipo (cofre inteiro ou arquivos gravados), quantos arquivos
   e quantos ms cada uma levou, sem nome de arquivo. Mande um desses do PC e um do celular depois de uns minutos de uso.
+- [ ] Com o PC e o celular pareados e “Sincronizar sozinho” ligado, digitar alguns minutos numa nota grande do seu
+  cofre: a digitação não trava a cada pausa como na 1.10, e o texto chega ao outro aparelho uns 3 s depois de parar.
+- [ ] Mudar uma nota pelo Obsidian (ou outro app de arquivos) com o Runas-Codex aberto: a mudança chega ao outro
+  aparelho. No celular, mudar um arquivo com o app em segundo plano e voltar ao app: chega também.
+- [ ] Renomear uma pasta com várias notas e mandar outra para a lixeira: no outro aparelho a pasta aparece com o nome
+  novo e a nota vai para a `.trash`.
+- [ ] Editar uma mesa do VTT, sair dela (sala desligada) e conferir que a mudança chega ao outro aparelho (até 10 min
+  no pior caso, pela varredura de garantia).
+- [ ] Fechar o app logo depois de editar e abrir de novo: a rodada seguinte leva a edição ao outro aparelho, sem
+  conflito nem cópia a mais.
+- [ ] No celular Android com o cofre grande: com o PC pareado, abrir o app, editar notas dos dois lados e conferir que
+  tudo chega como antes; no relatório de problema do celular, as varreduras depois da primeira levam bem menos tempo
+  que a primeira (a ponte leva só o que mudou).
+- [ ] Trocar de cofre no celular com a sincronização ligada e voltar: nada do primeiro cofre aparece no segundo e a
+  rodada seguinte não acusa exclusões.
+
+## Versão 1.10.1
+
+- [ ] Atualizar da 1.10.0 para a 1.10.1 no desktop (Linux e Windows) e no Android, pelo aviso da barra lateral ou por
+  **Verificar atualizações**; Configurações mostra 1.10.1 depois de reiniciar.
+- [ ] Conferir na 1.10.1 instalada as seções “1.10.1 — atualização com a API do GitHub no limite” e “1.10.1 —
+  Configurações rápidas” acima, e o relatório com as varreduras de “1.11.0 — sincronização mais leve” (entrou na 1.10.1).
+- [ ] Um diagrama Mermaid numa nota continua aparecendo igual (DOMPurify 3.5.1).
 
 ## 1.11.0 — conflitos em lote
 
