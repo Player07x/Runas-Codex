@@ -44,6 +44,26 @@ Não viajam as pastas ocultas (`.obsidian`, `.git`, `.trash`), as configuraçõe
 
 Fica a versão mais nova, e a outra vira uma cópia ao lado, com o nome do aparelho de onde veio. O app avisa, e em **Configurações › Conflitos de sincronização** você compara e escolhe qual fica. Uma nota com edição ainda não salva nunca é sobrescrita: a troca dela fica para a rodada seguinte.
 
+### Resolver muitos conflitos de uma vez
+
+Com muitas cópias, use **Resolver em lote**, no topo de **Configurações › Conflitos de sincronização**. O app compara cada cópia com o original e separa por tipo:
+
+- **Iguais de verdade:** só o fim de linha (Windows × Linux), espaços no fim das linhas ou a linha final mudam. A cópia vai para a lixeira.
+- **Uma versão contém a outra:** um lado só acrescentou linhas. Fica a mais completa.
+- **Trechos diferentes mudaram:** cada lado mudou um lugar diferente. As duas se juntam.
+- **Imagens, PDFs e mesas:** não dá para juntar. Fica a mais nova, pela data de modificação.
+- **O original sumiu:** a cópia vai para o lugar dele.
+- **Os dois mudaram o mesmo trecho:** fica para você.
+
+Marque os tipos e toque em **Aplicar as sugestões**. **Ver a lista** mostra o que acontece com cada arquivo, com filtros por pasta, por aparelho e “só os que precisam de você”, e **Comparar** em cada nota. Para todos os tipos marcados, há também:
+
+- **Mesclar todos:** junta as duas versões. Um trecho mudado dos dois lados fica duas vezes, dentro de um aviso `> [!conflito]` com o nome do aparelho, para você conferir e apagar o que sobrar.
+- **Usar a mais recente, mesclando:** junta as duas e, no trecho mudado dos dois lados, fica o da versão mais nova.
+- **Ficar com a mais nova:** fica a versão mais nova de cada arquivo.
+- **Ficar com as cópias:** a cópia toma o lugar do original.
+
+Antes de começar, o app salva as notas abertas e faz um backup. As cópias e os arquivos trocados vão para a lixeira do cofre (`.trash`), e o texto de antes de cada nota mudada fica no histórico de versões dela. Enquanto o app estiver aberto, **Desfazer o lote** traz tudo de volta. Se um relógio estiver errado num dos aparelhos, “a mais nova” pode não ser a que você espera: confira na lista antes.
+
 ### Pausa para não apagar demais
 
 Se uma rodada fosse mandar muitos arquivos para a lixeira (mais de 50, ou pelo menos 10 que sejam mais de 10% do cofre), ela para e pergunta. **Ver a lista** mostra quais. **Mandar para a lixeira** aceita: eles vão para a lixeira do cofre (`.trash`), de onde ainda voltam. **Manter os arquivos** recusa: nada é apagado, e os arquivos voltam para o outro aparelho na rodada seguinte.

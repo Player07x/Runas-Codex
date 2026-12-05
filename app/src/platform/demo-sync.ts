@@ -1,5 +1,6 @@
 import { MemorySyncNetwork, MemorySyncShell, MemorySyncVault, sha256Hex, type FetchFile, type MemoryFiles } from "../core/sync/memory"
 import { worldFolder } from "../core/sync/paths"
+import { DEMO_TEXT_FILES } from "../data/demo-vault"
 import { SyncService } from "../core/sync/service"
 import type { RemoteFile, ShellVault, SyncShell } from "../core/sync/shell"
 import type { FileStat, SyncFile } from "../core/sync/types"
@@ -102,6 +103,7 @@ async function startDemoDesktop(network: MemorySyncNetwork): Promise<void> {
     const now = time
     time = Date.parse("2026-10-01T12:00:00Z")
     vault.write("Notas/Caderno.md", "# Caderno\n\nVersão escrita no “Desktop de exemplo” antes de parear.\n")
+    for (const [path, text] of conflictSamples()) vault.write(path, text)
     time = now
     for (let n = 1; n <= 60; n++) vault.write(`Wikis/Reinos/Reino ${n}.md`, `# Reino ${n}\n`)
     for (let n = 1; n <= 3; n++) vault.write(`Notas/Rascunhos/Rascunho ${n}.md`, `# Rascunho ${n}\n`)
@@ -144,6 +146,29 @@ async function startDemoDesktop(network: MemorySyncNetwork): Promise<void> {
  * de conflito), apaga 63 notas depois da primeira rodada do navegador (exclusão em massa) e muda uma cena de cada mesa
  * criada no VTT do navegador (a mesa aberta recebe ao fechar). Só para conferir as telas; nada sai da aba.
  */
+/**
+ * 1.11 (conflitos em lote): versões mais antigas de outras notas do exemplo, uma de cada tipo do lote — iguais a menos
+ * do fim de linha, com linhas a mais, com trechos diferentes e com o mesmo trecho mudado dos dois lados.
+ */
+function conflictSamples(): [string, string][] {
+  const notes = Object.entries(DEMO_TEXT_FILES).filter(([path]) => path.endsWith(".md") && path !== "Notas/Caderno.md" && !path.startsWith("Notas/Modelos/")).slice(0, 40)
+  return notes.map(([path, text], index) => {
+    const lines = text.split("\n")
+    const last = lines.findLastIndex((line) => line.trim() !== "")
+    switch (index % 4) {
+      case 0: return [path, text.replace(/\n/g, "\r\n")]
+      case 1: return [path, `${text.trimEnd()}\n\nLinha escrita no “Desktop de exemplo”.\n`]
+      case 2: {
+        // Uma linha nova no começo do texto e a última linha apagada lá, com linhas iguais no meio: dá para juntar.
+        const start = lines[0] === "---" ? lines.indexOf("---", 1) + 1 : 0
+        if (last - start < 3) return [path, `${text.trimEnd()}\n\nLinha escrita no “Desktop de exemplo”.\n`]
+        return [path, [...lines.slice(0, start + 1), "Linha escrita no “Desktop de exemplo”.", ...lines.slice(start + 1, last), ...lines.slice(last + 1)].join("\n")]
+      }
+      default: return [path, lines.map((line, at) => (at === last ? `${line} (mudado no “Desktop de exemplo”)` : line)).join("\n")]
+    }
+  })
+}
+
 function demoScenario(): boolean {
   return typeof location !== "undefined" && new URLSearchParams(location.search).has("sincronizacao-exemplo")
 }

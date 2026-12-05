@@ -3043,3 +3043,24 @@ precisa de rede de verdade, de aparelhos físicos ou de olhos na tela.
 - [ ] Conferir na 1.10.1 instalada as seções “1.10.1 — atualização com a API do GitHub no limite” e “1.10.1 —
   Configurações rápidas” acima, e o relatório com as varreduras de “1.11.0 — sincronização mais leve” (entrou na 1.10.1).
 - [ ] Um diagrama Mermaid numa nota continua aparecendo igual (DOMPurify 3.5.1).
+
+## 1.11.0 — conflitos em lote
+
+- [ ] No seu cofre com as centenas de cópias (de preferência numa cópia do cofre ou depois de um backup), abrir
+  Configurações › Conflitos de sincronização: o bloco **Resolver em lote** aparece no topo, termina de comparar em
+  poucos segundos e as contagens por tipo somam o total de cópias.
+- [ ] **Ver a lista**: abrir umas cinco notas de tipos diferentes com **Comparar** e conferir se o tipo bate com o
+  que aparece (iguais pelo fim de linha, uma contém a outra, trechos diferentes, mesmo trecho). Os filtros por pasta,
+  por aparelho e “só os que precisam de você” mudam a contagem “N de M arquivos”.
+- [ ] **Aplicar as sugestões**: a barra de progresso anda, o app continua respondendo durante o lote e, no fim, só
+  sobram os que precisam de você. Conferir duas notas do tipo “trechos diferentes”: as linhas dos dois lados estão
+  lá, sem repetir. As cópias estão em `.trash`.
+- [ ] **Desfazer o lote**: as cópias voltam da lixeira e as notas mudadas voltam ao texto de antes (a contagem volta
+  ao número de antes).
+- [ ] Marcar só “Os dois mudaram o mesmo trecho” e usar **Mesclar todos**: cada nota ganha um aviso
+  `> [!conflito]` com os dois trechos e o nome do aparelho; no Obsidian, o aviso aparece como callout. Desfazer.
+- [ ] **Usar a mais recente, mesclando** nos mesmos: fica o trecho da versão mais nova, sem aviso. Desfazer.
+- [ ] **Ficar com a mais nova** e **Ficar com as cópias** com uma imagem em conflito: a imagem que fica é a
+  esperada e a outra está em `.trash`. Desfazer põe as duas de volta.
+- [ ] No celular Android (320–375 px): o bloco cabe sem rolar para os lados e os botões são fáceis de tocar.
+- [ ] Depois do lote, a sincronização manda as mudanças para o outro aparelho e não cria cópias novas.
