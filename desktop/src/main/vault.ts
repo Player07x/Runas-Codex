@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from "node:crypto"
 import { lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises"
 import { basename, dirname, extname, isAbsolute, join, resolve, sep } from "node:path"
-import { zipSync } from "fflate"
+import { Zip, ZipDeflate, ZipPassThrough } from "fflate"
+import { createWriteStream } from "node:fs"
 import type { BackupInfo, VaultEntry } from "../shared/ipc"
 import { replaceFile } from "./replace-file"
 import { copyFile } from "node:fs/promises"
@@ -293,23 +294,54 @@ export function backupFolder(backupsRoot: string, vaultRoot: string): string {
 
 /**
  * Backup das notas (texto: `.md`, `.canvas`, `.base` e as configurações do `.obsidian`) num zip com data. Anexos
- * (imagens, PDFs, áudio) ficam de fora: são grandes e o app não os altera. Guarda os `keep` mais recentes.
+ * (imagens, PDFs, áudio) só entram com `attachments` (1.11.1, Configurações › Backups): são grandes e o app não os
+ * altera. O ZIP é escrito aos poucos num `.tmp` (com anexos ele passa de centenas de MB) e os anexos vão guardados,
+ * sem compressão. Guarda os `keep` mais recentes.
  */
-export async function backupVault(vaultRoot: string, folder: string, keep = 15): Promise<BackupInfo> {
-  const files: Record<string, Uint8Array> = {}
+export async function backupVault(vaultRoot: string, folder: string, keep = 15, attachments = false): Promise<BackupInfo> {
+  const root = await realpath(vaultRoot)
+  const chosen: string[] = []
   for (const entry of await listVault(vaultRoot, "", true)) {
     const hidden = entry.path.split("/").some((part) => part.startsWith("."))
     const obsidianConfig = entry.path.startsWith(".obsidian/") && entry.path.endsWith(".json") && !/workspace/.test(entry.path)
-    if ((!hidden && BACKUP_TEXT.test(entry.path)) || obsidianConfig) files[entry.path] = await readFile(join(await realpath(vaultRoot), ...entry.path.split("/")))
+    if ((!hidden && (attachments || BACKUP_TEXT.test(entry.path))) || obsidianConfig) chosen.push(entry.path)
   }
-  const zip = zipSync(files, { level: 6, mtime: new Date() })
   await mkdir(folder, { recursive: true })
   const createdAt = Date.now()
   const id = new Date(createdAt).toISOString().replace(/[:.]/g, "-")
-  await writeFile(join(folder, `${id}.zip`), zip)
+  const target = join(folder, `${id}.zip`), temp = join(folder, `${id}.tmp`)
+  const mtime = new Date(createdAt)
+  const out = createWriteStream(temp)
+  let size = 0, failure: Error | null = null
+  out.on("error", (error) => { failure ??= error })
+  const zip = new Zip((error, chunk) => {
+    if (error) { failure ??= error; return }
+    size += chunk.length
+    out.write(chunk)
+  })
+  try {
+    for (const path of chosen) {
+      if (failure) throw failure
+      const data = await readFile(join(root, ...path.split("/")))
+      const file = BACKUP_TEXT.test(path) || path.endsWith(".json") ? new ZipDeflate(path, { level: 6 }) : new ZipPassThrough(path)
+      file.mtime = mtime
+      zip.add(file)
+      file.push(data, true)
+      // Deixa o disco alcançar: sem isso, os anexos todos se acumulam na memória antes de ir para o arquivo.
+      if (out.writableNeedDrain) await new Promise<void>((done) => out.once("drain", () => done()))
+    }
+    zip.end()
+    await new Promise<void>((done, fail) => out.end((error?: Error | null) => (error ? fail(error) : done())))
+    if (failure) throw failure
+    await rename(temp, target)
+  } catch (error) {
+    out.destroy()
+    await rm(temp, { force: true })
+    throw error
+  }
   const all = await listBackups(folder)
   for (const old of all.slice(keep)) await rm(join(folder, `${old.id}.zip`), { force: true })
-  return { id, createdAt, files: Object.keys(files).length, size: zip.length }
+  return { id, createdAt, files: chosen.length, size }
 }
 
 export async function listBackups(folder: string): Promise<BackupInfo[]> {

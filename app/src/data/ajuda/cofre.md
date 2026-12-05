@@ -28,7 +28,9 @@ dizem por quê.
 - Antes da **primeira gravação de cada dia**, o app guarda sozinho um backup do texto das notas, fora do cofre.
 - No computador, Configurações › Backups agenda mais um por dia, no horário escolhido, e define quantos guardar (15
   no começo). Lá você também vê os últimos, faz um com **Fazer agora** e abre a pasta.
-- Para guardar o **cofre inteiro**, com anexos e mesas, gere um pacote em Importar e exportar.
+- Com **Incluir imagens e anexos** ligado (Configurações › Backups, no computador e no celular), o backup leva também
+  imagens, PDFs, áudio e os outros arquivos do cofre. Fica bem maior, do tamanho do cofre.
+- Para guardar o **cofre inteiro**, com mesas e quadros, gere um pacote em Importar e exportar.
 
 ### Sincronização
 

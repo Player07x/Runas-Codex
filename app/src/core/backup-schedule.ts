@@ -5,9 +5,11 @@ export interface BackupSchedule {
   time: string
   /** Quantidade máxima de arquivos ZIP mantidos. */
   keep: number
+  /** 1.11.1: também imagens, PDFs, áudio e os outros anexos (não só o texto). Desligado por padrão: o ZIP fica grande. */
+  attachments: boolean
 }
 
-export const DEFAULT_BACKUP_SCHEDULE: BackupSchedule = { enabled: true, time: "03:00", keep: 15 }
+export const DEFAULT_BACKUP_SCHEDULE: BackupSchedule = { enabled: true, time: "03:00", keep: 15, attachments: false }
 
 export function validBackupTime(value: string): boolean {
   const match = /^(\d{2}):(\d{2})$/.exec(value)
@@ -17,7 +19,7 @@ export function validBackupTime(value: string): boolean {
 export function normalizeBackupSchedule(value: Partial<BackupSchedule> | undefined): BackupSchedule {
   const time = typeof value?.time === "string" && validBackupTime(value.time) ? value.time : DEFAULT_BACKUP_SCHEDULE.time
   const keep = typeof value?.keep === "number" && Number.isInteger(value.keep) && value.keep >= 1 ? Math.min(100, value.keep) : DEFAULT_BACKUP_SCHEDULE.keep
-  return { enabled: value?.enabled !== false, time, keep }
+  return { enabled: value?.enabled !== false, time, keep, attachments: value?.attachments === true }
 }
 
 /** Próxima ocorrência do horário local. Se já passou hoje, devolve amanhã. */

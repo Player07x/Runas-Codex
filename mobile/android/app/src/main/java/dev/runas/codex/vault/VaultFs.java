@@ -26,7 +26,8 @@ public interface VaultFs {
     List<VaultStore.Entry> listTrash() throws IOException;
     VaultStore.Entry restoreTrash(String path, String target) throws IOException;
     String installSnippet(String css) throws IOException;
-    VaultStore.Backup backup(File folder, int keep) throws IOException;
+    /** `attachments` (1.11.1): também imagens, PDFs e os outros anexos, guardados sem compressão. */
+    VaultStore.Backup backup(File folder, int keep, boolean attachments) throws IOException;
     /** “Testar gravação” (U110): apaga de vez o arquivo do teste, sem lixeira; recusa qualquer outro nome. */
     void removeWriteCheck(String path) throws IOException;
 }
