@@ -387,9 +387,11 @@ export class SyncService {
   private syncWith(id: DeviceId, options: RoundOptions = {}): Promise<void> {
     const running = this.running.get(id)
     if (running) {
-      // Pediram de novo durante a rodada (o par avisou de outra mudança): mais uma depois desta.
+      // Pediram de novo durante a rodada (o par avisou de outra mudança, ou a pessoa respondeu à pausa): mais uma depois
+      // desta. Quem pediu espera a rodada que leva o pedido, não a que já estava andando (1.11.1: “Mandar para a
+      // lixeira” durante uma rodada automática voltava com a pausa da rodada antiga).
       this.again.set(id, { ...this.again.get(id), ...options })
-      return running
+      return running.then(() => this.running.get(id))
     }
     const run = this.round(id, options).finally(() => {
       this.running.delete(id)

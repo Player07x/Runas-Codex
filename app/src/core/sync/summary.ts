@@ -1,4 +1,4 @@
-import type { SyncStatus } from "./service"
+import type { PeerStatus, SyncStatus } from "./service"
 
 /**
  * A linha de estado da sincronização (U128): fim da barra lateral no computador, topo do “Mais” no celular. Sem
@@ -85,4 +85,17 @@ export function pauseText(paths: readonly string[]): string {
   const where = deletionFolder(paths)
   const folder = where && paths.length > 1 ? `, ${where.all ? "todos" : "quase todos"} de ${where.folder}` : ""
   return `Ela mandaria ${count} para a lixeira${folder}. Pode ter sido de propósito, ou uma pasta apagada por engano no outro aparelho.`
+}
+
+/**
+ * Depois de “Mandar para a lixeira” ou “Manter os arquivos” (1.11.1): o que dizer. O erro da rodada vem antes da pausa
+ * — uma rodada que falhou no meio deixa a lista antiga guardada, e antes a tela dizia “apagou mais coisa” no lugar do
+ * erro. `more` só quando a lista nova tem caminho que a pessoa não viu.
+ */
+export type PauseOutcome = { kind: "done" } | { kind: "error"; message: string } | { kind: "more"; added: number } | { kind: "still" }
+export function pauseOutcome(seen: readonly string[], now: Pick<PeerStatus, "paused" | "error"> | null): PauseOutcome {
+  if (now?.error) return { kind: "error", message: now.error }
+  if (!now?.paused?.length) return { kind: "done" }
+  const before = new Set(seen), added = now.paused.filter(path => !before.has(path)).length
+  return added ? { kind: "more", added } : { kind: "still" }
 }

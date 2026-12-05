@@ -307,6 +307,45 @@ describe("rodadas pela rede", () => {
     expect(peerOf(phone, NOTEBOOK)?.paused).toBeNull()
   })
 
+  it("“Mandar para a lixeira” durante uma rodada automática espera a rodada que leva a permissão (1.11.1)", async () => {
+    const { notebook, phone } = await trio()
+    for (let i = 0; i < 60; i++) notebook.vault.write(`Notas/Nota ${i}.md`, `nota ${i}`)
+    await pair(notebook, phone)
+    await phone.service.firstSync(NOTEBOOK)
+    await notebook.service.firstSync(PHONE)
+    await settle(notebook, phone)
+    for (let i = 0; i < 60; i++) notebook.vault.remove(`Notas/Nota ${i}.md`)
+    await settle(notebook, phone)
+    expect(peerOf(phone, NOTEBOOK)?.paused).toHaveLength(60)
+    const automatic = phone.service.syncNow() // uma rodada sem permissão já andando
+    expect(peerOf(phone, NOTEBOOK)?.syncing).toBe(true)
+    await phone.service.allowDeletions(NOTEBOOK)
+    expect(peerOf(phone, NOTEBOOK)?.paused).toBeNull()
+    expect(phone.vault.files.size).toBe(0)
+    await automatic
+  })
+
+  it("se a rodada com a permissão falha, a lista fica e o erro aparece (1.11.1)", async () => {
+    const { network, notebook, phone } = await trio()
+    for (let i = 0; i < 60; i++) notebook.vault.write(`Notas/Nota ${i}.md`, `nota ${i}`)
+    await pair(notebook, phone)
+    await phone.service.firstSync(NOTEBOOK)
+    await notebook.service.firstSync(PHONE)
+    await settle(notebook, phone)
+    for (let i = 0; i < 60; i++) notebook.vault.remove(`Notas/Nota ${i}.md`)
+    await settle(notebook, phone)
+    network.setOffline(notebook.host, true)
+    await phone.service.allowDeletions(NOTEBOOK)
+    const peer = peerOf(phone, NOTEBOOK)
+    expect(peer?.paused).toHaveLength(60)
+    expect(peer?.error).toBeTruthy()
+    expect(phone.vault.files.size).toBe(60)
+    network.setOffline(notebook.host, false)
+    await phone.service.allowDeletions(NOTEBOOK)
+    expect(peerOf(phone, NOTEBOOK)).toMatchObject({ paused: null, error: null })
+    expect(phone.vault.files.size).toBe(0)
+  })
+
   it("“Manter os arquivos”: nada vai para a lixeira aqui e, na rodada seguinte, os arquivos voltam para o par", async () => {
     const { notebook, phone } = await trio()
     for (let i = 0; i < 60; i++) notebook.vault.write(`Wikis/Reinos/Reino ${i}.md`, `reino ${i}`)
