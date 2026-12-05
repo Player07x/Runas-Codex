@@ -112,11 +112,12 @@ function registerIpc(): void {
   handle(IPC.vaultBackupSchedule, () => vault.backupSchedule())
   handle(IPC.vaultSetBackupSchedule, (_event, value) => {
     if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Configuração de backup inválida.")
-    const input = value as { enabled?: unknown; time?: unknown; keep?: unknown }
+    const input = value as { enabled?: unknown; time?: unknown; keep?: unknown; attachments?: unknown }
     return vault.setBackupSchedule({
       ...(typeof input.enabled === "boolean" ? { enabled: input.enabled } : {}),
       ...(typeof input.time === "string" ? { time: input.time } : {}),
       ...(typeof input.keep === "number" ? { keep: input.keep } : {}),
+      ...(typeof input.attachments === "boolean" ? { attachments: input.attachments } : {}),
     })
   })
   handle(IPC.vaultListSyncConflicts, () => vault.listSyncConflicts())

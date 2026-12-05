@@ -48,6 +48,8 @@ interface RunasVaultPlugin extends AndroidBinaryPlugin {
   backup(): Promise<BackupInfo>
   listBackups(): Promise<{ backups: BackupInfo[] }>
   backupsPath(): Promise<{ path: string }>
+  backupAttachments(): Promise<{ on: boolean }>
+  setBackupAttachments(options: { on: boolean }): Promise<{ on: boolean }>
   openFile(options: { path: string }): Promise<void>
   saveAs(options: { name: string; mime: string; base64: string }): Promise<{ name: string | null }>
   saveStreamStart(options: { name: string; mime: string }): Promise<{ id: number | null; name?: string }>
@@ -124,10 +126,12 @@ export function createCapacitorPlatform(): Platform {
     },
     backup: () => RunasVault.backup(),
     listBackups: async () => (await RunasVault.listBackups()).backups,
+    backupAttachments: async () => (await RunasVault.backupAttachments()).on,
+    setBackupAttachments: async (on) => (await RunasVault.setBackupAttachments({ on })).on,
     async revealBackups() {
       // O Android não abre a pasta do app num gerenciador de arquivos: o caminho vai para o aviso na tela.
       const { path } = await RunasVault.backupsPath()
-      window.dispatchEvent(new CustomEvent("runas-codex:aviso", { detail: { title: "Backups", body: `Ficam em ${path} (zip com as notas).` } }))
+      window.dispatchEvent(new CustomEvent("runas-codex:aviso", { detail: { title: "Backups", body: `Ficam em ${path} (zip com as notas e, se ligado, os anexos).` } }))
     },
     fileUrl: (path) => {
       const source = saf ? sources.get(path) : root ? `${root}/${path}` : null
