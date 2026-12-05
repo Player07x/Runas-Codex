@@ -197,3 +197,54 @@ describe("link de pareamento do Android", () => {
     relay.stop()
   })
 })
+
+describe("lista do cofre pelas diferenças (1.11, D4)", () => {
+  const entry = (path: string, size = 1, mtime = 1) => ({ path, size, mtime })
+
+  it("monta a lista a partir do que mudou desde a anterior, sem a ponte carregar o cofre inteiro", async () => {
+    const { plugin } = fakePlugin()
+    const answers = [
+      { token: "t1", full: true, entries: [entry("a.md"), entry("b.md"), entry("c.md")], removed: [] },
+      { token: "t2", full: false, entries: [entry("b.md", 2, 5), entry("d.md")], removed: ["c.md"] },
+      { token: "t3", full: false, entries: [], removed: [] },
+    ]
+    const listChanges = vi.fn(async () => answers.shift()!)
+    Object.assign(plugin, { listChanges })
+    const shell = createAndroidSyncShell(plugin)
+    const sorted = (files: { path: string }[]) => [...files].sort((a, b) => a.path.localeCompare(b.path))
+    expect(sorted(await shell.vault.list()).map(file => file.path)).toEqual(["a.md", "b.md", "c.md"])
+    expect(sorted(await shell.vault.list())).toEqual([entry("a.md"), entry("b.md", 2, 5), entry("d.md")])
+    expect(sorted(await shell.vault.list())).toHaveLength(3)
+    expect(listChanges.mock.calls.map(call => (call as unknown[])[0])).toEqual([{}, { since: "t1" }, { since: "t2" }])
+    expect(plugin.list).not.toHaveBeenCalled()
+  })
+
+  it("com a lista inteira de novo (outro cofre aberto), esquece a anterior", async () => {
+    const { plugin } = fakePlugin()
+    const answers = [
+      { token: "t1", full: true, entries: [entry("a.md")], removed: [] },
+      { token: "x1", full: true, entries: [entry("outro.md")], removed: [] },
+    ]
+    Object.assign(plugin, { listChanges: vi.fn(async () => answers.shift()!) })
+    const shell = createAndroidSyncShell(plugin)
+    await shell.vault.list()
+    expect((await shell.vault.list()).map(file => file.path)).toEqual(["outro.md"])
+  })
+
+  it("falhou no meio: a próxima pede a lista inteira; APK sem o método novo usa a lista antiga", async () => {
+    const { plugin } = fakePlugin()
+    const listChanges = vi.fn()
+      .mockResolvedValueOnce({ token: "t1", full: true, entries: [entry("a.md")], removed: [] })
+      .mockRejectedValueOnce(new Error("disco"))
+      .mockResolvedValueOnce({ token: "t2", full: true, entries: [entry("a.md")], removed: [] })
+      .mockRejectedValueOnce(Object.assign(new Error("não implementado"), { code: "UNIMPLEMENTED" }))
+    Object.assign(plugin, { listChanges })
+    plugin.list.mockResolvedValue({ entries: [entry("velho.md")] } as never)
+    const shell = createAndroidSyncShell(plugin)
+    await shell.vault.list()
+    await expect(shell.vault.list()).rejects.toThrow("disco")
+    await shell.vault.list()
+    expect(listChanges.mock.calls[2]![0]).toEqual({})
+    expect((await shell.vault.list()).map(file => file.path)).toEqual(["velho.md"])
+  })
+})
