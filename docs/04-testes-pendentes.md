@@ -3119,3 +3119,11 @@ sozinho: no Android, os conflitos continuam virando cópia como antes.
   cofres têm os mesmos arquivos (dá para conferir com um ZIP de cada lado).
 - [ ] O celular que ficou para trás na 1.11.0 (pausa das 77 exclusões): depois de atualizar, as notas novas e
   editadas no PC chegam ao celular já na primeira rodada, mesmo antes de responder à pausa.
+
+## Versão 1.11.1
+
+- [ ] Atualizar da 1.11.0 para a 1.11.1 no desktop (Linux e Windows) e no Android, pelo aviso da barra lateral ou por
+  **Verificar atualizações**; Configurações mostra 1.11.1 depois de reiniciar.
+- [ ] No celular que estava com a pausa das 77 exclusões vindas de JOAONOTE: **Mandar para a lixeira** resolve (ou
+  mostra o erro de verdade); conferir as seções “1.11.1 — pausa da exclusão em massa” e “1.11.1 — backup com imagens e
+  anexos” acima.
