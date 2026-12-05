@@ -3030,3 +3030,11 @@ precisa de rede de verdade, de aparelhos físicos ou de olhos na tela.
   no pior caso, pela varredura de garantia).
 - [ ] Fechar o app logo depois de editar e abrir de novo: a rodada seguinte leva a edição ao outro aparelho, sem
   conflito nem cópia a mais.
+
+## Versão 1.10.1
+
+- [ ] Atualizar da 1.10.0 para a 1.10.1 no desktop (Linux e Windows) e no Android, pelo aviso da barra lateral ou por
+  **Verificar atualizações**; Configurações mostra 1.10.1 depois de reiniciar.
+- [ ] Conferir na 1.10.1 instalada as seções “1.10.1 — atualização com a API do GitHub no limite” e “1.10.1 —
+  Configurações rápidas” acima, e o relatório com as varreduras de “1.11.0 — sincronização mais leve” (entrou na 1.10.1).
+- [ ] Um diagrama Mermaid numa nota continua aparecendo igual (DOMPurify 3.5.1).
