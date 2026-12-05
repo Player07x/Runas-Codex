@@ -3064,3 +3064,12 @@ precisa de rede de verdade, de aparelhos físicos ou de olhos na tela.
   esperada e a outra está em `.trash`. Desfazer põe as duas de volta.
 - [ ] No celular Android (320–375 px): o bloco cabe sem rolar para os lados e os botões são fáceis de tocar.
 - [ ] Depois do lote, a sincronização manda as mudanças para o outro aparelho e não cria cópias novas.
+
+## Versão 1.11.0
+
+- [ ] Atualizar da 1.10.1 para a 1.11.0 no desktop (Linux e Windows) e no Android, pelo aviso da barra lateral ou por
+  **Verificar atualizações**; Configurações mostra 1.11.0 depois de reiniciar.
+- [ ] Na 1.11.0 instalada, conferir as seções “1.11.0 — sincronização mais leve”, “1.11.0 — conflitos em lote” e
+  “1.11.0 — conflitos que se resolvem sozinhos” acima, com os aparelhos pareados já na 1.11.0.
+- [ ] Os aparelhos que estavam pareados na 1.10.1 continuam pareados depois de atualizar e a primeira rodada não cria
+  cópias novas.
