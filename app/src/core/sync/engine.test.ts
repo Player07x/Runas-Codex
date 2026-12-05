@@ -130,8 +130,9 @@ describe("motor da sincronização", () => {
     a.vault.write("Notas/nova.md", "nova no outro aparelho")
     const paused = await b.engine.pull(a.engine.asPeer())
     if (paused.status !== "paused") throw new Error("devia pausar")
+    expect(paused.applied).toBe(1) // 1.11.1: a nota nova já entrou na rodada pausada
     const kept = done(await b.engine.pull(a.engine.asPeer(), { keep: paused.deletions }))
-    expect(kept.applied).toBe(61)
+    expect(kept.applied).toBe(60)
     expect(b.vault.trashed).toHaveLength(0)
     expect(b.vault.text("Notas/nova.md")).toBe("nova no outro aparelho")
     expect(Object.keys(b.vault.snapshot()).filter(path => path.startsWith("Wikis/"))).toHaveLength(60)
@@ -156,6 +157,41 @@ describe("motor da sincronização", () => {
     expect(b.vault.trashed).toHaveLength(0)
     done(await b.engine.pull(a.engine.asPeer(), { allowMassDeletion: again.status === "paused" ? again.deletions : [] }))
     expect(b.vault.trashed).toHaveLength(70)
+  })
+
+  it("pausada, só as exclusões esperam: o resto da rodada entra, e depois da resposta os dois ficam iguais (1.11.1)", async () => {
+    const { devices: [a, b] } = await setup([A, B])
+    for (let n = 0; n < 60; n++) a.vault.write(`Wikis/Velha/v${n}.md`, `velha ${n}`)
+    a.vault.write("Agenda/TCC.md", "- [ ] ler artigos")
+    await sync(a, b)
+    // No “notebook”: apaga 60 de uma vez, marca a tarefa, cria notas novas; no “celular”: uma nota nova.
+    for (let n = 0; n < 60; n++) a.vault.remove(`Wikis/Velha/v${n}.md`)
+    a.vault.write("Agenda/TCC.md", "- [x] ler artigos ✅")
+    for (let n = 0; n < 30; n++) a.vault.write(`Wikis/Nova/n${n}.md`, `nova ${n}`)
+    b.vault.write("Notas/do celular.md", "escrita no celular")
+    const paused = await b.engine.pull(a.engine.asPeer())
+    if (paused.status !== "paused") throw new Error("devia pausar")
+    expect(paused.deletions).toHaveLength(60)
+    expect(paused.applied).toBe(31)
+    expect(b.vault.text("Agenda/TCC.md")).toBe("- [x] ler artigos ✅")
+    expect(b.vault.text("Wikis/Nova/n29.md")).toBe("nova 29")
+    expect(b.vault.text("Wikis/Velha/v7.md")).toBe("velha 7") // a exclusão espera
+    expect(b.vault.trashed).toHaveLength(0)
+    // Outra rodada sem resposta: pausa com a mesma lista e não aplica nada de novo nem de novo.
+    const still = await b.engine.pull(a.engine.asPeer())
+    expect(still.status === "paused" && still.deletions).toHaveLength(60)
+    expect(still.status === "paused" && still.applied).toBe(0)
+    // Mudança nova no notebook durante a pausa também chega.
+    a.vault.write("Agenda/TCC.md", "- [x] ler artigos ✅\n- [ ] escrever")
+    const more = await b.engine.pull(a.engine.asPeer())
+    expect(more.status).toBe("paused")
+    expect(b.vault.text("Agenda/TCC.md")).toBe("- [x] ler artigos ✅\n- [ ] escrever")
+    // A pessoa responde: vão para a lixeira e, depois de uma volta completa, os cofres ficam idênticos.
+    done(await b.engine.pull(a.engine.asPeer(), { allowMassDeletion: paused.deletions }))
+    expect(b.vault.trashed).toHaveLength(60)
+    await sync(a, b)
+    expect(a.vault.snapshot()).toEqual(b.vault.snapshot())
+    expect(a.vault.text("Notas/do celular.md")).toBe("escrita no celular")
   })
 
   it("renomear uma pasta grande não dispara a proteção contra exclusão em massa", async () => {

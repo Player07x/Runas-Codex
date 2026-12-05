@@ -75,8 +75,12 @@ export interface EngineMetrics { fullScans: number; pathScans: number; saves: nu
 export type PullResult =
   /** `postponed`: os caminhos que ficaram para depois (mesa aberta), para a tela dizer qual mesa espera. */
   | { status: "done"; applied: number; deferred: number; failed: { path: string; error: string }[]; problems: SyncProblem[]; postponed: string[] }
-  /** Exclusão em massa: nada foi aplicado; a tela pergunta e chama `pull` de novo com `allowMassDeletion` ou `keep`. */
-  | { status: "paused"; deletions: string[] }
+  /**
+   * Exclusão em massa: só as exclusões da lista ficam esperando (1.11.1; antes a rodada inteira parava e o aparelho
+   * ficava para trás até alguém responder). O resto entrou; a tela pergunta e chama `pull` de novo com
+   * `allowMassDeletion` ou `keep`.
+   */
+  | { status: "paused"; deletions: string[]; applied: number; deferred: number; failed: { path: string; error: string }[]; problems: SyncProblem[]; postponed: string[] }
 
 export interface PullOptions {
   /**
@@ -292,11 +296,21 @@ export class SyncEngine {
     let plan = planPull(this.index, latestRecords(incoming), this.planOptions())
     if (options.keep?.length) plan = keepDeletions(plan, this.index, new Set(options.keep))
     const allow = options.allowMassDeletion ?? false
+    let held: string[] | null = null
     if (allow !== true) {
       const live = [...this.index.records.values()].filter(record => record.hash !== null).length
       const deletions = massDeletion(plan, live)
       const approved = typeof allow === "object" ? new Set(allow) : null
-      if (deletions && !(approved && deletions.every(path => approved.has(path)))) return { status: "paused", deletions }
+      if (deletions && !(approved && deletions.every(path => approved.has(path)))) {
+        // Só as exclusões esperam a pessoa: ficam para depois como uma mesa aberta (o par as manda de novo), o resto entra.
+        held = deletions
+        const holding = new Set(deletions)
+        plan = {
+          ...plan,
+          steps: plan.steps.filter(step => !holding.has(step.path)),
+          deferred: [...plan.deferred, ...plan.steps.filter(step => holding.has(step.path)).map(step => ({ path: step.path, seq: step.seq, reason: "Exclusão em massa esperando a pessoa." }))],
+        }
+      }
     }
 
     // A versão de cada nota daqui antes da rodada, para achar a base de um conflito depois (1.11, C4).
@@ -320,6 +334,10 @@ export class SyncEngine {
     for (const problem of plan.problems) this.pullProblems.set(problem.path, problem)
     for (const step of plan.steps) if (!failed.some(item => item.path === step.path)) this.pullProblems.delete(step.path)
     await this.save()
+    if (held) {
+      const holding = new Set(held), waiting = plan.deferred.filter(item => !holding.has(item.path))
+      return { status: "paused", deletions: held, applied, deferred: waiting.length, failed, problems: plan.problems, postponed: waiting.map(item => item.path) }
+    }
     return { status: "done", applied, deferred: plan.deferred.length, failed, problems: plan.problems, postponed: plan.deferred.map(item => item.path) }
   }
 

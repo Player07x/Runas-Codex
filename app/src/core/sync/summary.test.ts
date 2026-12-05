@@ -109,8 +109,8 @@ describe("linha de estado da sincronização (U128)", () => {
     expect(deletionFolder(paths)).toEqual({ folder: "Wikis/Reinos", all: false })
     expect(deletionFolder(reinos)).toEqual({ folder: "Wikis/Reinos", all: true })
     expect(deletionFolder(["a.md", "Notas/b.md"])).toBeNull()
-    expect(pauseText(paths)).toBe("Ela mandaria 63 arquivos para a lixeira, quase todos de Wikis/Reinos. Pode ter sido de propósito, ou uma pasta apagada por engano no outro aparelho.")
-    expect(pauseText(["Notas/a.md"])).toBe("Ela mandaria 1 arquivo para a lixeira. Pode ter sido de propósito, ou uma pasta apagada por engano no outro aparelho.")
+    expect(pauseText(paths)).toBe("A sincronização mandaria 63 arquivos para a lixeira, quase todos de Wikis/Reinos. Pode ter sido de propósito, ou uma pasta apagada por engano no outro aparelho. O resto continua sincronizando; só essas exclusões esperam você.")
+    expect(pauseText(["Notas/a.md"])).toBe("A sincronização mandaria 1 arquivo para a lixeira. Pode ter sido de propósito, ou uma pasta apagada por engano no outro aparelho. O resto continua sincronizando; só essas exclusões esperam você.")
   })
 })
 
