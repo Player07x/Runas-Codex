@@ -3035,3 +3035,11 @@ precisa de rede de verdade, de aparelhos físicos ou de olhos na tela.
   que a primeira (a ponte leva só o que mudou).
 - [ ] Trocar de cofre no celular com a sincronização ligada e voltar: nada do primeiro cofre aparece no segundo e a
   rodada seguinte não acusa exclusões.
+
+## Versão 1.10.1
+
+- [ ] Atualizar da 1.10.0 para a 1.10.1 no desktop (Linux e Windows) e no Android, pelo aviso da barra lateral ou por
+  **Verificar atualizações**; Configurações mostra 1.10.1 depois de reiniciar.
+- [ ] Conferir na 1.10.1 instalada as seções “1.10.1 — atualização com a API do GitHub no limite” e “1.10.1 —
+  Configurações rápidas” acima, e o relatório com as varreduras de “1.11.0 — sincronização mais leve” (entrou na 1.10.1).
+- [ ] Um diagrama Mermaid numa nota continua aparecendo igual (DOMPurify 3.5.1).
