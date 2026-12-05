@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { ChevronRight, CirclePause, Trash2 } from "lucide-react"
 import type { PeerStatus } from "../../core/sync/service"
-import { pauseText } from "../../core/sync/summary"
+import { pauseOutcome, pauseText } from "../../core/sync/summary"
 import { useVault } from "../../platform/VaultProvider"
 import { Notice } from "../kit/Layout"
 import { Modal, useToast } from "../ui"
@@ -43,11 +43,14 @@ function PauseButtons({ peer, onDone }: { peer: PeerStatus; onDone?: () => void 
   const run = (action: (device: string) => Promise<void>, done: string) => {
     if (!service) return
     setBusy(true)
+    const seen = peer.paused ?? []
     action(peer.device)
       .then(() => {
         const now = service.status().peers.find((item) => item.device === peer.device)
-        if (now?.paused) toast(`${peer.name} apagou mais coisa nesse meio-tempo. Confira a lista de novo.`)
-        else if (now?.error) toast.error(now.error)
+        const outcome = pauseOutcome(seen, now ?? null)
+        if (outcome.kind === "error") toast.error(outcome.message)
+        else if (outcome.kind === "more") toast(`${peer.name} apagou mais coisa nesse meio-tempo (${outcome.added} a mais). Confira a lista de novo.`)
+        else if (outcome.kind === "still") toast(`A sincronização com ${peer.name} continua pausada. Tente de novo.`)
         else { toast(done); onDone?.() }
       })
       .catch((error: unknown) => toast.error(error))

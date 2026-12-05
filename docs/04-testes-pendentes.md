@@ -3091,6 +3091,15 @@ sozinho: no Android, os conflitos continuam virando cópia como antes.
 - [ ] Os aparelhos que estavam pareados na 1.10.1 continuam pareados depois de atualizar e a primeira rodada não cria
   cópias novas.
 
+## 1.11.1 — pausa da exclusão em massa
+
+- [ ] No celular, com a sincronização pausada por exclusão em massa vinda do PC, tocar **Mandar para a lixeira**: os
+  arquivos da lista vão para a `.trash` e o aviso some. Se o PC não responder, aparece o erro da rodada (por exemplo
+  “JOAONOTE não respondeu…”), não “apagou mais coisa”, e a lista continua para tentar de novo.
+- [ ] O mesmo com **Manter os arquivos**: o aviso some e, na rodada seguinte, os arquivos voltam ao PC.
+- [ ] Tocar um dos dois enquanto uma rodada automática está andando: o botão espera essa rodada e a que leva a sua
+  escolha, e só então avisa o resultado.
+
 ## 1.11.1 — backup com imagens e anexos
 
 - [ ] Configurações › Backups no computador: ligar **Incluir imagens e anexos**, tocar **Fazer agora** e abrir o ZIP
