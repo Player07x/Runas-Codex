@@ -22,6 +22,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.Properties;
 import java.util.TimeZone;
+import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -397,7 +398,7 @@ final class DocumentVaultStore implements VaultFs {
         if (optional(".obsidian/app.json", true) == null) write(".obsidian/app.json", "{\n  \"newLinkFormat\": \"shortest\",\n  \"useMarkdownLinks\": false,\n  \"alwaysUpdateLinks\": true\n}\n".getBytes(StandardCharsets.UTF_8), null, true);
     }
 
-    public synchronized VaultStore.Backup backup(File folder, int keep) throws IOException {
+    public synchronized VaultStore.Backup backup(File folder, int keep, boolean attachments) throws IOException {
         if (!folder.isDirectory() && !folder.mkdirs()) throw new VaultError("Não deu para criar a pasta de backups.");
         SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd'T'HH-mm-ss-SSS'Z'", Locale.ROOT);
         format.setTimeZone(TimeZone.getTimeZone("UTC"));
@@ -410,7 +411,9 @@ final class DocumentVaultStore implements VaultFs {
                 for (Entry e : list("", true)) {
                     boolean hidden = Arrays.stream(e.path.split("/")).anyMatch(p -> p.startsWith("."));
                     boolean config = e.path.startsWith(".obsidian/") && e.path.endsWith(".json") && !e.path.contains("workspace");
-                    if ((!hidden && e.path.toLowerCase(Locale.ROOT).matches(".*\\.(md|canvas|base)$")) || config) {
+                    boolean text = e.path.toLowerCase(Locale.ROOT).matches(".*\\.(md|canvas|base)$");
+                    if ((!hidden && (text || attachments)) || config) {
+                        out.setLevel(text || e.path.endsWith(".json") ? Deflater.DEFAULT_COMPRESSION : Deflater.NO_COMPRESSION);
                         out.putNextEntry(new ZipEntry(e.path));
                         try (InputStream in = tree.read(find(e.path, false))) {
                             byte[] buffer = new byte[64 * 1024]; int n;

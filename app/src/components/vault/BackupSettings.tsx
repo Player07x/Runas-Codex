@@ -22,6 +22,9 @@ export function BackupSettings() {
   const [keep, setKeep] = useState("")
   const [busy, setBusy] = useState(false)
   const scheduled = Boolean(platform.backupSchedule && platform.setBackupSchedule)
+  // 1.11.1: no desktop a opção mora na agenda; no celular, à parte.
+  const [phoneAttachments, setPhoneAttachments] = useState<boolean | null>(null)
+  const attachments = scheduled ? (schedule?.attachments ?? null) : phoneAttachments
 
   useEffect(() => {
     if (vault.info) platform.listBackups().then(setBackups, () => setBackups([]))
@@ -29,6 +32,13 @@ export function BackupSettings() {
   useEffect(() => {
     platform.backupSchedule?.().then((value) => { setSchedule(value); setKeep(String(value.keep)) }, () => setSchedule(null))
   }, [platform, vault.info])
+  useEffect(() => {
+    if (!scheduled) platform.backupAttachments?.().then(setPhoneAttachments, () => setPhoneAttachments(null))
+  }, [platform, scheduled])
+  const toggleAttachments = (on: boolean) => {
+    if (scheduled) change({ attachments: on })
+    else platform.setBackupAttachments?.(on).then(setPhoneAttachments, (error: unknown) => toast.error(error))
+  }
 
   const change = (patch: Partial<BackupSchedule>) => {
     platform.setBackupSchedule?.(patch).then(
@@ -109,10 +119,19 @@ export function BackupSettings() {
           </div>
         </div>
       )}
+      {attachments !== null && (
+        <label className="setting-row check">
+          <div>
+            <span className="small" style={{ fontWeight: 650 }}>Incluir imagens e anexos</span>
+            <span className="tiny faint">Imagens, PDFs, áudio e os outros arquivos do cofre também entram. O backup fica bem maior (do tamanho do cofre), então confira o espaço livre.</span>
+          </div>
+          <input type="checkbox" checked={attachments} onChange={(event) => toggleAttachments(event.target.checked)} aria-label="Incluir imagens e anexos no backup" />
+        </label>
+      )}
       <div className="setting-row">
         <div>
-          <span className="small" style={{ fontWeight: 650 }}>Backup do texto das notas</span>
-          <span className="tiny faint">Só o texto das notas, fora do cofre. {backups.length ? `${backups.length} de até ${limit} guardados.` : "Nenhum ainda."}</span>
+          <span className="small" style={{ fontWeight: 650 }}>{attachments ? "Backup das notas e dos anexos" : "Backup do texto das notas"}</span>
+          <span className="tiny faint">{attachments ? "As notas, as imagens e os outros anexos, fora do cofre." : "Só o texto das notas, fora do cofre: imagens e outros anexos não entram."} {backups.length ? `${backups.length} de até ${limit} guardados.` : "Nenhum ainda."}</span>
         </div>
         <div className="row" style={{ gap: 6 }}>
           <button className="btn sm" onClick={backupNow} disabled={!vault.info || busy}>

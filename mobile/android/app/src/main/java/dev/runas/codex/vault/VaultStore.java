@@ -26,6 +26,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TimeZone;
 import java.util.regex.Pattern;
+import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -499,28 +500,40 @@ public final class VaultStore implements VaultFs {
         }
     }
 
-    /** Zip das notas (.md, .canvas, .base) e das configurações .json do .obsidian; guarda os `keep` mais recentes. */
-    public Backup backup(File folder, int keep) throws IOException {
+    /**
+     * Zip das notas (.md, .canvas, .base) e das configurações .json do .obsidian; com `attachments` (1.11.1), também os
+     * anexos fora das pastas ocultas, guardados sem compressão. Escreve num .tmp e troca no fim; guarda os `keep` mais
+     * recentes.
+     */
+    public Backup backup(File folder, int keep, boolean attachments) throws IOException {
         if (!folder.isDirectory() && !folder.mkdirs()) throw new VaultError("Não deu para criar a pasta de backups.");
         SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd'T'HH-mm-ss-SSS'Z'", Locale.ROOT);
         format.setTimeZone(TimeZone.getTimeZone("UTC"));
         long createdAt = System.currentTimeMillis();
         String id = format.format(new Date(createdAt));
-        File zip = new File(folder, id + ".zip");
+        File zip = new File(folder, id + ".zip"), temp = new File(folder, id + ".tmp");
         int files = 0;
-        try (ZipOutputStream out = new ZipOutputStream(new FileOutputStream(zip))) {
-            for (Entry e : list("", true)) {
-                boolean hidden = false;
-                for (String part : e.path.split("/")) if (part.startsWith(".")) hidden = true;
-                boolean obsidianConfig = e.path.startsWith(".obsidian/") && e.path.endsWith(".json") && !e.path.contains("workspace");
-                if ((!hidden && BACKUP_TEXT.matcher(e.path).find()) || obsidianConfig) {
-                    out.putNextEntry(new ZipEntry(e.path));
-                    out.write(readAll(join(Arrays.asList(e.path.split("/")))));
-                    out.closeEntry();
-                    files++;
+        try {
+            try (ZipOutputStream out = new ZipOutputStream(new FileOutputStream(temp))) {
+                for (Entry e : list("", true)) {
+                    boolean hidden = false;
+                    for (String part : e.path.split("/")) if (part.startsWith(".")) hidden = true;
+                    boolean obsidianConfig = e.path.startsWith(".obsidian/") && e.path.endsWith(".json") && !e.path.contains("workspace");
+                    boolean text = BACKUP_TEXT.matcher(e.path).find();
+                    if ((!hidden && (text || attachments)) || obsidianConfig) {
+                        out.setLevel(text || e.path.endsWith(".json") ? Deflater.DEFAULT_COMPRESSION : Deflater.NO_COMPRESSION);
+                        out.putNextEntry(new ZipEntry(e.path));
+                        try (InputStream in = new FileInputStream(join(Arrays.asList(e.path.split("/"))))) {
+                            byte[] buffer = new byte[64 * 1024]; int n;
+                            while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+                        }
+                        out.closeEntry();
+                        files++;
+                    }
                 }
             }
-        }
+            if (!temp.renameTo(zip)) throw new VaultError("Não deu para concluir o backup.");
+        } finally { if (temp.exists()) temp.delete(); }
         List<Backup> all = listBackups(folder);
         for (int i = keep; i < all.size(); i++) new File(folder, all.get(i).id + ".zip").delete();
         return new Backup(id, createdAt, files, zip.length());

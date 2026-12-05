@@ -3090,3 +3090,13 @@ sozinho: no Android, os conflitos continuam virando cópia como antes.
   “1.11.0 — conflitos que se resolvem sozinhos” acima, com os aparelhos pareados já na 1.11.0.
 - [ ] Os aparelhos que estavam pareados na 1.10.1 continuam pareados depois de atualizar e a primeira rodada não cria
   cópias novas.
+
+## 1.11.1 — backup com imagens e anexos
+
+- [ ] Configurações › Backups no computador: ligar **Incluir imagens e anexos**, tocar **Fazer agora** e abrir o ZIP
+  mais novo em **Abrir pasta**: estão as notas e as imagens de `Anexos/` (abrem iguais), e nada de `.trash`. O título
+  da linha muda para “Backup das notas e dos anexos”.
+- [ ] Reiniciar o app: a opção continua ligada e o backup agendado também leva os anexos.
+- [ ] No celular: a mesma caixa aparece em Configurações › Backups; ligada, **Fazer agora** gera um ZIP maior (o
+  aviso diz onde ele fica). Num cofre grande (centenas de MB), o app continua respondendo enquanto o backup sai.
+- [ ] Desligar a caixa: o próximo backup volta a ter só o texto.

@@ -269,13 +269,25 @@ public class DocumentVaultStoreTest {
         documents.file(".obsidian/app.json", "{}"); documents.file(".obsidian/workspace.json", "{}");
         documents.file(".trash/velha.md", "x"); documents.file("Anexos/foto.png", "binário");
         File folder = temp.newFolder("backups");
-        VaultStore.Backup backup = store.backup(folder, 15);
+        VaultStore.Backup backup = store.backup(folder, 15, false);
         assertEquals(3, backup.files);
         List<String> names = new ArrayList<>();
         try (ZipInputStream zip = new ZipInputStream(new FileInputStream(new File(folder, backup.id + ".zip")))) {
             for (ZipEntry e = zip.getNextEntry(); e != null; e = zip.getNextEntry()) names.add(e.getName());
         }
         assertEquals(Arrays.asList(".obsidian/app.json", "Notas/a.md", "Quadro.canvas"), names);
+    }
+
+    @Test public void backupComAnexosLevaAsImagensPeloSaf() throws IOException {
+        documents.file("Notas/a.md", "a"); documents.file("Anexos/foto.png", "binário"); documents.file(".trash/velha.md", "x");
+        File folder = temp.newFolder("backups");
+        VaultStore.Backup backup = store.backup(folder, 15, true);
+        assertEquals(2, backup.files);
+        List<String> names = new ArrayList<>();
+        try (ZipInputStream zip = new ZipInputStream(new FileInputStream(new File(folder, backup.id + ".zip")))) {
+            for (ZipEntry e = zip.getNextEntry(); e != null; e = zip.getNextEntry()) names.add(e.getName());
+        }
+        assertEquals(Arrays.asList("Anexos/foto.png", "Notas/a.md"), names);
     }
 
     private static final class PowerLoss extends Error {}

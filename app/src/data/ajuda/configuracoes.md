@@ -10,7 +10,7 @@ Mantém o mesmo cofre no computador e no celular, direto pela rede local ou pela
 
 ### Backups
 
-No computador, **Backup automático todo dia** faz uma cópia local do texto das notas no **Horário** escolhido (03:00 no começo), com o app aberto ou na bandeja, e **Quantos guardar** define quantas ficam (de 1 a 100; o mais antigo sai). Além disso, sai uma cópia antes da primeira gravação de cada dia, também no celular. **Fazer agora** cria uma cópia imediata, **Abrir pasta** mostra onde elas estão no desktop e a lista mostra as cinco mais recentes. Para levar anexos, mesas e quadros, use **Importar e exportar**: o backup contém apenas texto.
+No computador, **Backup automático todo dia** faz uma cópia local do texto das notas no **Horário** escolhido (03:00 no começo), com o app aberto ou na bandeja, e **Quantos guardar** define quantas ficam (de 1 a 100; o mais antigo sai). Além disso, sai uma cópia antes da primeira gravação de cada dia, também no celular. **Fazer agora** cria uma cópia imediata, **Abrir pasta** mostra onde elas estão no desktop e a lista mostra as cinco mais recentes. **Incluir imagens e anexos** faz o backup levar também imagens, PDFs, áudio e os outros arquivos do cofre (desligado no começo, porque o backup fica do tamanho do cofre). Para levar mesas e quadros, use **Importar e exportar**.
 
 ### Obsidian e anexos
 
