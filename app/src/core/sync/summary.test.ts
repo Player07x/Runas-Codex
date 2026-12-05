@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { PeerStatus, SyncStatus } from "./service"
-import { deletionFolder, pauseText, syncAt, syncSummary, syncWhen } from "./summary"
+import { deletionFolder, pauseOutcome, pauseText, syncAt, syncSummary, syncWhen } from "./summary"
 import type { DeviceId } from "./types"
 
 // Horas locais: o texto sai no fuso de quem usa, então o teste monta as datas no fuso da máquina.
@@ -111,5 +111,19 @@ describe("linha de estado da sincronização (U128)", () => {
     expect(deletionFolder(["a.md", "Notas/b.md"])).toBeNull()
     expect(pauseText(paths)).toBe("Ela mandaria 63 arquivos para a lixeira, quase todos de Wikis/Reinos. Pode ter sido de propósito, ou uma pasta apagada por engano no outro aparelho.")
     expect(pauseText(["Notas/a.md"])).toBe("Ela mandaria 1 arquivo para a lixeira. Pode ter sido de propósito, ou uma pasta apagada por engano no outro aparelho.")
+  })
+})
+
+describe("o que dizer depois de responder à pausa (1.11.1)", () => {
+  const seen = ["Notas/a.md", "Notas/b.md"]
+  it("sem pausa nem erro: deu certo", () => {
+    expect(pauseOutcome(seen, { paused: null, error: null })).toEqual({ kind: "done" })
+  })
+  it("o erro da rodada vem antes da lista antiga, que continua guardada", () => {
+    expect(pauseOutcome(seen, { paused: seen, error: "Notebook não respondeu." })).toEqual({ kind: "error", message: "Notebook não respondeu." })
+  })
+  it("“apagou mais coisa” só quando a lista nova traz caminho que a pessoa não viu", () => {
+    expect(pauseOutcome(seen, { paused: [...seen, "Notas/c.md"], error: null })).toEqual({ kind: "more", added: 1 })
+    expect(pauseOutcome(seen, { paused: ["Notas/b.md"], error: null })).toEqual({ kind: "still" })
   })
 })
