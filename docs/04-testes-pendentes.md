@@ -3081,3 +3081,12 @@ sozinho: no Android, os conflitos continuam virando cópia como antes.
   última versão que os dois aparelhos tinham).
 - [ ] As bases ficam fora do cofre, junto com o índice da sincronização (`sincronizacao/cofres/…/base-00.json` …
   `base-3f.json` na pasta de dados do app): nada novo aparece no cofre nem no Obsidian.
+
+## Versão 1.11.0
+
+- [ ] Atualizar da 1.10.1 para a 1.11.0 no desktop (Linux e Windows) e no Android, pelo aviso da barra lateral ou por
+  **Verificar atualizações**; Configurações mostra 1.11.0 depois de reiniciar.
+- [ ] Na 1.11.0 instalada, conferir as seções “1.11.0 — sincronização mais leve”, “1.11.0 — conflitos em lote” e
+  “1.11.0 — conflitos que se resolvem sozinhos” acima, com os aparelhos pareados já na 1.11.0.
+- [ ] Os aparelhos que estavam pareados na 1.10.1 continuam pareados depois de atualizar e a primeira rodada não cria
+  cópias novas.

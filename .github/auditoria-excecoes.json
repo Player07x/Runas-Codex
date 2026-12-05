@@ -131,5 +131,12 @@
     "motivo": "node-tar: pacote .tar malicioso escapa da pasta de extração (symlinks, cabeçalhos PAX) ou trava a extração. A correção só existe na linha 8 (8.0.2, 28/11/2026), que completa as duas semanas da regra 8 em 12/12; nenhum pai pede a linha 8 ainda (electron-builder 26.18, @capacitor/cli 9 e node-gyp 13 seguem em ^7), então será um override de major, a conferir no build do desktop e do Android. Só entra nas ferramentas de build, que extraem pacotes do registro npm e os cabeçalhos do Node; não vai no app instalado (npm ls tar --omit=dev não acha nada).",
     "registrada": "2026-12-03",
     "revisarAte": "2026-12-14"
+  },
+  {
+    "aviso": "GHSA-9239-v992-p74f",
+    "pacote": "tar 7.5.22 (corrigido em 8.0.0)",
+    "motivo": "node-tar: um .tar malicioso consome memória sem limite e passa por cima do maxDecompressionRatio (negação de serviço). Aviso publicado em 05/12/2026 (UTC); a correção só existe na linha 8 (8.0.0, 28/11/2026), que completa as duas semanas da regra 8 em 12/12, junto com as outras exceções do tar. Só entra nas ferramentas de build, que extraem pacotes do registro npm e os cabeçalhos do Node; não vai no app instalado (npm ls tar --omit=dev não acha nada).",
+    "registrada": "2026-12-04",
+    "revisarAte": "2026-12-14"
   }
 ]
