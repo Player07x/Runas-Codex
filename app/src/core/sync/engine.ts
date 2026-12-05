@@ -1,8 +1,12 @@
-import { keepDeletions, massDeletion, planPull, type NextRecord, type SyncAction } from "./plan"
+import { mergeThreeWay, normalizeForCompare } from "../sync-conflict-batch"
+import { Sha256 } from "../transfer/sha256"
+import { commonBase, isNotePath, type BaseStore } from "./bases"
+import { keepDeletions, massDeletion, planPull, type NextRecord, type SyncAction, type SyncStep } from "./plan"
 import { latestRecords, previewPull, type SyncPreview } from "./preview"
 import { createIndex, deserializeIndex, inScope, parseWireRecord, recordsSince, scanIndex, serializeIndex, type ScanResult } from "./sync-index"
 import type { SyncScanEntry } from "./scan-log"
-import type { DeviceId, FileStat, SyncFile, SyncIndex, SyncProblem, SyncRecord, WireRecord } from "./types"
+import type { DeviceId, FileStat, SyncFile, SyncIndex, SyncProblem, SyncRecord, VersionVector, WireRecord } from "./types"
+import { bumpVersion, sameVersion } from "./version"
 
 /**
  * O cofre deste aparelho, visto pela sincronização. Desktop e Android implementam na casca (PRs C e D): o SHA-256 e os
@@ -27,6 +31,10 @@ export interface SyncVault {
   trash(path: string, expected: FileStat): Promise<void>
   /** Baixa `source` do par direto para a lixeira do cofre (versão que perdeu um conflito nos dados das mesas). */
   keep(peer: DeviceId, source: WireRecord): Promise<void>
+  /** Opcional (1.11, C4): o texto de notas deste cofre; um caminho que não deu para ler fica de fora. */
+  readTexts?(paths: string[]): Promise<Record<string, string>>
+  /** Opcional (1.11, C4): grava o texto de uma nota juntada, se ela ainda está como `expected`. */
+  writeText?(path: string, text: string, expected: FileStat): Promise<FileStat>
 }
 
 /** Uma página de registros: `seq` é até onde ela vai; `more`, se há outra depois. */
@@ -54,10 +62,15 @@ export interface EngineOptions {
   onScan?: (scan: SyncScanEntry) => void
   /** Cada vez que o índice é gravado. */
   onSave?: () => void
+  /**
+   * 1.11 (C4): a base de cada nota, para juntar sozinho as mudanças que não se sobrepõem. Sem ela (ou sem
+   * `readTexts`/`writeText` no cofre), todo conflito vira cópia, como antes.
+   */
+  bases?: BaseStore
 }
 
 /** Contadores deste motor desde que abriu (roteiros de desempenho). */
-export interface EngineMetrics { fullScans: number; pathScans: number; saves: number; hashed: number; scanMs: number }
+export interface EngineMetrics { fullScans: number; pathScans: number; saves: number; hashed: number; scanMs: number; merged: number }
 
 export type PullResult =
   /** `postponed`: os caminhos que ficaram para depois (mesa aberta), para a tela dizer qual mesa espera. */
@@ -90,13 +103,15 @@ export class SyncEngine {
   private readonly paths = new Set<string>()
   /** O índice na memória mudou e ainda não foi gravado (D2: grava no fim da rodada, não a cada varredura). */
   private unsaved = false
+  /** Bases das notas enviadas sendo guardadas em segundo plano (1.11, C4). */
+  private capturing: Promise<void> = Promise.resolve()
   private saving: Promise<void> = Promise.resolve()
   /** Varreduras e rodadas na fila ou rodando. */
   private pending = 0
   private queue: Promise<unknown> = Promise.resolve()
   private scanProblems: SyncProblem[] = []
   private pullProblems = new Map<string, SyncProblem>()
-  private readonly counters: EngineMetrics = { fullScans: 0, pathScans: 0, saves: 0, hashed: 0, scanMs: 0 }
+  private readonly counters: EngineMetrics = { fullScans: 0, pathScans: 0, saves: 0, hashed: 0, scanMs: 0, merged: 0 }
 
   private constructor(readonly device: DeviceId, private readonly vault: SyncVault, private readonly store: SyncStore, private options: EngineOptions, index: SyncIndex) {
     this.index = index
@@ -168,7 +183,35 @@ export class SyncEngine {
     // fechar sem gravar repetiria números de sequência que ele já pulou.
     await this.flush()
     const from = index === this.index.id ? since : 0
-    return { index: this.index.id, ...recordsSince(this.index, from, this.options.includeWorlds, limit) }
+    const batch = { index: this.index.id, ...recordsSince(this.index, from, this.options.includeWorlds, limit) }
+    this.captureSent(batch.records)
+    return batch
+  }
+
+  /**
+   * 1.11 (C4): o texto das notas que vão para o par fica como base possível (com a versão), em segundo plano. Quem envia
+   * não tem outro momento para guardar: quando o conflito chega, a nota daqui já mudou. Só vale num conflito em que o
+   * vetor do par mostra que ele recebeu essa versão (`commonBase`).
+   */
+  private captureSent(records: readonly WireRecord[]): void {
+    const bases = this.options.bases, read = this.vault.readTexts?.bind(this.vault)
+    if (!bases || !read) return
+    const notes = records.filter(record => record.hash !== null && isNotePath(record.path) && this.index.records.get(record.path)?.stat)
+    if (!notes.length) return
+    this.capturing = this.capturing.then(async () => {
+      for (let i = 0; i < notes.length; i += 200) {
+        const fresh: WireRecord[] = []
+        for (const record of notes.slice(i, i + 200)) if (!(await bases.get(record.path)).some(entry => sameVersion(entry.version, record.version))) fresh.push(record)
+        if (!fresh.length) continue
+        const texts = await read(fresh.map(record => record.path))
+        for (const record of fresh) {
+          const text = texts[record.path]
+          // Só se o texto lido ainda é o que foi anunciado (a pessoa pode ter editado depois).
+          if (text !== undefined && new Sha256().update(new TextEncoder().encode(text)).hex() === record.hash) await bases.add(record.path, { version: record.version, text })
+        }
+      }
+      await bases.flush()
+    }).catch(() => undefined)
   }
 
   /** O par visto como `SyncPeer`, para o transporte em memória e os testes. */
@@ -256,6 +299,9 @@ export class SyncEngine {
       if (deletions && !(approved && deletions.every(path => approved.has(path)))) return { status: "paused", deletions }
     }
 
+    // A versão de cada nota daqui antes da rodada, para achar a base de um conflito depois (1.11, C4).
+    const before = new Map<string, VersionVector>()
+    for (const step of plan.steps) { const mine = this.index.records.get(step.path); if (mine && isNotePath(step.path)) before.set(step.path, mine.version) }
     let stop = Infinity, applied = 0
     const failed: { path: string; error: string }[] = []
     for (const item of plan.deferred) stop = Math.min(stop, item.seq)
@@ -268,12 +314,83 @@ export class SyncEngine {
         stop = Math.min(stop, step.seq)
       }
     }
+    await this.reconcileNotes(plan.steps, new Set(failed.map(item => item.path)), latestRecords(incoming), before)
     // O que falhou ou ficou para depois volta na próxima rodada; o resto não é pedido de novo.
     this.index.peers.set(peer.device, { index: indexId!, seq: stop === Infinity ? since : Math.max(0, stop - 1) })
     for (const problem of plan.problems) this.pullProblems.set(problem.path, problem)
     for (const step of plan.steps) if (!failed.some(item => item.path === step.path)) this.pullProblems.delete(step.path)
     await this.save()
     return { status: "done", applied, deferred: plan.deferred.length, failed, problems: plan.problems, postponed: plan.deferred.map(item => item.path) }
+  }
+
+  /**
+   * 1.11 (C4), depois de aplicar a rodada: (1) num conflito de nota, se as duas versões só diferem no fim de linha ou
+   * em espaços (basta o cofre ler texto), ou se a mesclagem de três vias com a base junta tudo sem sobreposição, a nota
+   * fica com o resultado e a cópia vai para a lixeira (a versão nova contém as duas e volta ao par na rodada seguinte);
+   * (2) as notas que ficaram iguais às do par ganham base nova. Qualquer falha aqui deixa a cópia de conflito, como antes.
+   */
+  private async reconcileNotes(steps: readonly SyncStep[], failed: ReadonlySet<string>, incoming: readonly WireRecord[], before: ReadonlyMap<string, VersionVector>): Promise<void> {
+    const bases = this.options.bases, read = this.vault.readTexts?.bind(this.vault)
+    if (!read) return
+    await this.capturing
+    const remote = new Map(incoming.map(record => [record.path, record]))
+    const conflicts = new Set<string>()
+    for (const step of steps) {
+      if (failed.has(step.path) || !isNotePath(step.path)) continue
+      const copy = step.actions.find((action): action is Extract<SyncAction, { target: string }> => (action.kind === "download" || action.kind === "copy") && action.target !== step.path)
+      if (!copy) continue
+      conflicts.add(step.path)
+      const sides: [VersionVector, VersionVector] | null = before.has(step.path) && remote.has(step.path) ? [before.get(step.path)!, remote.get(step.path)!.version] : null
+      try { await this.mergeConflict(step.path, copy.target, sides, bases, read) } catch { /* fica a cópia */ }
+    }
+    if (!bases) return
+    // Base nova: as notas que chegaram e ficaram iguais às deste aparelho (inclusive as que já eram iguais).
+    const agreed: SyncRecord[] = []
+    for (const theirs of incoming) {
+      if (conflicts.has(theirs.path) || failed.has(theirs.path) || !isNotePath(theirs.path)) continue
+      const mine = this.index.records.get(theirs.path)
+      if (theirs.hash === null && mine?.hash === null) await bases.delete(theirs.path)
+      else if (theirs.hash && mine?.hash === theirs.hash && mine.stat) agreed.push(mine)
+    }
+    for (let i = 0; i < agreed.length; i += 200) {
+      const fresh: SyncRecord[] = []
+      for (const mine of agreed.slice(i, i + 200)) if (!(await bases.get(mine.path)).some(entry => sameVersion(entry.version, mine.version))) fresh.push(mine)
+      if (!fresh.length) continue
+      const texts = await read(fresh.map(mine => mine.path)).catch(() => ({} as Record<string, string>))
+      for (const mine of fresh) { const text = texts[mine.path]; if (text !== undefined) await bases.add(mine.path, { version: mine.version, text }) }
+    }
+    await bases.flush().catch(() => undefined) // sem base gravada, a nota só não se junta sozinha da próxima vez
+  }
+
+  private async mergeConflict(path: string, copyPath: string, sides: [VersionVector, VersionVector] | null, bases: BaseStore | undefined, read: (paths: string[]) => Promise<Record<string, string>>): Promise<void> {
+    const current = this.index.records.get(path), copy = this.index.records.get(copyPath)
+    if (!current?.stat || current.hash === null || !copy?.stat || copy.hash === null) return
+    const texts = await read([path, copyPath])
+    const kept = texts[path], other = texts[copyPath]
+    if (kept === undefined || other === undefined) return
+    let result: string | undefined
+    if (normalizeForCompare(kept) === normalizeForCompare(other)) result = kept
+    else {
+      const base = bases && sides ? commonBase(await bases.get(path), ...sides) : undefined
+      const merged = base ? mergeThreeWay(base.text, kept, other) : null
+      if (merged?.clean) result = merged.text
+    }
+    if (result === undefined) return
+    let version = current.version
+    if (result !== kept) {
+      if (!this.vault.writeText) return
+      const stat = await this.vault.writeText(path, result, current.stat)
+      const hash = (await this.hash([path]))[path]
+      if (!hash) throw new Error(`Não deu para ler “${path}” depois de juntar.`)
+      version = bumpVersion(current.version, this.device)
+      this.put({ path, hash, size: stat.size, mtime: stat.mtime, version, origin: this.device }, stat)
+    }
+    await this.vault.trash(copyPath, copy.stat)
+    const now = this.now()
+    this.put({ path: copyPath, hash: null, size: 0, mtime: now, version: bumpVersion(copy.version, this.device), origin: this.device, deletedAt: now }, null)
+    await bases?.add(path, { version, text: result })
+    this.counters.merged++
+    this.unsaved = true
   }
 
   private put(next: NextRecord, stat: FileStat | null): void {

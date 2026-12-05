@@ -42,6 +42,10 @@ export interface ShellVault {
   trash(path: string, expected: FileStat): Promise<void>
   /** Baixa direto para a `.trash` do cofre (versão que perdeu um conflito nos dados das mesas). */
   keep(file: RemoteFile): Promise<void>
+  /** Opcional (1.11, C4): o texto (UTF-8) de notas; o que não deu para ler fica de fora. */
+  readTexts?(paths: string[]): Promise<Record<string, string>>
+  /** Opcional (1.11, C4): grava o texto de uma nota juntada, se ela ainda está como `expected`. Avisa a interface. */
+  writeText?(path: string, text: string, expected: FileStat): Promise<FileStat>
 }
 
 /** Quem guarda: `vault` é do cofre aberto neste aparelho (índice, pasta); `device`, do aparelho (pares). */

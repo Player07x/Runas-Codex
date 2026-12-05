@@ -4,11 +4,12 @@ import { addTypedAddress, MAX_MANUAL_ADDRESSES, parseDevices, parseFolder, remem
 import { SyncEngine, type EngineMetrics, type PullOptions, type SyncPeer, type SyncVault } from "./engine"
 import { commitmentOf, newNonce, newToken, PAIRING_TTL, pairedFolder, pairingCode, pairingLink, parseConfirm, parsePairStart, parsePairStartReply, parsePairState, parseReveal, systemRandom, type PairStartReply, type PairState, type RandomBytes } from "./pairing"
 import { syncPathStatus } from "./paths"
+import { stateBaseStore } from "./bases"
 import { recordSyncIndexSave, recordSyncScan } from "./scan-log"
 import { otherSynchronizer, type FirstSyncPreview } from "./preview"
 import { beaconMessage, errorCode, errorReply, parseBeacon, parseChanged, parseHello, parseRecordBatch, protocolProblem, routeOf, SYNC_PORT, SYNC_PROTOCOL, syncErrorMessage, SyncRemoteError, syncRequests, type Hello, type IncomingRequest, type SyncIdentity, type SyncReply, type SyncResponse } from "./protocol"
 import type { ProbeResult, RemoteFile, ShellVault, SyncShell, SyncTarget } from "./shell"
-import type { DeviceId, SyncProblem, WireRecord } from "./types"
+import type { DeviceId, FileStat, SyncProblem, WireRecord } from "./types"
 
 /**
  * A sincronização de um cofre neste aparelho (U125): junta o motor (engine.ts), o protocolo e o pareamento sobre a
@@ -142,6 +143,8 @@ export function engineVault(vault: ShellVault, remote: (peer: DeviceId, source: 
     copy: (from, to, hash, expectedFrom, expected) => vault.copy(from, to, hash, expectedFrom, expected),
     trash: (path, expected) => vault.trash(path, expected),
     keep: (peer, source) => vault.keep(remote(peer, source)),
+    ...(vault.readTexts ? { readTexts: (paths: string[]) => vault.readTexts!(paths) } : {}),
+    ...(vault.writeText ? { writeText: (path: string, text: string, expected: FileStat) => vault.writeText!(path, text, expected) } : {}),
   }
 }
 
@@ -192,7 +195,10 @@ export class SyncService {
       return service.remoteFile(peer, source)
     })
     const store = { load: () => shell.loadState("vault", "indice"), save: (text: string) => shell.saveState("vault", "indice", text) }
-    const engine = await SyncEngine.open(identity.device, vault, store, { includeWorlds: options.includeWorlds, busy: options.busy, now: options.now, onScan: recordSyncScan, onSave: recordSyncIndexSave })
+    const engine = await SyncEngine.open(identity.device, vault, store, {
+      includeWorlds: options.includeWorlds, busy: options.busy, now: options.now, onScan: recordSyncScan, onSave: recordSyncIndexSave,
+      bases: stateBaseStore(name => shell.loadState("vault", name), (name, text) => shell.saveState("vault", name, text)),
+    })
     service = new SyncService(shell, identity, engine, devices, folder, options)
     await service.start()
     return service
