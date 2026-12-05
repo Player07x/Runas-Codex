@@ -133,4 +133,7 @@ export interface SyncBridge {
   resolve?(name: string): Promise<string[]>
   /** 1.11 (D2): só os arquivos em cada caminho ou dentro dele. */
   listPaths?(session: number, paths: string[]): Promise<SyncFile[]>
+  /** 1.11 (C4): o texto de notas, para juntar conflitos e guardar a base. */
+  readTexts?(session: number, paths: string[]): Promise<Record<string, string>>
+  writeText?(session: number, path: string, text: string, expected: FileStat): Promise<FileStat>
 }

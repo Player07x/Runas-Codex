@@ -3064,3 +3064,20 @@ precisa de rede de verdade, de aparelhos físicos ou de olhos na tela.
   esperada e a outra está em `.trash`. Desfazer põe as duas de volta.
 - [ ] No celular Android (320–375 px): o bloco cabe sem rolar para os lados e os botões são fáceis de tocar.
 - [ ] Depois do lote, a sincronização manda as mudanças para o outro aparelho e não cria cópias novas.
+
+## 1.11.0 — conflitos que se resolvem sozinhos
+
+Faça num cofre de teste ou com backup, com o PC (desktop) e um segundo desktop pareados. O celular ainda não junta
+sozinho: no Android, os conflitos continuam virando cópia como antes.
+
+- [ ] Primeira sincronização de dois cofres que já tinham as mesmas notas, uma delas salva no Windows (CRLF) e a outra
+  no Linux (LF): nenhuma cópia `.sync-conflict-…` aparece por causa só do fim de linha.
+- [ ] Depois de uma rodada completa, desligar a rede de um dos dois. Editar o começo de uma nota num aparelho e o fim
+  da mesma nota no outro; religar e esperar a rodada: a nota fica com as duas edições nos dois aparelhos, sem cópia de
+  conflito (a cópia passageira vai para a `.trash`).
+- [ ] O mesmo, mas mudando a mesma linha dos dois lados: aparece a cópia de conflito, como na 1.10, e Configurações ›
+  Conflitos de sincronização mostra as duas versões.
+- [ ] Repetir a edição em trechos diferentes mais uma vez com a mesma nota: continua juntando (a base acompanha a
+  última versão que os dois aparelhos tinham).
+- [ ] As bases ficam fora do cofre, junto com o índice da sincronização (`sincronizacao/cofres/…/base-00.json` …
+  `base-3f.json` na pasta de dados do app): nada novo aparece no cofre nem no Obsidian.

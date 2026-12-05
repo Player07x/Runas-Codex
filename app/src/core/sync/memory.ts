@@ -124,6 +124,18 @@ export class MemorySyncVault implements ShellVault, MemoryFiles {
     this.trashed.push({ path: file.path, bytes: await this.fetchChecked(file) })
   }
 
+  async readTexts(paths: string[]): Promise<Record<string, string>> {
+    const result: Record<string, string> = {}
+    // Como a casca: o texto inteiro, com o BOM se houver (`ignoreBOM`).
+    for (const path of paths) { const file = this.files.get(path); if (file) result[path] = new TextDecoder("utf-8", { ignoreBOM: true }).decode(file.bytes) }
+    return result
+  }
+
+  async writeText(path: string, text: string, expected: FileStat): Promise<FileStat> {
+    this.check(path, expected)
+    return this.put(path, new TextEncoder().encode(text))
+  }
+
   async trash(path: string, expected: FileStat): Promise<void> {
     this.check(path, expected)
     this.trashed.push({ path, bytes: this.files.get(path)!.bytes })

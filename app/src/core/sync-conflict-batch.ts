@@ -322,3 +322,56 @@ export function matchTrashed(sent: readonly string[], before: Iterable<string>, 
   }
   return found
 }
+
+type Change = { start: number; end: number; lines: string[] }
+
+/** O que mudou de `base` para `other`: cada trecho trocado, pelas linhas da base que ele substitui. */
+function changesFrom(base: string[], other: string[]): Change[] {
+  const changes: Change[] = []
+  if (!base.length || !other.length) return base.length || other.length ? [{ start: 0, end: base.length, lines: other }] : []
+  // Linhas exatas: uma mudança só de espaços no fim (quebra de linha do Markdown) também conta.
+  const diff = lineDiff(base.join("\n"), other.join("\n"))
+  let i = 0, j = 0
+  let current: Change | null = null
+  for (const line of diff) {
+    if (line.kind === "same") { current = null; i++; j++; continue }
+    if (!current) changes.push(current = { start: i, end: i, lines: [] })
+    if (line.kind === "removed") current.end = ++i
+    else current.lines.push(other[j++]!)
+  }
+  return changes
+}
+
+const sameLines = (a: string[], b: string[]) => a.length === b.length && a.every((line, i) => line === b[i])
+const overlaps = (a: Change, b: Change) => (a.start < b.end && b.start < a.end) || (a.start === b.start && (a.start === a.end || b.start === b.end))
+
+/**
+ * Mesclagem de três vias (1.11, C4): `base` é como a nota estava quando os dois aparelhos se falaram pela última vez.
+ * O que cada lado mudou em lugares diferentes entra; a mesma mudança dos dois lados entra uma vez. Se os dois mudaram
+ * o mesmo trecho de jeitos diferentes, `clean` é falso (fica a cópia de conflito, como antes). O texto sai no formato
+ * de `ours` (BOM, fim de linha e linha final).
+ */
+export function mergeThreeWay(base: string, ours: string, theirs: string): { clean: true; text: string } | { clean: false } {
+  const b = parse(base).lines, o = parse(ours), t = parse(theirs)
+  const mine = changesFrom(b, o.lines), other = changesFrom(b, t.lines)
+  const all = [...mine.map(change => ({ change, side: 0 })), ...other.map(change => ({ change, side: 1 }))]
+    .sort((x, y) => x.change.start - y.change.start || x.change.end - y.change.end || x.side - y.side)
+  const lines: string[] = []
+  let at = 0
+  for (let k = 0; k < all.length; k++) {
+    const { change } = all[k]!
+    const next = all[k + 1]
+    if (next && overlaps(change, next.change)) {
+      // A mesma troca feita nos dois aparelhos não é conflito; qualquer outra sobreposição é.
+      if (change.start !== next.change.start || change.end !== next.change.end || !sameLines(change.lines, next.change.lines)) return { clean: false }
+      k++
+    }
+    if (change.start < at) return { clean: false }
+    lines.push(...b.slice(at, change.start), ...change.lines)
+    at = change.end
+  }
+  lines.push(...b.slice(at))
+  const { front } = splitFrontmatter(lines)
+  if (front && repeatedKeys(front)) return { clean: false }
+  return { clean: true, text: render(lines, o) }
+}

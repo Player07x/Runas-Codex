@@ -262,5 +262,8 @@ bridge.sync.probe = (address) => invoke(IPC.syncProbe, address)
 bridge.sync.resolve = (name) => invoke(IPC.syncResolve, name)
 // 1.11 (D2): a varredura só dos caminhos que o app gravou.
 bridge.sync.listPaths = (session, paths) => invoke(IPC.syncListPaths, session, paths)
+// 1.11 (C4): o texto das notas, para juntar conflitos com a base.
+bridge.sync.readTexts = (session, paths) => invoke(IPC.syncReadTexts, session, paths)
+bridge.sync.writeText = (session, path, text, expected) => invoke(IPC.syncWriteText, session, path, text, expected)
 
 contextBridge.exposeInMainWorld("runasCodex", bridge)

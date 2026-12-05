@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from "
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { cleanPartials, downloadVerified, hashSyncFiles, keepInTrash, listSyncFiles, publishSyncFile, stageLocalCopy, trashSyncFile, type FileResponse } from "../src/main/sync/files"
+import { cleanPartials, downloadVerified, hashSyncFiles, keepInTrash, listSyncFiles, publishSyncFile, readSyncTexts, stageLocalCopy, stageSyncText, trashSyncFile, type FileResponse } from "../src/main/sync/files"
 
 let root: string, partials: string
 beforeEach(async () => {
@@ -202,5 +202,26 @@ describe("lixeira do cofre", () => {
     expect(await keepInTrash(root, source, "s1.json")).toBe(".trash/s1.json")
     expect(await keepInTrash(root, source, "s1.json")).toBe(".trash/s1 1.json")
     expect(await readFile(join(root, ".trash/s1 1.json"), "utf8")).toBe("perdeu")
+  })
+})
+
+describe("texto das notas para juntar conflitos (1.11, C4)", () => {
+  it("lê só notas em UTF-8, com o BOM, e deixa de fora o resto", async () => {
+    await put("Notas/a.md", "\uFEFF# A\r\nlinha\r\n")
+    await put("mapa.canvas", "{}")
+    await mkdir(join(root, "Notas"), { recursive: true })
+    await writeFile(join(root, "Notas/binario.md"), Buffer.from([0xff, 0xfe, 0x00]))
+    const texts = await readSyncTexts(root, ["Notas/a.md", "mapa.canvas", "Notas/binario.md", "Notas/sumiu.md", "../fora.md"])
+    expect(texts).toEqual({ "Notas/a.md": "\uFEFF# A\r\nlinha\r\n" })
+  })
+
+  it("grava o texto juntado pela publicação segura, só se a nota ainda está como o motor viu", async () => {
+    const before = await put("Notas/a.md", "antes")
+    const staged = await stageSyncText(partials, "juntado ç")
+    expect(staged.size).toBe(Buffer.byteLength("juntado ç"))
+    await publishSyncFile(root, "Notas/a.md", staged.path, staged.size, before)
+    expect(await readFile(join(root, "Notas/a.md"), "utf8")).toBe("juntado ç")
+    const again = await stageSyncText(partials, "outra")
+    await expect(publishSyncFile(root, "Notas/a.md", again.path, again.size, before)).rejects.toThrow()
   })
 })

@@ -85,6 +85,9 @@ export const IPC = {
   syncResolve: "sync:resolve",
   /** 1.11 (D2): só os arquivos dos caminhos que o app gravou, sem listar o cofre inteiro. */
   syncListPaths: "sync:list-paths",
+  /** 1.11 (C4): ler e gravar o texto de notas, para juntar conflitos com a base. */
+  syncReadTexts: "sync:read-texts",
+  syncWriteText: "sync:write-text",
 } as const
 
 export type { RunasCodexBridge } from "../../../app/src/platform/bridge"

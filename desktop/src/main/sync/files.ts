@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto"
 import { createReadStream } from "node:fs"
-import { constants, copyFile, lstat, mkdir, open, readdir, realpath, rm, stat } from "node:fs/promises"
+import { constants, copyFile, lstat, mkdir, open, readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises"
 import { basename, extname, join } from "node:path"
 import { managedWorldPath } from "../../../../app/src/core/transfer/archive"
 import { syncPathStatus, WORLDS_PREFIX } from "../../../../app/src/core/sync/paths"
@@ -280,4 +280,32 @@ export async function cleanPartials(partials: string, now = Date.now(), maxAge =
     } catch { /* outro já apagou */ }
   }
   return removed
+}
+
+/** 1.11 (C4): o maior texto de nota que a sincronização lê para juntar. */
+export const MAX_NOTE_TEXT = 4 * 1024 * 1024
+
+/** 1.11 (C4): o texto das notas (`.md`, UTF-8 válido, com o BOM se houver); o que não deu para ler fica de fora. */
+export async function readSyncTexts(root: string, paths: string[]): Promise<Record<string, string>> {
+  const result: Record<string, string> = {}
+  const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })
+  for (const path of paths) {
+    if (!/\.md$/i.test(path)) continue
+    try {
+      const full = await locateSyncFile(root, path)
+      const info = await stat(full)
+      if (!info.isFile() || info.size > MAX_NOTE_TEXT) continue
+      result[path] = decoder.decode(await readFile(full))
+    } catch { /* sumiu, não deu para ler ou não é UTF-8 */ }
+  }
+  return result
+}
+
+/** 1.11 (C4): o texto juntado num arquivo fora do cofre, para publicar com `publishSyncFile`. */
+export async function stageSyncText(partials: string, text: string): Promise<{ path: string; size: number }> {
+  await mkdir(partials, { recursive: true })
+  const bytes = Buffer.from(text, "utf8")
+  const path = join(partials, `${createHash("sha256").update(bytes).digest("hex")}.${randomBytes(4).toString("hex")}.copia`)
+  await writeFile(path, bytes)
+  return { path, size: bytes.length }
 }
