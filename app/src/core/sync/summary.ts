@@ -84,7 +84,7 @@ export function pauseText(paths: readonly string[]): string {
   const count = paths.length === 1 ? "1 arquivo" : `${paths.length} arquivos`
   const where = deletionFolder(paths)
   const folder = where && paths.length > 1 ? `, ${where.all ? "todos" : "quase todos"} de ${where.folder}` : ""
-  return `Ela mandaria ${count} para a lixeira${folder}. Pode ter sido de propósito, ou uma pasta apagada por engano no outro aparelho.`
+  return `A sincronização mandaria ${count} para a lixeira${folder}. Pode ter sido de propósito, ou uma pasta apagada por engano no outro aparelho. O resto continua sincronizando; só essas exclusões esperam você.`
 }
 
 /**

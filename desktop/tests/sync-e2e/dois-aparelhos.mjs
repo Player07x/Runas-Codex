@@ -168,7 +168,7 @@ try {
   }
   const trashLote = () => notebook.js(`(async () => { const vault = e2e.vault(); for (const path of ${JSON.stringify(Object.keys(lote))}) await vault.trash(path); return true })()`)
   const pausedOnDesktop = async () => {
-    const peer = await desktop.until("pausa da exclusão em massa", `(() => { const p = e2e.status().peers[0]; return p.paused && p.paused.length === 60 && !p.syncing && document.body.innerText.includes("está pausada") && p })()`, 90_000)
+    const peer = await desktop.until("pausa da exclusão em massa", `(() => { const p = e2e.status().peers[0]; return p.paused && p.paused.length === 60 && !p.syncing && document.body.innerText.includes("apagou muita coisa de uma vez") && p })()`, 90_000)
     const kept = [...(await snapshot(roots.desktop, travels)).keys()].filter(path => path.startsWith(`${E}/Lote/`)).length
     return { paused: peer.paused.length, kept }
   }

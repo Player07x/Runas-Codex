@@ -66,7 +66,7 @@ Antes de começar, o app salva as notas abertas e faz um backup. As cópias e os
 
 ### Pausa para não apagar demais
 
-Se uma rodada fosse mandar muitos arquivos para a lixeira (mais de 50, ou pelo menos 10 que sejam mais de 10% do cofre), ela para e pergunta. **Ver a lista** mostra quais. **Mandar para a lixeira** aceita: eles vão para a lixeira do cofre (`.trash`), de onde ainda voltam. **Manter os arquivos** recusa: nada é apagado, e os arquivos voltam para o outro aparelho na rodada seguinte.
+Se uma rodada fosse mandar muitos arquivos para a lixeira (mais de 50, ou pelo menos 10 que sejam mais de 10% do cofre), essas exclusões esperam você decidir. O resto continua sincronizando normalmente: notas novas e editadas chegam enquanto isso. **Ver a lista** mostra quais. **Mandar para a lixeira** aceita: eles vão para a lixeira do cofre (`.trash`), de onde ainda voltam. **Manter os arquivos** recusa: nada é apagado, e os arquivos voltam para o outro aparelho na rodada seguinte.
 
 ### Mesa aberta
 
