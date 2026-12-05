@@ -3099,3 +3099,13 @@ sozinho: no Android, os conflitos continuam virando cópia como antes.
 - [ ] O mesmo com **Manter os arquivos**: o aviso some e, na rodada seguinte, os arquivos voltam ao PC.
 - [ ] Tocar um dos dois enquanto uma rodada automática está andando: o botão espera essa rodada e a que leva a sua
   escolha, e só então avisa o resultado.
+
+## 1.11.1 — a pausa segura só as exclusões
+
+- [ ] Com o PC e o celular pareados, apagar no PC mais de 50 arquivos de uma vez e, logo depois, editar outra nota no
+  PC: o celular mostra o aviso “JOAONOTE apagou muita coisa de uma vez” com a lista, e a nota editada chega ao celular
+  mesmo antes de você responder. Nada da lista sai do celular até a resposta.
+- [ ] Responder **Mandar para a lixeira**: os arquivos vão para a `.trash` do celular e, depois de uma volta, os dois
+  cofres têm os mesmos arquivos (dá para conferir com um ZIP de cada lado).
+- [ ] O celular que ficou para trás na 1.11.0 (pausa das 77 exclusões): depois de atualizar, as notas novas e
+  editadas no PC chegam ao celular já na primeira rodada, mesmo antes de responder à pausa.

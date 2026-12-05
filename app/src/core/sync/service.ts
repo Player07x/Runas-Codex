@@ -418,8 +418,8 @@ export class SyncService {
       this.rounds.set(id, target.address)
       const result = await this.engine.pull(this.remotePeer(target, device.name), { allowMassDeletion: options.allowMassDeletion, keep: options.keep })
       runtime.error = null
-      if (result.status === "paused") { runtime.paused = result.deletions; return }
-      runtime.paused = null
+      // 1.11.1: pausada, a rodada ainda trouxe tudo menos as exclusões da lista; elas esperam a pessoa.
+      runtime.paused = result.status === "paused" ? result.deletions : null
       runtime.last = { applied: result.applied, deferred: result.deferred, failed: result.failed, postponed: result.postponed }
       const current = this.devices.get(id)
       if (current) {

@@ -50,7 +50,7 @@ function PauseButtons({ peer, onDone }: { peer: PeerStatus; onDone?: () => void 
         const outcome = pauseOutcome(seen, now ?? null)
         if (outcome.kind === "error") toast.error(outcome.message)
         else if (outcome.kind === "more") toast(`${peer.name} apagou mais coisa nesse meio-tempo (${outcome.added} a mais). Confira a lista de novo.`)
-        else if (outcome.kind === "still") toast(`A sincronização com ${peer.name} continua pausada. Tente de novo.`)
+        else if (outcome.kind === "still") toast(`As exclusões de ${peer.name} continuam esperando. Tente de novo.`)
         else { toast(done); onDone?.() }
       })
       .catch((error: unknown) => toast.error(error))
@@ -82,7 +82,7 @@ export function SyncPauseNotice({ peer, inline = false }: { peer: PeerStatus; in
     <div className="sync-pause">
       <Notice
         tone="warn"
-        title={`A sincronização com ${peer.name} está pausada`}
+        title={`${peer.name} apagou muita coisa de uma vez`}
         actions={<>
           {!inline && <button className="btn sm" onClick={() => setListing(true)}>Ver a lista</button>}
           <PauseButtons peer={peer} />

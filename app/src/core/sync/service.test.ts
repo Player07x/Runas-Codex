@@ -346,6 +346,44 @@ describe("rodadas pela rede", () => {
     expect(phone.vault.files.size).toBe(0)
   })
 
+  it("o caso do João (1.11.1): pausa com edições dos dois lados; tudo menos as exclusões chega, e no fim os cofres ficam idênticos", async () => {
+    const { notebook, phone } = await trio()
+    for (let i = 0; i < 77; i++) notebook.vault.write(`Wikis/Cronos/Personagens/P${i}.sync-conflict-20261101-225522-93E6BCF.md`, `cópia ${i}`)
+    notebook.vault.write("Agenda/TCC.md", "- [ ] ler artigos")
+    notebook.vault.write("Wikis/Cronos/Cronos.md", "# Cronos")
+    await pair(notebook, phone)
+    await phone.service.firstSync(NOTEBOOK)
+    await notebook.service.firstSync(PHONE)
+    await settle(notebook, phone)
+    expect(phone.vault.snapshot()).toEqual(notebook.vault.snapshot())
+    // No notebook: resolve as cópias em lote (77 para a lixeira), marca a tarefa e escreve 40 notas novas.
+    for (let i = 0; i < 77; i++) notebook.vault.remove(`Wikis/Cronos/Personagens/P${i}.sync-conflict-20261101-225522-93E6BCF.md`)
+    notebook.vault.write("Agenda/TCC.md", "- [x] ler artigos ✅ 2026-11-10")
+    for (let i = 0; i < 40; i++) notebook.vault.write(`Wikis/Cronos/Locais/L${i}.md`, `local ${i}`)
+    // No celular, ao mesmo tempo: uma nota nova e a mesma nota editada (conflito de verdade).
+    phone.vault.write("Notas/ideia no ônibus.md", "do celular")
+    phone.vault.write("Wikis/Cronos/Cronos.md", "# Cronos\n\nescrito no celular")
+    notebook.vault.write("Wikis/Cronos/Cronos.md", "# Cronos\n\nescrito no notebook")
+    await settle(notebook, phone)
+    const paused = peerOf(phone, NOTEBOOK)?.paused
+    expect(paused).toHaveLength(77)
+    // Enquanto a pausa espera, o resto já chegou ao celular e a nota do celular já está no notebook.
+    expect(phone.vault.text("Agenda/TCC.md")).toBe("- [x] ler artigos ✅ 2026-11-10")
+    expect(phone.vault.text("Wikis/Cronos/Locais/L39.md")).toBe("local 39")
+    expect(notebook.vault.text("Notas/ideia no ônibus.md")).toBe("do celular")
+    // A pessoa manda para a lixeira; depois de umas voltas, os dois cofres ficam idênticos (o conflito vira uma cópia nos dois).
+    await phone.service.allowDeletions(NOTEBOOK)
+    await phone.service.syncNow()
+    await notebook.service.syncNow()
+    await settle(notebook, phone)
+    expect(peerOf(phone, NOTEBOOK)?.paused).toBeNull()
+    expect(phone.vault.trashed).toHaveLength(77)
+    expect(phone.vault.snapshot()).toEqual(notebook.vault.snapshot())
+    const cronos = Object.keys(phone.vault.snapshot()).filter(path => path.startsWith("Wikis/Cronos/Cronos"))
+    expect(cronos).toHaveLength(2)
+    expect(cronos.map(path => phone.vault.text(path)).sort()).toEqual(["# Cronos\n\nescrito no celular", "# Cronos\n\nescrito no notebook"])
+  })
+
   it("“Manter os arquivos”: nada vai para a lixeira aqui e, na rodada seguinte, os arquivos voltam para o par", async () => {
     const { notebook, phone } = await trio()
     for (let i = 0; i < 60; i++) notebook.vault.write(`Wikis/Reinos/Reino ${i}.md`, `reino ${i}`)

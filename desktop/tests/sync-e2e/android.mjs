@@ -173,6 +173,28 @@ try {
   check("nada some: o que o Android apagou está na .trash do desktop, e o que o desktop apagou, na do Android", desktopTrash.includes(sha256(androidOnly[`${dir}/Apagar no celular.md`])) && androidTrash.includes(sha256(desktopOnly[`${dir}/Apagar no desktop.md`])), { desktopTrash: desktopTrash.length, androidTrash: androidTrash.length })
   mark("rodada sozinha")
 
+  // ---------- 1.11.1: exclusão em massa no desktop. No Android só as exclusões esperam; o resto chega, e depois da
+  // resposta (“Mandar para a lixeira”) os dois cofres ficam iguais (o caso do João: o celular ficava para trás) ----------
+  const mass = `${dir}/Em massa`
+  await mkdir(join(root, mass), { recursive: true })
+  for (let i = 0; i < 60; i++) await writeFile(join(root, mass, `Cópia ${i}.md`), text("desktop", `Cópia ${i}`))
+  diff = await settle("as 60 notas novas do desktop chegam ao Android")
+  check("exclusão em massa: as 60 notas chegaram antes", diff.length === 0, diff.slice(0, 20))
+  const during = text("desktop", "Editar no desktop") + "\nMarcada no desktop durante a pausa.\n"
+  for (let i = 0; i < 60; i++) await rm(join(root, mass, `Cópia ${i}.md`))
+  await writeFile(join(root, dir, "Editar no desktop.md"), during)
+  const pausedNow = `(() => { const peer = e2e.status().peers[0]; return peer && peer.paused && peer.paused.length })()`
+  const held = await android.until("o Android pausa as 60 exclusões", pausedNow, 180_000).catch(() => 0)
+  check("exclusão em massa: o Android pausa com as 60 na lista", held === 60, held)
+  await waitFor("a edição feita no desktop chega ao Android durante a pausa", async () => androidSnapshot(travels).get(`${dir}/Editar no desktop.md`) === sha256(during), 120_000, 1000).catch(() => undefined)
+  check("exclusão em massa: durante a pausa, a edição do desktop chegou ao Android", androidSnapshot(travels).get(`${dir}/Editar no desktop.md`) === sha256(during))
+  check("exclusão em massa: durante a pausa, nada foi apagado no Android", androidSnapshot(travels).has(`${mass}/Cópia 7.md`))
+  await android.js(`(async () => { const service = e2e.service(); await service.allowDeletions(service.status().peers[0].device); return true })()`)
+  diff = await settle("depois de mandar para a lixeira, os dois cofres iguais")
+  check("exclusão em massa: depois de mandar para a lixeira, os dois cofres iguais", diff.length === 0, diff.slice(0, 20))
+  check("exclusão em massa: as 60 estão na .trash do Android", androidSnapshot(path => path.startsWith(".trash/") && path.includes("Cópia ")).size >= 60)
+  mark("exclusão em massa")
+
   // ---------- Fim: ninguém com erro, nada que falhou, sem exceções nas janelas ----------
   const final = { desktop: await desktop.status(), android: await android.status() }
   const problems = Object.fromEntries(Object.entries(final).map(([name, status]) => [name, status.peers.map(peer => ({ error: peer.error, failed: peer.last?.failed ?? [], paused: peer.paused }))]))
