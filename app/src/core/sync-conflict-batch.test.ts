@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { countKinds, matchTrashed, mesclar, mesclarMaisRecente, normalizeForCompare, resolveConflict, reviewConflict, type ConflictFacts } from "./sync-conflict-batch"
+import { countKinds, matchTrashed, mergeThreeWay, mesclar, mesclarMaisRecente, normalizeForCompare, resolveConflict, reviewConflict, type ConflictFacts } from "./sync-conflict-batch"
 
 const note = (original: string, copy: string, extra: Partial<ConflictFacts> = {}): ConflictFacts => ({ originalExists: true, originalTime: 2_000, copyTime: 1_000, original, copy, ...extra })
 
@@ -153,5 +153,38 @@ describe("desempenho", () => {
       reviewConflict(`n${n}.md`, note(original.join("\n"), copy.join("\n")))
     }
     expect(performance.now() - start).toBeLessThan(5_000)
+  })
+})
+
+describe("mesclagem de três vias", () => {
+  const base = "# Sessão\n\nA\nB\nC\nD\n"
+
+  it("junta mudanças em trechos diferentes, inclusive linhas apagadas de um lado", () => {
+    expect(mergeThreeWay(base, "# Sessão\n\nA mudada no PC\nB\nC\nD\n", "# Sessão\n\nA\nB\nD\nE do celular\n")).toEqual({ clean: true, text: "# Sessão\n\nA mudada no PC\nB\nD\nE do celular\n" })
+  })
+
+  it("a mesma mudança dos dois lados entra uma vez", () => {
+    expect(mergeThreeWay(base, "# Sessão\n\nA\nB2\nC\nD\n", "# Sessão\n\nA\nB2\nC\nD\nfim\n")).toEqual({ clean: true, text: "# Sessão\n\nA\nB2\nC\nD\nfim\n" })
+  })
+
+  it("o mesmo trecho mudado de jeitos diferentes não se junta", () => {
+    expect(mergeThreeWay(base, "# Sessão\n\nA\nB do PC\nC\nD\n", "# Sessão\n\nA\nB do celular\nC\nD\n")).toEqual({ clean: false })
+    // Duas linhas novas no mesmo lugar: a ordem é ambígua.
+    expect(mergeThreeWay(base, `${base}x\n`, `${base}y\n`)).toEqual({ clean: false })
+  })
+
+  it("um lado sem mudança fica com o outro; o formato é o de ours", () => {
+    expect(mergeThreeWay(base, base.replace(/\n/g, "\r\n"), base.replace("D", "D2"))).toEqual({ clean: true, text: base.replace("D", "D2").replace(/\n/g, "\r\n") })
+    expect(mergeThreeWay("", "", "novo")).toEqual({ clean: true, text: "novo" })
+  })
+
+  it("uma mudança só de espaços no fim da linha (quebra do Markdown) não se perde", () => {
+    expect(mergeThreeWay(base, base.replace("A\n", "A  \n"), base.replace("D", "D2"))).toEqual({ clean: true, text: base.replace("A\n", "A  \n").replace("D", "D2") })
+  })
+
+  it("propriedades: chaves diferentes se juntam; a mesma chave mudada nos dois lados não", () => {
+    const front = "---\nstatus: aberto\ntags: [a]\n---\ntexto\n"
+    expect(mergeThreeWay(front, front.replace("aberto", "feito"), front.replace("[a]", "[a, b]"))).toEqual({ clean: true, text: "---\nstatus: feito\ntags: [a, b]\n---\ntexto\n" })
+    expect(mergeThreeWay(front, front.replace("aberto", "feito"), front.replace("aberto", "adiado"))).toEqual({ clean: false })
   })
 })

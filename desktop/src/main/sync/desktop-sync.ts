@@ -6,6 +6,7 @@ import { errorReply, isHex64, routeOf, type SyncReply, type SyncRequest } from "
 import { SYNC_MAX_FILE, type FileStat } from "../../../../app/src/core/sync/types"
 import { IPC } from "../../shared/ipc"
 import type { VaultService } from "../vault-service"
+import { MAX_NOTE_TEXT } from "./files"
 import { SyncHost, type HostRemoteFile } from "./host"
 import type { StateScope } from "./state"
 import type { IncomingSyncRequest, SyncTarget } from "./transport"
@@ -184,6 +185,14 @@ export class DesktopSync {
     handle(IPC.syncListPaths, (session, paths) => {
       if (!Array.isArray(paths) || paths.length > 10_000 || !paths.every(path => typeof path === "string" && path.length > 0 && path.length <= 4096)) throw new InvalidArgument("caminhos")
       return this.sync.listPaths(sessionOf(session), paths as string[])
+    })
+    handle(IPC.syncReadTexts, (session, paths) => {
+      if (!Array.isArray(paths) || paths.length > 1_000 || !paths.every(path => typeof path === "string" && path.length > 0 && path.length <= 4096)) throw new InvalidArgument("caminhos")
+      return this.sync.readTexts(sessionOf(session), paths as string[])
+    })
+    handle(IPC.syncWriteText, (session, path, text, expected) => {
+      if (typeof text !== "string" || text.length > MAX_NOTE_TEXT) throw new InvalidArgument("texto")
+      return this.sync.writeText(sessionOf(session), textOf(path, "caminho"), text, statOf(expected, "versão esperada"))
     })
     handle(IPC.syncTimerSet, (id, ms) => {
       if (!count(id) || typeof ms !== "number" || !Number.isFinite(ms)) throw new InvalidArgument("relógio")

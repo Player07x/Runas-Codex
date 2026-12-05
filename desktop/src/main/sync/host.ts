@@ -8,7 +8,7 @@ import { errorReply, syncErrorMessage, type SyncIdentity, type SyncReply, type S
 import type { ProbeResult } from "../../../../app/src/core/sync/shell"
 import type { FileStat, SyncFile } from "../../../../app/src/core/sync/types"
 import { SyncBeacon, type BeaconOptions } from "./beacon"
-import { cleanPartials, downloadVerified, hashSyncFiles, keepInTrash, listSyncFiles, listSyncPaths, locateSyncFile, publishSyncFile, stageLocalCopy, trashSyncFile, type FileResponse } from "./files"
+import { cleanPartials, downloadVerified, hashSyncFiles, keepInTrash, listSyncFiles, listSyncPaths, locateSyncFile, publishSyncFile, readSyncTexts, stageLocalCopy, stageSyncText, trashSyncFile, type FileResponse } from "./files"
 import { deviceIdentity, loadOrCreateCredentials, type DeviceCredentials } from "./identity"
 import { SyncStateStore, type StateScope } from "./state"
 import { DEFAULT_TIMEOUTS, SyncClient, SyncServer, type IncomingSyncRequest, type SyncTarget, type TransportTimeouts } from "./transport"
@@ -148,6 +148,23 @@ export class SyncHost {
       return await this.options.write(root, to, () => publishSyncFile(root, to, staged, expectedFrom.size, expected))
     } finally {
       await rm(staged, { force: true })
+    }
+  }
+
+  /** 1.11 (C4): o texto das notas, para juntar um conflito e guardar a base. */
+  async readTexts(session: number, paths: string[]): Promise<Record<string, string>> {
+    return readSyncTexts(this.root(session), paths)
+  }
+
+  /** 1.11 (C4): grava a nota juntada, se ela ainda está como o motor viu, pela mesma gravação segura do download. */
+  async writeText(session: number, path: string, text: string, expected: FileStat): Promise<FileStat> {
+    if (!/\.md$/i.test(path)) throw new Error(`A sincronização só junta notas, não “${path}”.`)
+    const root = this.root(session)
+    const staged = await stageSyncText(this.partials, text)
+    try {
+      return await this.options.write(root, path, () => publishSyncFile(root, path, staged.path, staged.size, expected))
+    } finally {
+      await rm(staged.path, { force: true })
     }
   }
 

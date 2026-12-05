@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { memoryBaseStore } from "./bases"
 import { SyncEngine, type PullResult } from "./engine"
 import { directVault, MemorySyncStore, memoryVault, type MemorySyncVault, sha256Hex } from "./test-helpers"
 import type { DeviceId } from "./types"
@@ -6,15 +7,15 @@ import type { DeviceId } from "./types"
 const A = "a".repeat(64), B = "b".repeat(64), C = "c".repeat(64)
 
 /** Aparelhos em memória ligados pela mesma “rede”, com um relógio que anda um segundo a cada gravação. */
-async function setup(ids: DeviceId[], options: { includeWorlds?: Record<DeviceId, boolean>; pageSize?: number } = {}) {
+async function setup(ids: DeviceId[], options: { includeWorlds?: Record<DeviceId, boolean>; pageSize?: number; bases?: boolean } = {}) {
   const network = new Map<DeviceId, MemorySyncVault>()
   let time = Date.UTC(2026, 11, 3, 12)
   const clock = () => (time += 1000)
   const devices = await Promise.all(ids.map(async id => {
-    const vault = memoryVault(id, network, clock), store = new MemorySyncStore()
-    const engine = await SyncEngine.open(id, directVault(vault), store, { includeWorlds: options.includeWorlds?.[id] ?? true, now: () => time, pageSize: options.pageSize, newId: () => `indice-${id[0]}-${time}` })
+    const vault = memoryVault(id, network, clock), store = new MemorySyncStore(), bases = memoryBaseStore()
+    const engine = await SyncEngine.open(id, directVault(vault), store, { includeWorlds: options.includeWorlds?.[id] ?? true, now: () => time, pageSize: options.pageSize, newId: () => `indice-${id[0]}-${time}`, bases: options.bases ? bases : undefined })
     vault.onChange = () => engine.markDirty()
-    return { id, vault, store, engine }
+    return { id, vault, store, engine, bases }
   }))
   return { devices, clock, network }
 }
@@ -251,5 +252,89 @@ describe("motor da sincronização", () => {
     const result = done(await b.engine.pull({ device: A, records: async () => bogus }))
     expect(Object.keys(b.vault.snapshot())).toEqual(["a.md"])
     expect(result.problems.map(problem => problem.path)).toEqual(["../fora.md"])
+  })
+})
+
+describe("conflitos de nota que se resolvem sozinhos (1.11, C4)", () => {
+  const copiesOf = (device: Device) => [...device.vault.files.keys()].filter(path => path.includes(".sync-conflict-"))
+
+  it("na primeira rodada, a mesma nota com fim de linha diferente (CRLF/LF) não vira conflito", async () => {
+    const { devices: [a, b] } = await setup([A, B])
+    a.vault.write("Notas/Sessão.md", "# Sessão\r\nlinha\r\n")
+    b.vault.write("Notas/Sessão.md", "# Sessão\nlinha\n")
+    b.vault.write("Notas/Outra.md", "só no celular\n")
+    await sync(a, b)
+    await sync(a, b)
+    expect(copiesOf(a)).toEqual([])
+    expect(copiesOf(b)).toEqual([])
+    expect(a.vault.snapshot()).toEqual(b.vault.snapshot())
+    expect(a.vault.text("Notas/Outra.md")).toBe("só no celular\n")
+  })
+
+  it("com a base guardada, edições em trechos diferentes se juntam sem cópia, iguais nos dois aparelhos", async () => {
+    const { devices: [a, b] } = await setup([A, B], { bases: true })
+    a.vault.write("Campanhas/Sessão 12.md", "# Sessão 12\nabertura\nmeio\nfim\n")
+    await sync(a, b)
+    expect(a.bases.latest("Campanhas/Sessão 12.md")).toBe("# Sessão 12\nabertura\nmeio\nfim\n")
+    expect(b.bases.latest("Campanhas/Sessão 12.md")).toBe("# Sessão 12\nabertura\nmeio\nfim\n")
+
+    a.vault.write("Campanhas/Sessão 12.md", "# Sessão 12\nabertura no notebook\nmeio\nfim\n")
+    b.vault.write("Campanhas/Sessão 12.md", "# Sessão 12\nabertura\nmeio\nfim\nNPC novo do celular\n")
+    await sync(a, b)
+    await sync(a, b)
+    const merged = "# Sessão 12\nabertura no notebook\nmeio\nfim\nNPC novo do celular\n"
+    expect(a.vault.text("Campanhas/Sessão 12.md")).toBe(merged)
+    expect(a.vault.snapshot()).toEqual(b.vault.snapshot())
+    expect(copiesOf(a)).toEqual([])
+    expect(copiesOf(b)).toEqual([])
+    expect(a.engine.metrics().merged + b.engine.metrics().merged).toBeGreaterThan(0)
+    // A cópia criada no meio da rodada vai para a lixeira, não some.
+    expect([...a.vault.trashed, ...b.vault.trashed].some(item => item.path.includes(".sync-conflict-"))).toBe(true)
+    expect(a.bases.latest("Campanhas/Sessão 12.md")).toBe(merged)
+    expect(b.bases.latest("Campanhas/Sessão 12.md")).toBe(merged)
+
+    // E a rodada seguinte continua juntando a partir da base nova.
+    a.vault.write("Campanhas/Sessão 12.md", merged.replace("meio", "meio editado no notebook"))
+    b.vault.write("Campanhas/Sessão 12.md", merged.replace("# Sessão 12", "# Sessão 12 (revisada)"))
+    await sync(a, b)
+    await sync(a, b)
+    expect(a.vault.text("Campanhas/Sessão 12.md")).toBe("# Sessão 12 (revisada)\nabertura no notebook\nmeio editado no notebook\nfim\nNPC novo do celular\n")
+    expect(a.vault.snapshot()).toEqual(b.vault.snapshot())
+    expect(copiesOf(a)).toEqual([])
+  })
+
+  it("o mesmo trecho mudado dos dois lados continua virando cópia de conflito", async () => {
+    const { devices: [a, b] } = await setup([A, B], { bases: true })
+    a.vault.write("n.md", "a\nb\nc\n")
+    await sync(a, b)
+    a.vault.write("n.md", "a\nb do notebook\nc\n")
+    b.vault.write("n.md", "a\nb do celular\nc\n")
+    await sync(a, b)
+    await sync(a, b)
+    expect(a.vault.snapshot()).toEqual(b.vault.snapshot())
+    expect(copiesOf(a)).toHaveLength(1)
+    expect([a.vault.text("n.md"), a.vault.text(copiesOf(a)[0])].sort()).toEqual(["a\nb do celular\nc\n", "a\nb do notebook\nc\n"])
+  })
+
+  it("sem base (nota que os dois criaram separados) e textos diferentes: cópia, como antes", async () => {
+    const { devices: [a, b] } = await setup([A, B], { bases: true })
+    a.vault.write("n.md", "a\nb\n")
+    b.vault.write("n.md", "a\nb\nc\n")
+    await sync(a, b)
+    await sync(a, b)
+    expect(copiesOf(a)).toHaveLength(1)
+    expect(a.vault.snapshot()).toEqual(b.vault.snapshot())
+  })
+
+  it("anexos e mesas não passam pela mesclagem de texto", async () => {
+    const { devices: [a, b] } = await setup([A, B], { bases: true })
+    a.vault.write("mesa.canvas", '{"nodes":[]}\n')
+    await sync(a, b)
+    expect(a.bases.latest("mesa.canvas")).toBeUndefined()
+    a.vault.write("mesa.canvas", '{"nodes":[1]}\n')
+    b.vault.write("mesa.canvas", '{"nodes":[2]}\n')
+    await sync(a, b)
+    await sync(a, b)
+    expect(copiesOf(a)).toHaveLength(1)
   })
 })

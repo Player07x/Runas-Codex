@@ -1,6 +1,7 @@
 import type { IncomingRequest, SyncReply } from "../core/sync/protocol"
 import type { Timers } from "../core/sync/service"
 import type { ShellVault, SyncShell } from "../core/sync/shell"
+import type { FileStat } from "../core/sync/types"
 import type { SyncBridge } from "./bridge"
 
 /**
@@ -66,6 +67,8 @@ export function createElectronSyncShell(bridge: SyncBridge): SyncShell {
       copy: (from, to, hash, expectedFrom, expected) => bridge.copy(session, from, to, hash, expectedFrom, expected),
       trash: (path, expected) => bridge.trash(session, path, expected),
       keep: file => bridge.keep(session, file),
+      ...(bridge.readTexts ? { readTexts: (paths: string[]) => bridge.readTexts!(session, paths) } : {}),
+      ...(bridge.writeText ? { writeText: (path: string, text: string, expected: FileStat) => bridge.writeText!(session, path, text, expected) } : {}),
     }
     return {
       identity: () => bridge.identity(),
