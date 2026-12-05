@@ -3099,3 +3099,11 @@ sozinho: no Android, os conflitos continuam virando cópia como antes.
 - [ ] O mesmo com **Manter os arquivos**: o aviso some e, na rodada seguinte, os arquivos voltam ao PC.
 - [ ] Tocar um dos dois enquanto uma rodada automática está andando: o botão espera essa rodada e a que leva a sua
   escolha, e só então avisa o resultado.
+
+## Versão 1.11.1
+
+- [ ] Atualizar da 1.11.0 para a 1.11.1 no desktop (Linux e Windows) e no Android, pelo aviso da barra lateral ou por
+  **Verificar atualizações**; Configurações mostra 1.11.1 depois de reiniciar.
+- [ ] No celular que estava com a pausa das 77 exclusões vindas de JOAONOTE: **Mandar para a lixeira** resolve (ou
+  mostra o erro de verdade); conferir as seções “1.11.1 — pausa da exclusão em massa” e “1.11.1 — backup com imagens e
+  anexos” acima.
