@@ -13,3 +13,9 @@ export function vaultCounts(index: VaultIndex | null, worlds = 0): VaultCounts {
     wiki: listWikis(index).length,
     campanhas: listCampaigns(index).length, livros: findBooks(index).length, mesas: Math.max(0, Math.floor(worlds)) }
 }
+
+/** 1.11 (D3): a contagem de mesas é relida ao sair do VTT (onde mesas mudam), não a cada troca de rota. */
+export function leftVtt(from: string, to: string): boolean {
+  const inVtt = (hash: string) => hash === "#/vtt" || hash.startsWith("#/vtt/")
+  return inVtt(from) && !inVtt(to)
+}
