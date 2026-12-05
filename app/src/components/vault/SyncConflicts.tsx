@@ -10,6 +10,7 @@ import { href, useRoute } from "../../lib/router"
 import { flushOpenNotes, noteRoute } from "../../lib/vault-notes"
 import { useVault } from "../../platform/VaultProvider"
 import { Notice } from "../kit/Layout"
+import { SyncConflictBatch } from "./SyncConflictBatch"
 import { useSync } from "../sync/SyncProvider"
 import { Modal, useToast } from "../ui"
 import "./sync-conflicts.css"
@@ -144,6 +145,7 @@ export function SyncConflictSettings() {
         <code> (conflicted copy)</code> no nome. Nada se perde: compare, escolha e arquive a cópia. Arquivar manda a cópia
         para a lixeira do cofre (<code>.trash</code>); o original nunca é apagado.
       </p>
+      {conflicts.length > 0 && <SyncConflictBatch conflicts={conflicts} onCompare={setComparing} />}
       {conflicts.length === 0 ? (
         <p className="sync-empty small muted"><Check size={15} aria-hidden="true" /> Nenhuma cópia de conflito neste cofre.</p>
       ) : (
