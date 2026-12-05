@@ -1,8 +1,9 @@
-import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { createHash } from "node:crypto"
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { describe, expect, it } from "vitest"
-import { EDGE_BLOCKED_MESSAGE, edgeFailures, parseTunnelDetails, publicPlayerUrl, quickTunnelUrl, releaseChecksum, startCloudflared, tunnelArgs } from "../../src/main/vtt/cloudflared"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { assetForPlatform, EDGE_BLOCKED_MESSAGE, edgeFailures, ensureCloudflared, parseTunnelDetails, publicPlayerUrl, quickTunnelUrl, releaseChecksum, startCloudflared, tunnelArgs } from "../../src/main/vtt/cloudflared"
 
 describe("checksum do release do cloudflared", () => {
   it("lê o SHA-256 publicado para o asset exato", () => {
@@ -114,6 +115,77 @@ describe("túnel no Linux", () => {
       const tunnel = startCloudflared(fake, 30000, { timeoutMs: 150 })
       await expect(tunnel.url).rejects.toThrow(/não ficou pronto/)
       expect(tunnel.process.killed).toBe(true)
+    })
+  })
+})
+
+describe("cloudflared já baixado quando o GitHub não responde", () => {
+  const supported = (() => { try { assetForPlatform(); return true } catch { return false } })()
+  const sha256 = (value: string) => createHash("sha256").update(value).digest("hex")
+  const limitReached = () => new Response('{"message":"API rate limit exceeded"}', { status: 403 })
+
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  async function withUserData(run: (userData: string, target: string) => Promise<void>): Promise<void> {
+    const userData = await mkdtemp(join(tmpdir(), "runas-vtt-userdata-"))
+    try {
+      const directory = join(userData, "cloudflared")
+      await mkdir(directory, { recursive: true })
+      await run(userData, join(directory, assetForPlatform().executable))
+    } finally { await rm(userData, { recursive: true, force: true }) }
+  }
+
+  it.skipIf(!supported)("API no limite (403): usa a cópia local que bate com o SHA-256 gravado, sem baixar nada", async () => {
+    await withUserData(async (userData, target) => {
+      await writeFile(target, "binário antigo")
+      await writeFile(`${target}.sha256`, `${sha256("binário antigo")}\n`)
+      const fetchMock = vi.fn(async () => limitReached())
+      vi.stubGlobal("fetch", fetchMock)
+      expect(await ensureCloudflared(userData)).toBe(target)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it.skipIf(!supported)("API no limite e nenhuma cópia local: mostra o erro do GitHub", async () => {
+    await withUserData(async (userData) => {
+      vi.stubGlobal("fetch", vi.fn(async () => limitReached()))
+      await expect(ensureCloudflared(userData)).rejects.toThrow("Metadados do release do cloudflared falharam (403).")
+    })
+  })
+
+  it.skipIf(!supported)("não usa a cópia local alterada depois do download", async () => {
+    await withUserData(async (userData, target) => {
+      await writeFile(target, "binário trocado")
+      await writeFile(`${target}.sha256`, sha256("binário antigo"))
+      vi.stubGlobal("fetch", vi.fn(async () => limitReached()))
+      await expect(ensureCloudflared(userData)).rejects.toThrow(/\(403\)/)
+    })
+  })
+
+  it.skipIf(!supported)("não usa a cópia local sem o SHA-256 gravado", async () => {
+    await withUserData(async (userData, target) => {
+      await writeFile(target, "binário antigo")
+      vi.stubGlobal("fetch", vi.fn(async () => limitReached()))
+      await expect(ensureCloudflared(userData)).rejects.toThrow(/\(403\)/)
+    })
+  })
+
+  it.skipIf(!supported)("versão nova publicada mas o download falha: segue com a cópia local", async () => {
+    await withUserData(async (userData, target) => {
+      await writeFile(target, "binário antigo")
+      await writeFile(`${target}.sha256`, sha256("binário antigo"))
+      const { name } = assetForPlatform()
+      const release = {
+        body: `${name}: ${sha256("binário novo")}`,
+        assets: [{ name, browser_download_url: `https://github.com/cloudflare/cloudflared/releases/download/9999.1.0/${name}` }],
+      }
+      const fetchMock = vi.fn(async (url: string) => url.startsWith("https://api.github.com/")
+        ? new Response(JSON.stringify(release), { status: 200 })
+        : new Response("erro", { status: 500 }))
+      vi.stubGlobal("fetch", fetchMock)
+      expect(await ensureCloudflared(userData)).toBe(target)
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      expect(await readFile(target, "utf8")).toBe("binário antigo")
     })
   })
 })
