@@ -206,7 +206,7 @@ public class VaultStoreTest {
         file(".obsidian/app.json", "{}");
         file(".obsidian/workspace.json", "{}");
         File backups = temp.newFolder("backups");
-        VaultStore.Backup backup = store.backup(backups, 2);
+        VaultStore.Backup backup = store.backup(backups, 2, false);
         assertEquals(3, backup.files);
         List<String> names = new ArrayList<>();
         try (ZipInputStream zip = new ZipInputStream(new FileInputStream(new File(backups, backup.id + ".zip")))) {
@@ -216,10 +216,32 @@ public class VaultStoreTest {
         assertFalse(names.contains("img.png"));
         assertFalse(names.contains(".obsidian/workspace.json"));
         pause();
-        store.backup(backups, 2);
+        store.backup(backups, 2, false);
         pause();
-        store.backup(backups, 2);
+        store.backup(backups, 2, false);
         assertEquals(2, VaultStore.listBackups(backups).size());
+    }
+
+    @Test
+    public void backupComAnexosLevaAsImagensSemPastasOcultas() throws IOException {
+        file("Notas/a.md", "a");
+        file("Anexos/Imagens/mapa.png", "binário");
+        file(".trash/velha.png", "lixo");
+        File backups = temp.newFolder("backups");
+        VaultStore.Backup backup = store.backup(backups, 2, true);
+        assertEquals(2, backup.files);
+        List<String> names = new ArrayList<>();
+        String image = null;
+        try (ZipInputStream zip = new ZipInputStream(new FileInputStream(new File(backups, backup.id + ".zip")))) {
+            for (ZipEntry e = zip.getNextEntry(); e != null; e = zip.getNextEntry()) {
+                names.add(e.getName());
+                if (e.getName().equals("Anexos/Imagens/mapa.png")) image = new String(zip.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            }
+        }
+        assertTrue(names.containsAll(Arrays.asList("Notas/a.md", "Anexos/Imagens/mapa.png")));
+        assertFalse(names.contains(".trash/velha.png"));
+        assertEquals("binário", image);
+        assertEquals(0, backups.listFiles((dir, name) -> name.endsWith(".tmp")).length);
     }
 
     @Test

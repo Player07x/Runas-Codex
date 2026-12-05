@@ -293,7 +293,8 @@ export class VaultService {
   }
 
   backup(): Promise<BackupInfo> {
-    return backupVault(this.root(), this.backupsDir, this.backupSchedule().keep)
+    const schedule = this.backupSchedule()
+    return backupVault(this.root(), this.backupsDir, schedule.keep, schedule.attachments)
   }
 
   listBackups(): Promise<BackupInfo[]> {

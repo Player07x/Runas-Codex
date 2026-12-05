@@ -394,7 +394,7 @@ public class RunasVaultPlugin extends Plugin {
                 testWritable = on;
             } else {
                 // Liberar a gravação faz um backup antes, para poder voltar atrás.
-                if (on) s.backup(backupFolder(s), 15);
+                if (on) s.backup(backupFolder(s), 15, backupAttachments());
                 Set<String> list = new HashSet<>(prefs().getStringSet("writable", new HashSet<>()));
                 if (on) list.add(s.identity());
                 else list.remove(s.identity());
@@ -715,7 +715,7 @@ public class RunasVaultPlugin extends Plugin {
         if (testVault) return;
         File folder = backupFolder(s);
         List<VaultStore.Backup> all = VaultStore.listBackups(folder);
-        if (all.isEmpty() || System.currentTimeMillis() - all.get(0).createdAt > DAY_MS) s.backup(folder, 15);
+        if (all.isEmpty() || System.currentTimeMillis() - all.get(0).createdAt > DAY_MS) s.backup(folder, 15, backupAttachments());
     }
 
     private static JSObject backupJson(VaultStore.Backup b) {
@@ -731,7 +731,7 @@ public class RunasVaultPlugin extends Plugin {
     public void backup(PluginCall call) {
         try {
             VaultFs s = requireStore();
-            call.resolve(backupJson(s.backup(backupFolder(s), 15)));
+            call.resolve(backupJson(s.backup(backupFolder(s), 15, backupAttachments())));
         } catch (IOException e) {
             fail(call, e);
         }
@@ -748,6 +748,28 @@ public class RunasVaultPlugin extends Plugin {
         } catch (IOException e) {
             fail(call, e);
         }
+    }
+
+    /** 1.11.1: o backup leva também as imagens e os outros anexos (Configurações › Backups; desligado por padrão). */
+    private boolean backupAttachments() {
+        return prefs().getBoolean("backupAttachments", false);
+    }
+
+    @PluginMethod
+    public void backupAttachments(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("on", backupAttachments());
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void setBackupAttachments(PluginCall call) {
+        Boolean on = call.getBoolean("on");
+        if (on == null) { call.reject("Informe se o backup leva os anexos."); return; }
+        prefs().edit().putBoolean("backupAttachments", on).apply();
+        JSObject result = new JSObject();
+        result.put("on", on);
+        call.resolve(result);
     }
 
     /** A pasta dos backups (o Android não deixa abrir a pasta do app num gerenciador; a tela mostra o caminho). */

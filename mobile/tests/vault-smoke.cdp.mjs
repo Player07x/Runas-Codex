@@ -153,6 +153,13 @@ try {
   const backup = await run(call('backup'))
   const backups = await run(call('listBackups'))
   check('backup', backup.ok?.files > 0 && (backups.ok?.backups ?? []).length > 0, backup)
+  // 1.11.1: com “Incluir imagens e anexos”, o backup leva também as imagens (e a opção fica guardada).
+  check('backup sem anexos por padrão', (await run(call('backupAttachments'))).ok?.on === false)
+  await run(call('setBackupAttachments', { on: true }))
+  check('opção de anexos guardada', (await run(call('backupAttachments'))).ok?.on === true)
+  const full = await run(call('backup'))
+  check('backup com anexos leva mais arquivos', full.ok?.files > backup.ok?.files && full.ok?.size > backup.ok?.size, { texto: backup.ok, completo: full.ok })
+  await run(call('setBackupAttachments', { on: false }))
   const snippet = await run(call('installSnippet', { css: 'body{}' }))
   check('snippet', snippet.ok?.path === '.obsidian/snippets/runas-codex.css', snippet)
 

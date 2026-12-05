@@ -85,6 +85,9 @@ export interface Platform {
   /** Agenda persistida no processo principal; a tela de Configurações será entregue no rework. */
   backupSchedule?(): Promise<BackupSchedule>
   setBackupSchedule?(schedule: Partial<BackupSchedule>): Promise<BackupSchedule>
+  /** 1.11.1, sem agenda (celular): o backup leva também imagens e outros anexos. No desktop vale `BackupSchedule.attachments`. */
+  backupAttachments?(): Promise<boolean>
+  setBackupAttachments?(on: boolean): Promise<boolean>
   listSyncConflicts?(): Promise<SyncConflict[]>
   archiveSyncConflict?(path: string): Promise<string>
   /** Abre a pasta dos backups no gerenciador de arquivos. */
