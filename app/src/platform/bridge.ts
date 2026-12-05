@@ -131,4 +131,6 @@ export interface SyncBridge {
   probe?(address: string): Promise<ProbeResult>
   /** U130: os IPs de um nome digitado, pelo resolvedor do sistema. */
   resolve?(name: string): Promise<string[]>
+  /** 1.11 (D2): só os arquivos em cada caminho ou dentro dele. */
+  listPaths?(session: number, paths: string[]): Promise<SyncFile[]>
 }

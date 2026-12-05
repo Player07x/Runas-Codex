@@ -138,8 +138,22 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     return () => { stop(); window.clearInterval(timer) }
   }, [service])
 
-  // O cofre mudou (gravação do app ou de fora): a próxima rodada varre de novo e os pares ficam sabendo.
-  useEffect(() => { service?.vaultChanged() }, [service, vault.version])
+  // O cofre mudou (gravação do app ou de fora): a próxima varredura olha só esses caminhos (1.11, D2) e os pares ficam
+  // sabendo. Sem a lista de caminhos (telas de teste), cada mudança do índice vale como “mudou qualquer coisa”.
+  const onChanged = vault.onChanged
+  useEffect(() => {
+    if (!service || !onChanged) return
+    return onChanged((paths) => service.vaultChanged(paths ?? undefined))
+  }, [service, onChanged])
+  useEffect(() => { if (!onChanged) service?.vaultChanged() }, [service, onChanged, vault.version])
+
+  // Android: ao voltar para o app, a lista inteira (o que mudou com o app em segundo plano, por outro app de arquivos).
+  useEffect(() => {
+    if (!service || platform.kind !== "capacitor") return
+    const visible = () => { if (document.visibilityState === "visible") service.vaultChanged() }
+    document.addEventListener("visibilitychange", visible)
+    return () => document.removeEventListener("visibilitychange", visible)
+  }, [service, platform])
 
   const setPref = useCallback(<K extends keyof SyncPrefs>(key: K, value: SyncPrefs[K]) => {
     setPrefs((previous) => {
@@ -172,6 +186,13 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   }, [pairLink, toast])
 
   const openWorld = open ? held : null
+  // A mesa fechou: o VTT gravou nos arquivos dela sem passar pelo cofre, então a pasta dela entra na próxima varredura.
+  const lastWorld = useRef<string | null>(null)
+  useEffect(() => {
+    const folder = openWorld?.folder ?? null
+    if (lastWorld.current && lastWorld.current !== folder) service?.vaultChanged([lastWorld.current])
+    lastWorld.current = folder
+  }, [openWorld, service])
   const value = useMemo<SyncState>(() => ({ supported, service, status, prefs, setPref, error, start, pairLink, openWorld }), [supported, service, status, prefs, setPref, error, start, pairLink, openWorld])
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>
 }

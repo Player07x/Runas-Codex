@@ -24,6 +24,11 @@ const SKIPPED = new Set([".git", ".trash"])
  */
 export async function listSyncFiles(root: string): Promise<SyncFile[]> {
   const files: SyncFile[] = []
+  await walkSyncFiles(await realpath(root), "", files)
+  return files
+}
+
+async function walkSyncFiles(start: string, base: string, files: SyncFile[]): Promise<void> {
   const walk = async (dir: string, relative: string): Promise<void> => {
     let items
     try { items = await readdir(dir, { withFileTypes: true }) } catch { return }
@@ -41,8 +46,32 @@ export async function listSyncFiles(root: string): Promise<SyncFile[]> {
       } catch { /* sumiu agora */ }
     }))
   }
-  await walk(await realpath(root), "")
-  return files
+  await walk(start, base)
+}
+
+/**
+ * 1.11 (D2): só os arquivos em cada caminho ou dentro dele (pasta renomeada ou apagada), para varrer o que o app acabou
+ * de gravar sem listar o cofre inteiro. Caminho que não existe (apagado) ou que sai do cofre não traz nada.
+ */
+export async function listSyncPaths(root: string, paths: readonly string[]): Promise<SyncFile[]> {
+  const realRoot = await realpath(root)
+  const found = new Map<string, SyncFile>()
+  for (const path of new Set(paths)) {
+    if (SKIPPED.has(path.split("/")[0]!)) continue
+    // Como na lista inteira: link simbólico não é seguido, e nada fora do cofre entra.
+    const full = join(realRoot, ...path.split("/"))
+    let info
+    try { info = await lstat(full) } catch { continue }
+    if (info.isSymbolicLink()) continue
+    try { await resolveInside(realRoot, path) } catch { continue }
+    if (info.isFile()) found.set(path, { path, size: info.size, mtime: info.mtimeMs })
+    else if (info.isDirectory()) {
+      const files: SyncFile[] = []
+      await walkSyncFiles(full, path, files)
+      for (const file of files) found.set(file.path, file)
+    }
+  }
+  return [...found.values()]
 }
 
 /** SHA-256 de um arquivo, lido em pedaços. */

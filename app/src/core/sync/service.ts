@@ -37,8 +37,14 @@ export interface SyncServiceOptions {
   pollMs?: number
 }
 
-/** Juntar as mudanças do cofre antes de avisar os pares. */
-const VAULT_DEBOUNCE = 1500
+/**
+ * Juntar as mudanças do cofre antes de varrer e avisar os pares: espera a pessoa parar de digitar (o salvamento
+ * automático grava a cada pausa), mas não mais que `VAULT_MAX_WAIT` desde a primeira mudança (1.11, D2).
+ */
+const VAULT_DEBOUNCE = 3000
+const VAULT_MAX_WAIT = 30_000
+/** Sem mudanças por este tempo, o índice que mudou numa varredura é gravado (as rodadas gravam no fim). */
+const SAVE_IDLE = 30_000
 /** Juntar avisos e faróis antes de puxar. */
 const PULL_DEBOUNCE = 300
 /** Rodada de garantia com “Sincronizar sozinho”. */
@@ -128,6 +134,7 @@ const identityOf = (item: SyncIdentity): SyncIdentity => ({ device: item.device,
 export function engineVault(vault: ShellVault, remote: (peer: DeviceId, source: WireRecord) => RemoteFile): SyncVault {
   return {
     list: () => vault.list(),
+    ...(vault.listPaths ? { listPaths: (paths: string[]) => vault.listPaths!(paths) } : {}),
     hash: paths => vault.hash(paths),
     download: (peer, source, target, expected) => vault.download(remote(peer, source), target, expected),
     copy: (from, to, hash, expectedFrom, expected) => vault.copy(from, to, hash, expectedFrom, expected),
@@ -152,6 +159,9 @@ export class SyncService {
   private readonly background = new Set<Promise<unknown>>()
   private readonly listeners = new Set<() => void>()
   private vaultTimer: unknown = null
+  /** Quando chegou a primeira mudança ainda não varrida (para não esperar mais que `VAULT_MAX_WAIT`). */
+  private vaultSince: number | null = null
+  private saveTimer: unknown = null
   private periodic: unknown = null
   private host: HostPairing | null = null
   private guest: GuestPairing | null = null
@@ -589,20 +599,38 @@ export class SyncService {
     }
   }
 
-  /** O observador do cofre (ou uma gravação do app) avisa que algo mudou. */
-  vaultChanged(): void {
-    this.engine.markDirty()
+  /**
+   * O observador do cofre ou uma gravação do app avisa que algo mudou (1.11, D2): com `paths`, a próxima varredura
+   * olha só esses caminhos (arquivos ou pastas); sem eles (ao voltar ao app, eventos perdidos), o cofre inteiro.
+   */
+  vaultChanged(paths?: readonly string[]): void {
+    this.engine.markDirty(paths)
     if (!this.options.auto || !this.devices.size || !this.folder || this.closed) return
     if (this.vaultTimer !== null) this.timers.clear(this.vaultTimer)
+    const now = Date.now()
+    this.vaultSince ??= now
     this.vaultTimer = this.timers.set(() => {
       this.vaultTimer = null
+      this.vaultSince = null
       this.track(this.afterVaultChange())
-    }, VAULT_DEBOUNCE)
+    }, Math.max(0, Math.min(VAULT_DEBOUNCE, this.vaultSince + VAULT_MAX_WAIT - now)))
   }
 
   private async afterVaultChange(): Promise<void> {
     try { await this.engine.scan() } catch { return }
+    this.armSave()
     await Promise.all([...this.devices.values()].filter(device => device.lastSync !== null).map(device => this.notify(device.device)))
+  }
+
+  /** O índice mudou numa varredura: grava depois de um tempo sem mudanças (a rodada ou o par pedindo gravam antes). */
+  private armSave(): void {
+    if (this.saveTimer !== null) this.timers.clear(this.saveTimer)
+    this.saveTimer = null
+    if (!this.engine.unsavedChanges || this.closed) return
+    this.saveTimer = this.timers.set(() => {
+      this.saveTimer = null
+      this.track(this.engine.flush())
+    }, SAVE_IDLE)
   }
 
   private schedulePull(id: DeviceId): void {
@@ -616,6 +644,8 @@ export class SyncService {
   private armPeriodic(): void {
     this.periodic = this.timers.set(() => {
       if (this.closed) return
+      // De garantia, a lista inteira: pega o que nenhum aviso trouxe (mudanças nas mesas, eventos perdidos).
+      this.engine.markDirty()
       if (this.options.auto) this.track(this.syncNow())
       this.armPeriodic()
     }, PERIODIC)
@@ -981,12 +1011,13 @@ export class SyncService {
   /** O cofre fechou ou o app vai sair. */
   async close(): Promise<void> {
     this.closed = true
-    for (const timer of [this.vaultTimer, this.periodic, this.host?.timer, ...this.pullTimers.values()]) if (timer !== null && timer !== undefined) this.timers.clear(timer)
+    for (const timer of [this.vaultTimer, this.saveTimer, this.periodic, this.host?.timer, ...this.pullTimers.values()]) if (timer !== null && timer !== undefined) this.timers.clear(timer)
     this.pullTimers.clear()
-    this.vaultTimer = null
+    this.vaultTimer = this.saveTimer = null
     this.stopBeacon?.()
     this.listeners.clear()
     await Promise.allSettled([...this.running.values()])
+    await this.engine.flush().catch(() => undefined)
     if (this.port !== null) await this.shell.close()
     this.port = null
   }

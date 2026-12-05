@@ -70,6 +70,11 @@ export interface VaultState {
   /** Executa a prévia confirmada, sempre com a versão capturada nela; todas as gravações ficam no useVault. */
   /** `onProgress` (U53): arquivos e bytes gravados até agora, para “Gravando 120 de 466 · 118 MB de 253 MB”. */
   importTransfer(writes: TransferWrite[], onProgress?: (done: number, total: number, bytes: number, totalBytes: number) => void): Promise<number>
+  /**
+   * 1.11 (D2): avisa cada mudança do índice com os caminhos que o app gravou, renomeou ou apagou (arquivos ou pastas),
+   * ou `null` quando não se sabe o quê (cofre aberto, importação, eventos perdidos). A sincronização varre só esses.
+   */
+  onChanged?(listener: (paths: readonly string[] | null) => void): () => void
 }
 
 const VaultContext = createContext<VaultState | null>(null)
@@ -114,7 +119,16 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const indexedPath = useRef<string | null>(null)
   const openRequest = useRef(0)
   const importing = useRef<Promise<number> | null>(null)
-  const bump = useCallback(() => setVersion((v) => v + 1), [])
+  const changeListeners = useRef(new Set<(paths: readonly string[] | null) => void>())
+  /** Sem caminhos, quem ouve trata como “mudou qualquer coisa”. */
+  const bump = useCallback((paths?: readonly string[] | null) => {
+    for (const listener of changeListeners.current) listener(paths ?? null)
+    setVersion((v) => v + 1)
+  }, [])
+  const onChanged = useCallback((listener: (paths: readonly string[] | null) => void) => {
+    changeListeners.current.add(listener)
+    return () => { changeListeners.current.delete(listener) }
+  }, [])
 
   const open = useCallback(async (next: VaultInfo | null) => {
     const request = ++openRequest.current
@@ -167,12 +181,14 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     return platform.watch(async (changes: VaultChange[]) => {
       const current = indexRef.current
       if (!current) return
+      // O observador perdeu eventos (1.11, D2): ninguém sabe o que mudou.
+      if (changes.some((c) => c.type === "rescan")) { bump(null); changes = changes.filter((c) => c.type !== "rescan") }
       // Uma versão que o índice já tem (gravada por esta janela e avisada às outras) não precisa ser lida de novo.
       const known = (entry: VaultEntry) => {
         const file = current.entry(entry.path)
         return file !== undefined && file.mtime === entry.mtime && file.size === entry.size
       }
-      changes = changes.filter((c) => c.type === "conflict" || c.type === "deleted" || !known(c.entry))
+      changes = changes.filter((c) => c.type === "conflict" || c.type === "deleted" || (c.type === "changed" && !known(c.entry)))
       if (!changes.length) return
       const changed = changes.filter((c): c is Extract<VaultChange, { type: "changed" }> => c.type === "changed")
       const paths = changed.filter((c) => extname(c.entry.path) === ".md").map((c) => c.entry.path)
@@ -183,7 +199,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           removeIndexedPath(current, change.path)
         } else if (change.type === "changed") current.set(change.entry, texts[change.entry.path])
       }
-      bump()
+      bump(changes.flatMap((c) => (c.type === "deleted" ? [c.path] : c.type === "changed" ? [c.entry.path] : [])))
     })
   }, [info, bump])
 
@@ -202,7 +218,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       if (previous !== undefined && previous !== content) await recordVersion(info!.path, path, previous)
       const entry = await platform.writeText(path, content, expected)
       current.set(entry, content)
-      bump()
+      bump([path])
     },
     [requireIndex, bump, info],
   )
@@ -218,7 +234,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       if (clash) throw new Error(`Já existe “${clash}”.`)
       const entry = await platform.writeText(path, content, null)
       current.set(entry, content)
-      bump()
+      bump([path])
       return path
     },
     [requireIndex, bump],
@@ -254,7 +270,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       const movedTexts = await platform.readTexts(moved.filter((e) => extname(e.path) === ".md").map((e) => e.path))
       removeIndexedPath(current, from)
       for (const entry of moved) if (entry.path === to || entry.path.startsWith(to + "/")) current.set(entry, movedTexts[entry.path])
-      bump()
+      bump([from, to, ...plan.edits.map((edit) => edit.path)])
       // Os favoritos e as abas deste aparelho acompanham a nota ou pasta.
       renameFavorites(info?.path, from, to)
       renameTabs(info?.path, from, to)
@@ -293,7 +309,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         throw error
       }
       removeIndexedPath(current, path)
-      bump()
+      bump([path])
     },
     [requireIndex, bump, info, save],
   )
@@ -319,7 +335,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       if (clash) throw new Error(`Já existe “${clash}”.`)
       const entry = await platform.writeText(path, content, null)
       current.set(entry, extname(path) === ".md" ? content : undefined)
-      bump()
+      bump([path])
       return path
     },
     [requireIndex, bump],
@@ -331,7 +347,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       const path = attachmentPath(folderForAttachment(fileName, folder ?? config.app.attachmentFolder), fileName, current.allFiles().map((f) => f.path), nearNote)
       const entry = await platform.writeBinary(path, bytes, null)
       current.set(entry)
-      bump()
+      bump([path])
       return path
     },
     [requireIndex, bump, config],
@@ -352,7 +368,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     if (!platform.restoreTrash) throw new Error("Esta plataforma ainda não oferece restauração da lixeira.")
     const entry = await platform.restoreTrash(path, target)
     const text = /\.md$/i.test(target) ? (await platform.readTexts([target]))[target] : undefined
-    current.set(entry, text); bump()
+    current.set(entry, text); bump([target])
   }, [requireIndex, bump])
 
   const choose = useCallback(async (how?: VaultPick) => {
@@ -419,7 +435,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   }, [info, open, requireIndex, bump])
 
   return (
-    <VaultContext.Provider value={{ platform, info, index, version, config, templates, loading, error, choose, create, setWritable, reload, save, createNote, createFolder, rename, trash, setProperty, createFile, addAttachment, restoreTrash, importTransfer }}>
+    <VaultContext.Provider value={{ platform, info, index, version, config, templates, loading, error, choose, create, setWritable, reload, save, createNote, createFolder, rename, trash, setProperty, createFile, addAttachment, restoreTrash, importTransfer, onChanged }}>
       {children}
     </VaultContext.Provider>
   )

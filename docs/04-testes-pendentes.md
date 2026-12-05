@@ -3020,6 +3020,16 @@ precisa de rede de verdade, de aparelhos físicos ou de olhos na tela.
 - [ ] Configurações › Privacidade e atualizações › **Enviar relatório…** com a sincronização ligada e pareada: o texto
   traz “Sincronização: últimas varreduras” com a hora, o tipo (cofre inteiro ou arquivos gravados), quantos arquivos
   e quantos ms cada uma levou, sem nome de arquivo. Mande um desses do PC e um do celular depois de uns minutos de uso.
+- [ ] Com o PC e o celular pareados e “Sincronizar sozinho” ligado, digitar alguns minutos numa nota grande do seu
+  cofre: a digitação não trava a cada pausa como na 1.10, e o texto chega ao outro aparelho uns 3 s depois de parar.
+- [ ] Mudar uma nota pelo Obsidian (ou outro app de arquivos) com o Runas-Codex aberto: a mudança chega ao outro
+  aparelho. No celular, mudar um arquivo com o app em segundo plano e voltar ao app: chega também.
+- [ ] Renomear uma pasta com várias notas e mandar outra para a lixeira: no outro aparelho a pasta aparece com o nome
+  novo e a nota vai para a `.trash`.
+- [ ] Editar uma mesa do VTT, sair dela (sala desligada) e conferir que a mudança chega ao outro aparelho (até 10 min
+  no pior caso, pela varredura de garantia).
+- [ ] Fechar o app logo depois de editar e abrir de novo: a rodada seguinte leva a edição ao outro aparelho, sem
+  conflito nem cópia a mais.
 
 ## Versão 1.10.1
 

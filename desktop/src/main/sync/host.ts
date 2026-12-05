@@ -8,7 +8,7 @@ import { errorReply, syncErrorMessage, type SyncIdentity, type SyncReply, type S
 import type { ProbeResult } from "../../../../app/src/core/sync/shell"
 import type { FileStat, SyncFile } from "../../../../app/src/core/sync/types"
 import { SyncBeacon, type BeaconOptions } from "./beacon"
-import { cleanPartials, downloadVerified, hashSyncFiles, keepInTrash, listSyncFiles, locateSyncFile, publishSyncFile, stageLocalCopy, trashSyncFile, type FileResponse } from "./files"
+import { cleanPartials, downloadVerified, hashSyncFiles, keepInTrash, listSyncFiles, listSyncPaths, locateSyncFile, publishSyncFile, stageLocalCopy, trashSyncFile, type FileResponse } from "./files"
 import { deviceIdentity, loadOrCreateCredentials, type DeviceCredentials } from "./identity"
 import { SyncStateStore, type StateScope } from "./state"
 import { DEFAULT_TIMEOUTS, SyncClient, SyncServer, type IncomingSyncRequest, type SyncTarget, type TransportTimeouts } from "./transport"
@@ -114,6 +114,10 @@ export class SyncHost {
 
   async list(session: number): Promise<SyncFile[]> {
     return listSyncFiles(this.root(session))
+  }
+
+  async listPaths(session: number, paths: string[]): Promise<SyncFile[]> {
+    return listSyncPaths(this.root(session), paths)
   }
 
   async hash(session: number, paths: string[]): Promise<Record<string, string>> {

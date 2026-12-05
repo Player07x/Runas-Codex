@@ -260,5 +260,7 @@ bridge.sync = {
 // 1.10 (U130): “Testar conexão” e parear digitando o endereço do outro aparelho.
 bridge.sync.probe = (address) => invoke(IPC.syncProbe, address)
 bridge.sync.resolve = (name) => invoke(IPC.syncResolve, name)
+// 1.11 (D2): a varredura só dos caminhos que o app gravou.
+bridge.sync.listPaths = (session, paths) => invoke(IPC.syncListPaths, session, paths)
 
 contextBridge.exposeInMainWorld("runasCodex", bridge)
