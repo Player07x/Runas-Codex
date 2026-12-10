@@ -301,6 +301,8 @@ function CommandPalette({ onClose, onToggleTheme, onOpenQuickSearch }: { onClose
       ...[...taskSettings.coreStatuses, ...taskSettings.customStatuses]
         .filter((status, index, statuses) => status.availableAsCommand && statuses.findIndex((other) => other.symbol === status.symbol) === index)
         .map((status) => ({ label: `Definir tarefa: ${status.name}`, icon: <FileText size={16} />, hint: "Tasks", run: () => window.dispatchEvent(new CustomEvent("runas-codex:nota-acao", { detail: `set-task-status:${encodeURIComponent(status.symbol)}` })) })),
+      // ADR 0041: o editor novo dos livros, por enquanto só a prévia (fora do menu até editar de verdade).
+      { label: "Abrir o Runas-Tome (prévia)", icon: <BookOpen size={16} />, hint: "Livros", run: () => navigate("/tome") },
     ],
     [onOpenQuickSearch, onToggleTheme, prefs.shortcuts, taskSettings, vault.platform.kind],
   )

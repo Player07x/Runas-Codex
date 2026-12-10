@@ -7,9 +7,9 @@ export type Crumb = { label: string; to?: string }
 
 export const SPACE_LABELS: Record<string, string> = {
   "": "Início", notas: "Notas", agenda: "Agenda", wiki: "Wiki", campanhas: "Campanhas", livros: "Livros", vtt: "VTT",
-  transferir: "Importar e exportar", config: "Configurações", quadro: "Quadro", ajuda: "Ajuda",
+  transferir: "Importar e exportar", config: "Configurações", quadro: "Quadro", ajuda: "Ajuda", tome: "Runas-Tome",
 }
-const SPACE_ROUTES: Record<string, string> = { "": "/", notas: "/notas", agenda: "/agenda", wiki: "/wiki", campanhas: "/campanhas", livros: "/livros", vtt: "/vtt", transferir: "/transferir", config: "/config", ajuda: "/ajuda" }
+const SPACE_ROUTES: Record<string, string> = { "": "/", notas: "/notas", agenda: "/agenda", wiki: "/wiki", campanhas: "/campanhas", livros: "/livros", vtt: "/vtt", transferir: "/transferir", config: "/config", ajuda: "/ajuda", tome: "/tome" }
 
 const WIKI_LABELS: Record<string, string> = { calendario: "Calendário", "linha-do-tempo": "Linha do tempo", mapa: "Mapas", categoria: "Categoria", relacoes: "Relações", grafico: "Gráfico", ferramentas: "Ferramentas" }
 const CAMPAIGN_LABELS: Record<string, string> = { sessao: "Sessão", missoes: "Missões", canvas: "Quadro", sessoes: "Sessões", elenco: "Elenco", quadro: "Quadro", ferramentas: "Ferramentas", painel: "Painel" }
