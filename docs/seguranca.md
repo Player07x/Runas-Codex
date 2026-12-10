@@ -55,6 +55,16 @@ subiram antes das duas semanas da regra 8: DOMPurify 3.4.17 → 3.5.1 (02/12) e 
 correções mais novas de cada linha, pelo lockfile (cabem nas faixas dos pais) e sem script de instalação. As três
 exceções deles saíram. O tar segue com as 19 exceções até 12/12: a correção é a linha 8, que muda a API.
 
+Em 10/12, a pedido do João (sem esperar 12/12), o tar subiu de 7.5.22 para 8.0.2 (28/11, 12 dias antes) por override
+na raiz (`"tar": "8.0.2"`), antes das duas semanas da regra 8. A 8.0.2 é a versão mais antiga que corrige os 22 avisos
+(os 19 de 03/12, o de 04/12 e os dois de 07/12), não tem dependências nem script de instalação, e o `npm audit` não
+acusa nada nela. Saíram as 22 exceções e a lista ficou vazia; saíram também do lock as dependências que só o tar 7
+usava (`@isaacs/fs-minipass`, `chownr`, `minizlib`). A linha 8 trocou a API (promessas e streams da web, sem `sync`):
+a CLI do Capacitor e o electron-builder só chamam `extract`/`create` com `file`, que continua igual; o node-gyp usa o
+`extract` como stream do Node e quebraria, mas só roda quando o electron-builder recompila módulos nativos, o que o
+desktop desliga (`npmRebuild: false`) e não tem (nenhum módulo nativo no lock). Se um dia entrar módulo nativo, o
+override precisa ser revisto.
+
 Correções pontuais, com datas verificadas no registro npm em 17/11:
 
 | Pacote | Antes | Versão fixada | Publicada |
