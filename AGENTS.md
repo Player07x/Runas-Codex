@@ -94,7 +94,12 @@ blocos), sem reescrever nem reordenar o que existe: `package.json`, `package-loc
   dono** (`~/Documentos/GitHub/Runas-Codex`): outro agente pode estar trabalhando nela, e arquivos seus deixados lá
   acabam entrando no commit dele. Prefira uma pasta que não seja apagada ao reiniciar (evite `/tmp`).
 - Um branch e um PR por fase da tarefa, a partir da `main` atualizada (nomes como `livros/8a-estrutura`).
-- **Nunca** faça push na `main`, nunca mescle PR e nunca use `--force` em branch dos outros. Quem mescla é o dono.
+- **Nunca** faça push na `main` e nunca use `--force` em branch dos outros.
+- **O agente pode mesclar PR** (autorizado pelo dono em 10/12/2026), seu ou de outro agente, quando: todos os checks
+  do CI estão verdes, o branch está em dia com a `main` e o PR diz o que ficou sem verificar. Mescle com merge commit
+  (`gh pr merge --merge`), como o histórico faz. Se um check falhar por algo que já falha na `main`, corrija primeiro
+  na `main`, num PR próprio; não mescle por cima do vermelho. PR que diz esperar um teste ou uma aprovação do dono só
+  se mescla depois que ele disser.
 - PR em português: o que mudou, como verificou (comandos e resultados) e **o que ficou sem verificar**. Imagens da
   tela ajudam muito em mudanças visuais.
 - Se a `main` andar e der conflito, traga a `main` para o seu branch e resolva só o que é seu; nos arquivos
@@ -119,4 +124,4 @@ acrescentado no fim de `docs/04-testes-pendentes.md`.
 ## Aceite do Android na atualização 1.5 (U82)
 
 PR que mexe em tela do celular ou em transferência só se mescla com o job **`android-vault` verde** no CI.
-O dono confere esse resultado antes do merge.
+Quem mescla (o dono ou o agente) confere esse resultado antes do merge.
