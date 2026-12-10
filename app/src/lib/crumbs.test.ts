@@ -39,4 +39,8 @@ describe("migalha da barra de cima", () => {
   it("nunca mostra um segmento desconhecido cru", () => {
     expect(labels(["config", "acessibilidade"])).toEqual(["Configurações", "Acessibilidade"])
   })
+
+  it("chama a prévia do Tome pelo nome do app", () => {
+    expect(labels(["tome"])).toEqual(["Runas-Tome"])
+  })
 })

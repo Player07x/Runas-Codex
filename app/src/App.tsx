@@ -18,6 +18,7 @@ import { SettingsScreen } from "./screens/SettingsScreen"
 import { HelpScreen } from "./screens/HelpScreen"
 import { CanvasScreen } from "./components/canvas/CanvasScreen"
 import { CustomizationRuntime } from "./components/vault/Customization"
+import { TomeScreen } from "./screens/TomeScreen"
 
 function readTheme(): string {
   try {
@@ -88,6 +89,9 @@ export function App() {
       break
     case "ajuda":
       screen = <HelpScreen />
+      break
+    case "tome":
+      screen = <TomeScreen />
       break
     default:
       screen = <Home />

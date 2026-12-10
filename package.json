@@ -30,7 +30,8 @@
   "overrides": {
     "katex": "0.18.9",
     "@electron/get": { "undici": "7.30.1" },
-    "node-gyp": { "undici": "6.29.1" }
+    "node-gyp": { "undici": "6.29.1" },
+    "tar": "8.0.2"
   },
   "license": "MIT"
 }
