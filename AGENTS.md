@@ -95,7 +95,8 @@ blocos), sem reescrever nem reordenar o que existe: `package.json`, `package-loc
 - **O agente pode mesclar PR** (autorizado pelo dono em 10/12/2026), seu ou de outro agente, quando: todos os checks
   do CI estão verdes, o branch está em dia com a `main` e o PR diz o que ficou sem verificar. Mescle com merge commit
   (`gh pr merge --merge`), como o histórico faz. Se um check falhar por algo que já falha na `main`, corrija primeiro
-  na `main`, num PR próprio; não mescle por cima do vermelho.
+  na `main`, num PR próprio; não mescle por cima do vermelho. PR que diz esperar um teste ou uma aprovação do dono só
+  se mescla depois que ele disser.
 - PR em português: o que mudou, como verificou (comandos e resultados) e **o que ficou sem verificar**. Imagens da
   tela ajudam muito em mudanças visuais.
 - Se a `main` andar e der conflito, traga a `main` para o seu branch e resolva só o que é seu; nos arquivos
