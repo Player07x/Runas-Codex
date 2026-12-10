@@ -3127,3 +3127,12 @@ sozinho: no Android, os conflitos continuam virando cópia como antes.
 - [ ] No celular que estava com a pausa das 77 exclusões vindas de JOAONOTE: **Mandar para a lixeira** resolve (ou
   mostra o erro de verdade); conferir as seções “1.11.1 — pausa da exclusão em massa” e “1.11.1 — backup com imagens e
   anexos” acima.
+
+## Runas-Tome 0.1 — prévia pela paleta (ADR 0041)
+
+- [ ] No desktop (Linux e Windows), abrir a paleta (busca do topo) e escolher **Abrir o Runas-Tome (prévia)**: abre a
+  tela “Runas-Tome” com o aviso “Em construção”, a caixa “Editor em construção”, **Versão do Tome 0.1.0** e **Aberto
+  no Runas-Codex**. A migalha e o título da aba dizem “Runas-Tome”.
+- [ ] Nos temas claro e escuro, a caixa do Tome usa as cores do app e o texto continua legível.
+- [ ] No celular, a mesma tela pela busca do topo, sem rolagem para os lados em 320 px.
+- [ ] O menu lateral não mudou: o Tome só aparece pela paleta.

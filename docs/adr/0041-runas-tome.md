@@ -1,0 +1,49 @@
+# ADR 0041 — Runas-Tome: o editor dos livros num repositório próprio, instalado pela Release
+
+- **Status:** aceita (2026-12-10)
+- **Atualiza:** a regra 8 do `AGENTS.md` (exceção para os pacotes `@runas/*`). A tela de Livros, o Paged.js e a
+  exportação de hoje (ADR 0033) continuam valendo até a migração dos livros.
+- **Repositório:** [Player07x/Runas-Tome](https://github.com/Player07x/Runas-Tome) (MIT).
+
+## Contexto
+
+O João pediu (09/12/2026) um editor de livros como o Word no lugar da escrita em Markdown com prévia ao lado: editar
+direto nas páginas, de graça, com os recursos do cofre (links automáticos, wiki, fichas), e converter os livros que
+já existem. O plano aprovado separa o editor num app próprio, o **Runas-Tome**, que roda dentro do Codex e sozinho
+(Linux, Windows e Android), e começa por quatro provas técnicas. As provas passaram no PC (resultados em
+[`docs/fase-0.md`](https://github.com/Player07x/Runas-Tome/blob/main/docs/fase-0.md) do Tome): digitar num livro de 297 páginas leva 2 a 3 ms por tecla, o PDF do `printToPDF` sai com as
+mesmas 297 páginas e 7.002 linhas da tela, e a formatação guardada fora do `.md` sobrevive à edição do `.md` em outro
+app sem mudar o texto.
+
+## Decisão
+
+1. **Repositório próprio, público e MIT.** O código do Tome mora em Player07x/Runas-Tome. O Codex e o app sozinho
+   usam o mesmo pacote, `@runas/tome`; o que muda é quem fornece os arquivos e os links (aqui, o cofre).
+2. **O Codex instala o Tome pela Release do GitHub.** `app/package.json` aponta para o `.tgz` de uma Release, com a
+   versão no endereço; o `npm install` guarda o hash do arquivo no `package-lock.json`, e o `npm ci` falha se o arquivo
+   mudar. Não há conta, senha nem registro de pacotes no meio. Cada versão nova do Tome é uma Release mais um PR aqui
+   trocando o endereço.
+3. **Exceção na regra 8** para os pacotes `@runas/*`: não esperam as duas semanas (o Tome sairia sempre duas semanas
+   atrasado), mas continuam com endereço exato, hash e sem script de instalação. As dependências deles seguem a regra.
+4. **O React é o do Codex** (`peerDependencies`), e o CSS vem à parte (`@runas/tome/estilo.css`), todo dentro de
+   `.runas-tome` e com as variáveis do visual Órbita.
+5. **Prévia só pela paleta de comandos** (“Abrir o Runas-Tome (prévia)”, rota `/tome`), fora do menu, enquanto o Tome
+   não edita. Ela mostra a versão instalada, e o smoke confere que abre.
+6. **O formato, já decidido para as próximas fases:** cada capítulo vira um `.md` (Markdown básico, que o Obsidian
+   abre) e um auxiliar em `.runas/tome/<id>.json`, ligados pela propriedade `tome`. Para isso, `.runas/tome/` passa a
+   sincronizar (`core/sync/paths.ts`), e o auxiliar ganha fusão por bloco. A troca dos livros sai como Codex 2.0.0,
+   com a aprovação do João livro por livro.
+
+## Consequências
+
+- O `npm ci` do Codex baixa o pacote do Tome de `github.com`, além do registro do npm. Em tempo de uso nada muda: a
+  regra 6 (sem rede) continua igual, e a CSP também.
+- O pacote é pequeno e legível (sem minificar), e o hash no `package-lock.json` prende a versão exata.
+- Mudar ou tirar algo que o Tome exporta quebra o Codex: o Tome trata isso como versão maior.
+
+## Alternativas descartadas
+
+- **GitHub Packages:** exige token até para pacote público; quem clona o Codex precisaria de uma senha para instalar.
+- **npm público:** cria uma conta e um lugar de publicação fora do GitHub, com mais uma coisa para proteger.
+- **Submódulo do git:** o Codex compilaria o Tome junto, e os dois repositórios ficariam presos um ao outro em cada
+  commit.

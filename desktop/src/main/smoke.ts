@@ -164,12 +164,17 @@ export const SMOKE_SCRIPT = `(async () => {
   // U36: a barra do topo mede sempre --topbar-height, em toda rota (antes encolhia nas páginas longas).
   const topbarExpected = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar-height"))
   result.topbar = { expected: topbarExpected, wrong: [] }
-  for (const route of ["/", "/notas", "/notas/grafico", "/agenda", "/wiki", "/wiki/calendario", "/wiki/linha-do-tempo", "/wiki/mapa", "/campanhas", "/livros", "/vtt", "/transferir", "/config"]) {
+  for (const route of ["/", "/notas", "/notas/grafico", "/agenda", "/wiki", "/wiki/calendario", "/wiki/linha-do-tempo", "/wiki/mapa", "/campanhas", "/livros", "/vtt", "/transferir", "/config", "/tome"]) {
     location.hash = route
     await wait(400)
     const height = document.querySelector(".topbar")?.getBoundingClientRect().height ?? 0
     if (Math.abs(height - topbarExpected) > 0.5) result.topbar.wrong.push(route + " " + height)
   }
+
+  // ADR 0041: a prévia do Runas-Tome abre pela rota, com o pacote que o Codex instalou pela Release.
+  location.hash = "/tome"
+  const tomeVersion = await until(() => document.querySelector(".runas-tome dd")?.textContent)
+  result.tome = { version: tomeVersion ?? "", title: document.querySelector("#runas-main h1")?.textContent ?? "" }
 
   if (result.vault.readOnly) {
     result.write = await errorOf(bridge.vault.write("Notas/Smoke.md", "x", null))
@@ -671,6 +676,8 @@ export function smokePassed(result: Record<string, unknown>, hasVault: boolean):
   const topbar = result.topbar as { expected?: number; wrong?: string[] } | undefined
   if (!topbar || !(Number(topbar.expected) > 0) || !Array.isArray(topbar.wrong) || topbar.wrong.length > 0) return false
   if (!/^\d+\.\d+\.\d+/.test(String(result.version)) || result.updatesRow !== true) return false
+  const tome = result.tome as { version?: string; title?: string } | undefined
+  if (!tome || !/^\d+\.\d+\.\d+$/.test(tome.version ?? "") || tome.title !== "Runas-Tome") return false
   if (vault?.readOnly) return String(result.write).startsWith("Cofre em somente leitura") && String(result.snippet).startsWith("Cofre em somente leitura") && String(result.binaryWrite).startsWith("Cofre em somente leitura")
   const links = Array.isArray(result.linksAfterRename) ? (result.linksAfterRename as string[]) : []
   const notesC5c = result.notesC5c as Record<string, unknown> | undefined
