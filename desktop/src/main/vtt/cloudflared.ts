@@ -4,7 +4,7 @@ import { arch, platform } from "node:process"
 import { join } from "node:path"
 import { spawn, type ChildProcess } from "node:child_process"
 
-interface ReleaseAsset { name: string; executable: string }
+export interface ReleaseAsset { name: string; executable: string }
 
 interface ReleaseMetadata {
   body: string
@@ -18,7 +18,7 @@ const OFFICIAL_HOSTS = new Set([
   "release-assets.githubusercontent.com",
 ])
 
-function assetForPlatform(): ReleaseAsset {
+export function assetForPlatform(): ReleaseAsset {
   const suffix = platform === "win32" ? ".exe" : ""
   if (platform === "win32" && arch === "x64") return { name: "cloudflared-windows-amd64.exe", executable: `cloudflared-windows-amd64${suffix}` }
   if (platform === "win32" && arch === "arm64") return { name: "cloudflared-windows-arm64.exe", executable: `cloudflared-windows-arm64${suffix}` }
@@ -78,12 +78,39 @@ async function latestRelease(): Promise<ReleaseMetadata> {
   return { body, assets }
 }
 
-/** Baixa somente do release oficial e confere o SHA-256 publicado pelo release antes de usar. */
+/**
+ * A cópia já baixada, se ela ainda bate com o SHA-256 gravado ao lado quando
+ * veio do release oficial. Arquivo ausente, cortado ou alterado não conta.
+ */
+async function verifiedLocalCopy(target: string, checksumPath: string): Promise<string | null> {
+  try {
+    const recorded = (await readFile(checksumPath, "utf8")).trim().toLowerCase()
+    if (!/^[a-f0-9]{64}$/.test(recorded)) return null
+    return checksum(await readFile(target)) === recorded ? target : null
+  } catch { return null }
+}
+
+/**
+ * Baixa somente do release oficial e confere o SHA-256 publicado pelo release antes de usar.
+ * Se o GitHub não responder (sem internet, ou a API sem token no limite de 60
+ * consultas por hora, que devolve 403), usa a cópia já baixada e conferida, e a
+ * atualização fica para a próxima vez; sem cópia local, o erro sobe como antes.
+ */
 export async function ensureCloudflared(userData: string): Promise<string> {
   const asset = assetForPlatform()
   const directory = join(userData, "cloudflared")
   const target = join(directory, asset.executable)
   const checksumPath = `${target}.sha256`
+  try {
+    return await updateCloudflared(asset, directory, target, checksumPath)
+  } catch (error) {
+    const local = await verifiedLocalCopy(target, checksumPath)
+    if (local) return local
+    throw error
+  }
+}
+
+async function updateCloudflared(asset: ReleaseAsset, directory: string, target: string, checksumPath: string): Promise<string> {
   const release = await latestRelease()
   const metadata = release.assets.find((candidate) => candidate.name === asset.name)
   const expected = releaseChecksum(release.body, asset.name)
