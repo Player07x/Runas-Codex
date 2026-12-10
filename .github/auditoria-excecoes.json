@@ -138,5 +138,19 @@
     "motivo": "node-tar: um .tar malicioso consome memória sem limite e passa por cima do maxDecompressionRatio (negação de serviço). Aviso publicado em 05/12/2026 (UTC); a correção só existe na linha 8 (8.0.0, 28/11/2026), que completa as duas semanas da regra 8 em 12/12, junto com as outras exceções do tar. Só entra nas ferramentas de build, que extraem pacotes do registro npm e os cabeçalhos do Node; não vai no app instalado (npm ls tar --omit=dev não acha nada).",
     "registrada": "2026-12-04",
     "revisarAte": "2026-12-14"
+  },
+  {
+    "aviso": "GHSA-5qxq-cgm8-6j7r",
+    "pacote": "tar 7.5.22 (corrigido em 8.0.0)",
+    "motivo": "node-tar: um .tar com links simbólicos muito fundos faz a extração assíncrona gastar memória sem limite até derrubar o processo (negação de serviço). Avisos publicados em 07/12/2026 (UTC); a correção só existe na linha 8 (8.0.0, 28/11/2026), que completa as duas semanas da regra 8 em 12/12, junto com as outras exceções do tar. Só entra nas ferramentas de build, que extraem pacotes do registro npm e os cabeçalhos do Node; não vai no app instalado (npm ls tar --omit=dev não acha nada).",
+    "registrada": "2026-12-10",
+    "revisarAte": "2026-12-14"
+  },
+  {
+    "aviso": "GHSA-343g-5v7x-x325",
+    "pacote": "tar 7.5.22 (corrigido em 8.0.0)",
+    "motivo": "node-tar: um .tar com links simbólicos muito fundos faz a extração assíncrona gastar memória sem limite até derrubar o processo (negação de serviço). Avisos publicados em 07/12/2026 (UTC); a correção só existe na linha 8 (8.0.0, 28/11/2026), que completa as duas semanas da regra 8 em 12/12, junto com as outras exceções do tar. Só entra nas ferramentas de build, que extraem pacotes do registro npm e os cabeçalhos do Node; não vai no app instalado (npm ls tar --omit=dev não acha nada).",
+    "registrada": "2026-12-10",
+    "revisarAte": "2026-12-14"
   }
 ]
