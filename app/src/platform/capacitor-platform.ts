@@ -44,6 +44,8 @@ interface RunasVaultPlugin extends AndroidBinaryPlugin {
   restoreTrash(options: { path: string; target: string }): Promise<NativeEntry>
   listTransferFiles(options: { includeWorlds: boolean }): Promise<{ entries: NativeEntry[] }>
   writeManagedTransfer(options: { path: string; base64: string; expected: { size: number; mtime: number } | null }): Promise<NativeEntry>
+  readTomeAux(options: { path: string }): Promise<{ text: string | null; entry?: NativeEntry }>
+  writeTomeAux(options: { path: string; content: string; expected: { size: number; mtime: number } | null }): Promise<NativeEntry>
   installSnippet(options: { css: string }): Promise<{ path: string }>
   backup(): Promise<BackupInfo>
   listBackups(): Promise<{ backups: BackupInfo[] }>
@@ -181,6 +183,15 @@ export function createCapacitorPlatform(): Platform {
     readBinaryStream: binary.readStream,
     // 1.10 (U127, ADR 0040): a casca da sincronização com os aparelhos pareados (plugin `RunasSync`).
     syncShell: async () => createAndroidSyncShell(),
+    // Runas-Tome (ADR 0041): o auxiliar de um capítulo, pela área confinada `.runas/tome` (como as mesas).
+    async readTomeAux(path) {
+      const { text, entry } = await RunasVault.readTomeAux({ path })
+      return text == null || !entry ? null : { text, entry: { path, size: entry.size, mtime: entry.mtime } }
+    },
+    writeTomeAux: async (path, content, expected) => {
+      const entry = await RunasVault.writeTomeAux({ path, content, expected: expected && { size: expected.size, mtime: expected.mtime } })
+      return { path, size: entry.size, mtime: entry.mtime }
+    },
   }
   result.vtt = createAndroidVttApi(result)
   return result

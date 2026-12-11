@@ -75,6 +75,12 @@ export interface VaultState {
    * ou `null` quando não se sabe o quê (cofre aberto, importação, eventos perdidos). A sincronização varre só esses.
    */
   onChanged?(listener: (paths: readonly string[] | null) => void): () => void
+  /**
+   * Runas-Tome (ADR 0041): o auxiliar de um capítulo (`.runas/tome/<id>.json`). Fica fora do índice, como as mesas;
+   * gravar avisa o `onChanged` com o caminho, para a sincronização levá-lo. Ausente onde a plataforma não oferece.
+   */
+  readTomeAux?(path: string): Promise<{ text: string; entry: VaultEntry } | null>
+  writeTomeAux?(path: string, content: string, expected: VaultEntry | null): Promise<VaultEntry>
 }
 
 const VaultContext = createContext<VaultState | null>(null)
@@ -434,8 +440,21 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     return task.finally(() => { if (importing.current === task) importing.current = null })
   }, [info, open, requireIndex, bump])
 
+  const readTomeAux = useCallback((path: string) => {
+    if (!indexRef.current || !info) return Promise.reject(new Error("Nenhum cofre aberto."))
+    return platform.readTomeAux!(path)
+  }, [info])
+  const writeTomeAux = useCallback(async (path: string, content: string, expected: VaultEntry | null) => {
+    requireIndex()
+    const entry = await platform.writeTomeAux!(path, content, expected)
+    // O índice não guarda os auxiliares; o aviso leva o caminho para a sincronização (D2).
+    bump([path])
+    return entry
+  }, [requireIndex, bump])
+  const tome = platform.readTomeAux && platform.writeTomeAux ? { readTomeAux, writeTomeAux } : {}
+
   return (
-    <VaultContext.Provider value={{ platform, info, index, version, config, templates, loading, error, choose, create, setWritable, reload, save, createNote, createFolder, rename, trash, setProperty, createFile, addAttachment, restoreTrash, importTransfer, onChanged }}>
+    <VaultContext.Provider value={{ platform, info, index, version, config, templates, loading, error, choose, create, setWritable, reload, save, createNote, createFolder, rename, trash, setProperty, createFile, addAttachment, restoreTrash, importTransfer, onChanged, ...tome }}>
       {children}
     </VaultContext.Provider>
   )

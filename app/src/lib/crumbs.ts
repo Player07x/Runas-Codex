@@ -50,6 +50,7 @@ export function crumbsFor(route: readonly string[]): Crumb[] {
     else crumbs.push({ label: VTT_LABELS[second] ?? label(second) })
   }
   if (first === "config" && second) crumbs.push({ label: CONFIG_LABELS[second] ?? label(second) })
+  if (first === "tome" && second) crumbs.push({ label: fileLabel(second) })
   if (first === "ajuda" && second) crumbs.push({ label: second === "exemplos" ? "Notas de exemplo e tour" : helpTopic(second)?.title ?? label(second) })
   return crumbs
 }

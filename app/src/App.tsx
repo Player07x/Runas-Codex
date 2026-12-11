@@ -91,7 +91,7 @@ export function App() {
       screen = <HelpScreen />
       break
     case "tome":
-      screen = <TomeScreen />
+      screen = <TomeScreen path={rest[0]} />
       break
     default:
       screen = <Home />

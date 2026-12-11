@@ -163,6 +163,13 @@ export interface Platform {
    * na rede local, disco). Ausente onde ainda não existe (desktop no PR C, Android no PR D).
    */
   syncShell?(): Promise<SyncShell>
+  /**
+   * Runas-Tome (ADR 0041): lê o auxiliar de um capítulo (`.runas/tome/<id>.json`, sem as cópias de conflito) pela área
+   * confinada, como a das mesas; `null` se ele não existe. O `.md` do capítulo continua no `readTexts`.
+   */
+  readTomeAux?(path: string): Promise<{ text: string; entry: VaultEntry } | null>
+  /** Grava o auxiliar com a versão lida (`null` só cria; se mudou desde a leitura, recusa), como o `writeText`. */
+  writeTomeAux?(path: string, content: string, expected: VaultEntry | null): Promise<VaultEntry>
 }
 
 /** Destino de uma exportação em pedaços. `abort` apaga o que já foi escrito. */

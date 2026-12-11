@@ -9,6 +9,11 @@ export function vaultRoute(path: string): string {
   return `/notas/${encodeURIComponent(path)}`
 }
 
+/** Rota de um capítulo no Runas-Tome (ADR 0041); o caminho vai num segmento só, como em Notas. */
+export function tomeRoute(path: string): string {
+  return `/tome/${encodeURIComponent(path)}`
+}
+
 /** Rota de uma nota pelo espaço dela: artigos de `Wikis/` abrem na Wiki; o resto, em Notas. */
 export function noteRoute(path: string): string {
   // Quadros `.canvas` abrem no editor de quadros, onde quer que estejam.

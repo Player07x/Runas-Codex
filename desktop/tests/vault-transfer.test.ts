@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { listTransferFiles, writeManagedTransfer } from "../src/main/vault-transfer"
+import { listTransferFiles, readTomeAux, writeManagedTransfer, writeTomeAux } from "../src/main/vault-transfer"
 let root: string
 beforeEach(async () => { root = await mkdtemp(join(tmpdir(), "runas-transfer-")) })
 afterEach(async () => { await rm(root, { recursive: true, force: true }) })
@@ -35,6 +35,33 @@ describe("arquivos de mesas nos pacotes", () => {
       await symlink(outside, join(root, ".runas"), "dir")
       await expect(writeManagedTransfer(root, ".runas/mesas/porto/mesa.json", new Uint8Array([1]), null)).rejects.toThrow("link")
       await expect(readFile(join(outside, "mesas/porto/mesa.json"))).rejects.toThrow()
+    } finally { await rm(outside, { recursive: true, force: true }) }
+  })
+})
+describe("auxiliares do Runas-Tome", () => {
+  const path = ".runas/tome/abc123DEF456.json"
+  it("lê sem criar a pasta e grava só com a versão lida", async () => {
+    expect(await readTomeAux(root, path)).toBeNull()
+    await expect(readFile(join(root, ".runas"))).rejects.toThrow()
+    const first = await writeTomeAux(root, path, '{"v":1}', null)
+    expect(first.path).toBe(path)
+    expect(await readTomeAux(root, path)).toEqual({ text: '{"v":1}', entry: first })
+    await expect(writeTomeAux(root, path, "{}", null)).rejects.toThrow("Já existe")
+    const second = await writeTomeAux(root, path, '{"v":2}', first)
+    await writeFile(join(root, path), "alteração externa maior")
+    await expect(writeTomeAux(root, path, "{}", second)).rejects.toThrow("mudou fora")
+    expect(await readFile(join(root, path), "utf8")).toBe("alteração externa maior")
+  })
+  it.each([".runas/tome/abc.sync-conflict-20261211-101010-ABCDEFG.json", ".runas/tome/sub/abc.json", ".runas/tome/../senha.json", ".runas/mesas/porto/mesa.json", "Livros/abc.json"])("recusa o caminho %s", async bad => {
+    await expect(writeTomeAux(root, bad, "{}", null)).rejects.toThrow("inválido")
+    await expect(readTomeAux(root, bad)).rejects.toThrow("inválido")
+  })
+  it.skipIf(process.platform === "win32")("recusa link na pasta .runas sem gravar fora do cofre", async () => {
+    const outside = await mkdtemp(join(tmpdir(), "runas-fora-"))
+    try {
+      await symlink(outside, join(root, ".runas"), "dir")
+      await expect(writeTomeAux(root, path, "{}", null)).rejects.toThrow("link")
+      await expect(readFile(join(outside, "tome/abc123DEF456.json"))).rejects.toThrow()
     } finally { await rm(outside, { recursive: true, force: true }) }
   })
 })

@@ -173,7 +173,8 @@ export const SMOKE_SCRIPT = `(async () => {
 
   // ADR 0041: a prévia do Runas-Tome abre pela rota, com o pacote que o Codex instalou pela Release.
   location.hash = "/tome"
-  const tomeVersion = await until(() => document.querySelector(".runas-tome dd")?.textContent)
+  // Com um cofre, a rota lista os capítulos e mostra a versão no cabeçalho; sem cofre, o editor vazio a mostra.
+  const tomeVersion = await until(() => document.querySelector("[data-tome-versao], .runas-tome dd")?.textContent)
   result.tome = { version: tomeVersion ?? "", title: document.querySelector("#runas-main h1")?.textContent ?? "" }
 
   if (result.vault.readOnly) {

@@ -1,4 +1,5 @@
 import { checkTransfers } from "./transfer-smoke"
+import { checkTome } from "./tome-smoke"
 import { DesktopTray } from "./tray"
 import { exportBookPdf } from "./books-pdf"
 import { mkdtemp, writeFile } from "node:fs/promises"
@@ -148,6 +149,12 @@ function registerIpc(): void {
     vtt.closeWorld()
     return vault.writeManagedTransfer(text(path, "caminho"), bytes, version)
   })
+  handle(IPC.vaultTomeRead, (_event, path) => vault.readTomeAux(text(path, "caminho")))
+  handle(IPC.vaultTomeWrite, (_event, path, content, expected) => {
+    const version = versionOf(expected)
+    if (version === undefined) throw new Error("A versão lida é obrigatória para gravar o auxiliar do Tome.")
+    return vault.writeTomeAux(text(path, "caminho"), text(content, "conteúdo"), version)
+  })
   handle(IPC.vaultWriteBinary, (_event, path, content, expected) => {
     if (!(content instanceof Uint8Array)) throw new Error("Parâmetro inválido: conteúdo.")
     return vault.writeBinary(text(path, "caminho"), content, versionOf(expected))
@@ -295,6 +302,8 @@ async function runSmoke(window: BrowserWindow): Promise<void> {
     const master = result.master as { key?: string | null } | undefined
     if (result.room && master?.key) result.masterCheck = await checkMaster(window, (result.room as { port: number }).port, master.key, String(result.masterScene ?? ""), () => vtt.master.rotate(), argValue("shot-master"))
     if (result.vault && !(result.vault as { readOnly: boolean }).readOnly) result.transfers = await checkTransfers(window)
+    // ADR 0041: abrir, editar e salvar um capítulo no Runas-Tome (o par .md + auxiliar).
+    if (result.vault && !(result.vault as { readOnly: boolean }).readOnly) result.tomeChapter = await checkTome(window)
     if (result.vault) result.sync = await checkSync(window, desktopSync)
     const shot = argValue("shot")
     if (shot) await writeFile(shot, (await window.webContents.capturePage()).toPNG())
@@ -308,6 +317,7 @@ async function runSmoke(window: BrowserWindow): Promise<void> {
     ok = smokePassed(result, vault.rootPath !== null) && spellcheckPassed(spellcheckReport()) && (!result.transfers || (result.transfers as { ok?: boolean }).ok === true) && result.windowTitle === "Runas-Codex"
     ok = ok && result.pagePermissions === true
     ok = ok && (!result.sync || (result.sync as { ok?: boolean }).ok === true)
+    ok = ok && (!result.tomeChapter || (result.tomeChapter as { ok?: boolean }).ok === true)
     // `--hold=<segundos>`: mantém a sala aberta para conferir a página dos jogadores num navegador.
     const hold = Number(argValue("hold") ?? 0)
     if (hold > 0) await new Promise((resolve) => setTimeout(resolve, Math.min(hold, 600) * 1000))

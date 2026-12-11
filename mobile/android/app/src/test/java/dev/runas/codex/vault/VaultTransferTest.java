@@ -33,6 +33,25 @@ public class VaultTransferTest {
         assertTrue(VaultTransfer.accepts(".runas/mesas/porto/mesa.json"));
         assertTrue(VaultTransfer.accepts(".runas/mesas/porto/assets/maps/mapa.png"));
     }
+    @Test public void auxiliarDoTomeLidoEGravadoComVersaoEsperada() throws Exception {
+        VaultStore root = new VaultStore(temporary.newFolder());
+        File journal = temporary.newFolder();
+        String path = ".runas/tome/abc123DEF456.json";
+        assertNull(VaultTransfer.readTomeAux(root, journal, path));
+        assertFalse(new File(root.root(), ".runas").exists());
+        VaultStore.Entry first = VaultTransfer.writeTomeAux(root, journal, path, "{\"v\":1}", null, true);
+        assertEquals(path, first.path);
+        assertThrows(java.io.IOException.class, () -> VaultTransfer.writeTomeAux(root, journal, path, "{}", null, true));
+        assertThrows(java.io.IOException.class, () -> VaultTransfer.writeTomeAux(root, journal, path, "{}", null, false));
+        Object[] read = VaultTransfer.readTomeAux(root, journal, path);
+        assertEquals("{\"v\":1}", read[0]);
+        VaultStore.Entry second = VaultTransfer.writeTomeAux(root, journal, path, "{\"v\":2}", new VaultStore.Version(first.size, first.mtime), false);
+        Files.write(new File(root.root(), path).toPath(), "externo maior que antes".getBytes(StandardCharsets.UTF_8));
+        assertThrows(java.io.IOException.class, () -> VaultTransfer.writeTomeAux(root, journal, path, "{}", new VaultStore.Version(second.size, second.mtime), false));
+        for (String bad : new String[] { ".runas/tome/abc.sync-conflict-20261211-101010-ABCDEFG.json", ".runas/tome/sub/abc.json", ".runas/mesas/porto/mesa.json", "Livros/abc.json" }) {
+            assertThrows(bad, java.io.IOException.class, () -> VaultTransfer.writeTomeAux(root, journal, bad, "{}", null, true));
+        }
+    }
     @Test public void recusaLinkNaPastaInternaSemCriarArquivosForaDoCofre() throws Exception {
         File root = temporary.newFolder(), outside = temporary.newFolder();
         Files.createSymbolicLink(new File(root, ".runas").toPath(), outside.toPath());
