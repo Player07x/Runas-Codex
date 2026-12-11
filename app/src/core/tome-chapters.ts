@@ -15,11 +15,18 @@ type Version = { path: string; size: number; mtime: number }
 /** O que o capítulo precisa da nota indexada (`IndexedNote` serve). */
 export type ChapterNote = { path: string; text: string; meta?: { frontmatter: { data: Record<string, unknown> | null } | null } }
 
+/**
+ * O Tome lê e escreve o `.md` com `\n`. Um arquivo com `\r\n` (gravado no Windows, ou com o git do Windows) vai para o
+ * editor com `\n` e volta ao disco com `\r\n`: sem isso, o Tome não acha a propriedade `tome` dele.
+ */
+export const toLf = (md: string) => md.replace(/\r\n/g, "\n")
+const usesCrlf = (md: string) => md.includes("\r\n")
+
 /** O id do auxiliar pela propriedade `tome`, ou `null` se não há um válido. */
 export function tomeIdOf(note: ChapterNote): string | null {
   // O índice já leu o frontmatter: só quem tem a propriedade passa pela leitura do Tome.
   if (note.meta && !(note.meta.frontmatter?.data && "tome" in note.meta.frontmatter.data)) return null
-  const id = idDoAuxiliar(note.text)
+  const id = idDoAuxiliar(toLf(note.text))
   return id && idValido(id) ? id : null
 }
 
@@ -41,7 +48,7 @@ export function tomeIdUsedByOther(notes: Iterable<ChapterNote>, id: string, path
 /** O par aberto (ou salvo por último) e as versões com que ele foi lido. */
 export type TomeChapter = {
   path: string
-  /** O `.md` como foi aberto ou salvo; ao salvar, o cofre ainda precisa ter este texto. */
+  /** O `.md` como está no disco (aberto ou salvo); ao salvar, o cofre ainda precisa ter este texto. */
   md: string
   /** O texto do auxiliar, ou `null` se o capítulo ainda não tem um (abre como texto puro). */
   aux: string | null
@@ -58,6 +65,9 @@ export interface TomeChapterVault {
   readTomeAux(path: string): Promise<{ text: string; entry: Version } | null>
   writeTomeAux(path: string, content: string, expected: Version | null): Promise<Version>
 }
+
+/** O par que vai para as props do Tome: o `.md` com `\n`. */
+export const editorPair = (chapter: TomeChapter) => ({ md: toLf(chapter.md), aux: chapter.aux })
 
 /** Lê o par: o `.md` do índice e, se a propriedade `tome` aponta um, o auxiliar. */
 export async function openTomeChapter(vault: Pick<TomeChapterVault, "noteText" | "readTomeAux">, path: string): Promise<TomeChapter> {
@@ -83,7 +93,9 @@ export async function saveTomeChapter(vault: TomeChapterVault, chapter: TomeChap
   const current = vault.noteText(chapter.path)
   if (current === undefined) throw new Error(`“${chapter.path}” saiu do cofre enquanto estava aberto no Tome.`)
   if (current !== chapter.md) throw new Error(`“${chapter.path}” mudou fora do Tome desde que foi aberto. Abra o capítulo de novo para não perder o que mudou.`)
-  if (saved.md !== current) await vault.save(chapter.path, saved.md)
+  // O Tome entrega com `\n`; um arquivo que era `\r\n` continua `\r\n`.
+  const md = usesCrlf(chapter.md) ? toLf(saved.md).replace(/\n/g, "\r\n") : saved.md
+  if (md !== current) await vault.save(chapter.path, md)
   // Mesmo id: grava sobre a versão lida (ou cria, se ainda não havia). Id novo (capítulo novo ou cópia): só cria.
   const expected = auxPath === chapter.auxPath ? chapter.auxEntry : null
   let auxEntry: Version
@@ -93,5 +105,5 @@ export async function saveTomeChapter(vault: TomeChapterVault, chapter: TomeChap
     const reason = error instanceof Error ? error.message : String(error)
     throw new Error(`O texto foi salvo, mas a formatação não: ${reason} Abra o capítulo de novo antes de continuar.`)
   }
-  return { path: chapter.path, md: saved.md, aux: saved.aux, auxPath, auxEntry }
+  return { path: chapter.path, md, aux: saved.aux, auxPath, auxEntry }
 }

@@ -84,5 +84,7 @@ app sem mudar o texto.
   índice (`idDeOutro`), e a cópia ganha um auxiliar só dela.
 - A tela devolve ao Tome o par que ele entregou já no começo do salvamento: gravar o `.md` atualiza o índice e desenha
   a tela de novo, e o par antigo nas props faria o editor reabrir no meio da gravação.
+- O Tome 0.3 só acha a propriedade `tome` num `.md` com `\n`. Um capítulo com `\r\n` (Windows) vai para o editor com
+  `\n` e volta ao disco com `\r\n`, então o arquivo continua como era.
 - Ficam para depois: os links do cofre dentro do editor, as imagens do cofre no editor (`resolverImagem`) e os
   auxiliares no pacote de transferência e no backup.

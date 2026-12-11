@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { abrirPar, caminhoDoAuxiliar, gravarCapitulo, idDoAuxiliar, type DocumentoSalvo } from "@runas/tome"
 import { createMemoryPlatform } from "../platform/memory-platform"
 import { VaultIndex } from "./vault-index"
-import { isTomeChapter, openTomeChapter, saveTomeChapter, tomeIdUsedByOther, type TomeChapterVault } from "./tome-chapters"
+import { editorPair, isTomeChapter, openTomeChapter, saveTomeChapter, tomeIdOf, tomeIdUsedByOther, type TomeChapterVault } from "./tome-chapters"
 
 // Texto inventado para o teste (nada dos livros do cofre).
 const CAPITULO = "Livros/Exemplo/Capitulo 1.md"
@@ -133,6 +133,30 @@ describe("capítulos no Runas-Tome", () => {
     const copia = await saveTomeChapter(vault, aberta, salvo)
     expect(await disco(copia.auxPath!)).toBe(salvo.aux)
     expect(await disco(original.auxPath!)).toBe(original.aux)
+  })
+
+  it("mantém o \\r\\n de um capítulo gravado no Windows e acha o auxiliar dele ao abrir de novo", async () => {
+    const crlf = TEXTO.replace(/\n/g, "\r\n")
+    const { vault, disco } = await cofre({ [CAPITULO]: crlf })
+    const aberto = await openTomeChapter(vault, CAPITULO)
+    // O Tome recebe o `.md` com `\n` (o dele não acha a propriedade `tome` num frontmatter com `\r\n`).
+    expect(editorPair(aberto).md).toBe(TEXTO)
+    const salvo = editarESalvar(editorPair(aberto).md, aberto.aux)
+    const depois = await saveTomeChapter(vault, aberto, salvo)
+    const md = (await disco(CAPITULO))!
+    expect(md).toBe(salvo.md.replace(/\n/g, "\r\n"))
+    expect(md.replace(/\r\n/g, "")).not.toContain("\n")
+    expect(tomeIdOf({ path: CAPITULO, text: md })).toBe(salvo.id)
+    expect(isTomeChapter({ path: "Notas/copia.md", text: md })).toBe(true)
+
+    const reaberto = await openTomeChapter(vault, CAPITULO)
+    expect(reaberto).toEqual(depois)
+    expect(reaberto.aux).toBe(salvo.aux)
+    expect(abrirPar(editorPair(reaberto).md, reaberto.aux).reancorado).toBe(false)
+    expect(temSublinhado(editorPair(reaberto).md, reaberto.aux)).toBe(true)
+    // Salvar de novo mantém o mesmo auxiliar (sem id novo a cada gravação).
+    const outra = await saveTomeChapter(vault, reaberto, editarESalvar(editorPair(reaberto).md, reaberto.aux))
+    expect(outra.auxPath).toBe(depois.auxPath)
   })
 
   it("recusa um caminho de auxiliar que não é o do id", async () => {

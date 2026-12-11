@@ -5,7 +5,7 @@ import "@runas/tome/estilo.css"
 import { ListRow, Notice, PageHeader } from "../components/kit/Layout"
 import { useToast } from "../components/ui"
 import { noteName } from "../core/text"
-import { isTomeChapter, openTomeChapter, saveTomeChapter, tomeIdUsedByOther, type TomeChapter, type TomeChapterVault } from "../core/tome-chapters"
+import { editorPair, isTomeChapter, openTomeChapter, saveTomeChapter, tomeIdUsedByOther, type TomeChapter, type TomeChapterVault } from "../core/tome-chapters"
 import { tomeRoute, vaultRoute } from "../lib/vault-notes"
 import { useOptionalVault, type VaultState } from "../platform/VaultProvider"
 
@@ -81,7 +81,7 @@ function TomeChapterView({ path, vault }: { path: string; vault: VaultState | nu
     const reader = tomeRef.current ?? { noteText: (p: string) => index.note(p)?.text, readTomeAux: async () => null }
     let current = true
     openTomeChapter(reader, path).then(
-      (chapter) => { if (current) { chapterRef.current = chapter; setLoaded({ status: "pronto", documento: { md: chapter.md, aux: chapter.aux } }) } },
+      (chapter) => { if (current) { chapterRef.current = chapter; setLoaded({ status: "pronto", documento: editorPair(chapter) }) } },
       (error: unknown) => { if (current) setLoaded({ status: "erro", message: error instanceof Error ? error.message : String(error) }) },
     )
     return () => { current = false }
@@ -97,7 +97,7 @@ function TomeChapterView({ path, vault }: { path: string; vault: VaultState | nu
       if (!writer || !chapter) throw new Error("O capítulo não está aberto para gravar.")
       chapterRef.current = await saveTomeChapter(writer, chapter, saved)
     } catch (error) {
-      if (chapter && chapterRef.current === chapter) setLoaded({ status: "pronto", documento: { md: chapter.md, aux: chapter.aux } })
+      if (chapter && chapterRef.current === chapter) setLoaded({ status: "pronto", documento: editorPair(chapter) })
       // O Tome só diz “não foi possível salvar”; o motivo vem no aviso do Codex.
       toast.error(error)
       throw error
