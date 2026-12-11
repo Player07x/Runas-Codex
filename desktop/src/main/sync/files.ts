@@ -3,9 +3,9 @@ import { createReadStream } from "node:fs"
 import { constants, copyFile, lstat, mkdir, open, readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises"
 import { basename, extname, join } from "node:path"
 import { managedWorldPath } from "../../../../app/src/core/transfer/archive"
-import { syncPathStatus, WORLDS_PREFIX } from "../../../../app/src/core/sync/paths"
+import { syncPathStatus, TOME_PREFIX, WORLDS_PREFIX } from "../../../../app/src/core/sync/paths"
 import type { FileStat, SyncFile } from "../../../../app/src/core/sync/types"
-import { managedWorldsRoot } from "../vault-transfer"
+import { managedTomeRoot, managedWorldsRoot } from "../vault-transfer"
 import { publishVerifiedFile, resolveInside, sameVersion, trashPath, VaultError } from "../vault"
 
 /**
@@ -102,10 +102,16 @@ export async function hashSyncFiles(root: string, paths: string[]): Promise<Reco
   return result
 }
 
-/** Onde publicar `path`: no cofre, ou na área das mesas com o caminho relativo a ela. */
+/** Onde publicar `path`: no cofre, ou na área das mesas ou dos auxiliares do Tome, com o caminho relativo a ela. */
 async function publishPlace(root: string, path: string): Promise<{ root: string; path: string }> {
   const status = syncPathStatus(path, true)
   if (status.kind !== "sync") throw new VaultError(`A sincronização não grava “${path}”.`)
+  if (path.startsWith(TOME_PREFIX)) {
+    // `syncPathStatus` já conferiu o nome: um arquivo direto na pasta, sem ponto no começo nem subpasta.
+    const tome = await managedTomeRoot(root, true)
+    if (!tome) throw new VaultError(`Caminho inválido para o auxiliar do Tome: ${path}`)
+    return { root: tome, path: path.slice(TOME_PREFIX.length) }
+  }
   if (!path.startsWith(WORLDS_PREFIX)) return { root, path }
   const relative = managedWorldPath(path)
   const worlds = relative ? await managedWorldsRoot(root, true) : null
@@ -286,11 +292,14 @@ export async function cleanPartials(partials: string, now = Date.now(), maxAge =
 export const MAX_NOTE_TEXT = 4 * 1024 * 1024
 
 /** 1.11 (C4): o texto das notas (`.md`, UTF-8 válido, com o BOM se houver); o que não deu para ler fica de fora. */
+/** Os textos que a sincronização junta num conflito: as notas e os auxiliares do Runas-Tome (e as cópias deles). */
+export const isSyncText = (path: string): boolean => /\.md$/i.test(path) || (path.startsWith(TOME_PREFIX) && syncPathStatus(path, true).kind === "sync")
+
 export async function readSyncTexts(root: string, paths: string[]): Promise<Record<string, string>> {
   const result: Record<string, string> = {}
   const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })
   for (const path of paths) {
-    if (!/\.md$/i.test(path)) continue
+    if (!isSyncText(path)) continue
     try {
       const full = await locateSyncFile(root, path)
       const info = await stat(full)

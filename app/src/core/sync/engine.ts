@@ -1,10 +1,12 @@
 import { mergeThreeWay, normalizeForCompare } from "../sync-conflict-batch"
 import { Sha256 } from "../transfer/sha256"
 import { commonBase, isNotePath, type BaseStore } from "./bases"
+import { isTomeAuxPath, tomeAuxId } from "./paths"
 import { keepDeletions, massDeletion, planPull, type NextRecord, type SyncAction, type SyncStep } from "./plan"
 import { latestRecords, previewPull, type SyncPreview } from "./preview"
 import { createIndex, deserializeIndex, inScope, parseWireRecord, recordsSince, scanIndex, serializeIndex, type ScanResult } from "./sync-index"
 import type { SyncScanEntry } from "./scan-log"
+import { chapterText, mergeTomeAux } from "./tome-merge"
 import type { DeviceId, FileStat, SyncFile, SyncIndex, SyncProblem, SyncRecord, VersionVector, WireRecord } from "./types"
 import { bumpVersion, sameVersion } from "./version"
 
@@ -68,6 +70,9 @@ export interface EngineOptions {
    */
   bases?: BaseStore
 }
+
+/** Arquivos de texto que a sincronização junta num conflito: as notas e os auxiliares do Runas-Tome (ADR 0041). */
+const isMergeable = (path: string) => isNotePath(path) || isTomeAuxPath(path)
 
 /** Contadores deste motor desde que abriu (roteiros de desempenho). */
 export interface EngineMetrics { fullScans: number; pathScans: number; saves: number; hashed: number; scanMs: number; merged: number }
@@ -200,7 +205,7 @@ export class SyncEngine {
   private captureSent(records: readonly WireRecord[]): void {
     const bases = this.options.bases, read = this.vault.readTexts?.bind(this.vault)
     if (!bases || !read) return
-    const notes = records.filter(record => record.hash !== null && isNotePath(record.path) && this.index.records.get(record.path)?.stat)
+    const notes = records.filter(record => record.hash !== null && isMergeable(record.path) && this.index.records.get(record.path)?.stat)
     if (!notes.length) return
     this.capturing = this.capturing.then(async () => {
       for (let i = 0; i < notes.length; i += 200) {
@@ -237,7 +242,7 @@ export class SyncEngine {
   }
 
   private planOptions() {
-    return { includeWorlds: this.options.includeWorlds, maxFileSize: this.options.maxFileSize, busy: this.options.busy }
+    return { includeWorlds: this.options.includeWorlds, maxFileSize: this.options.maxFileSize, busy: this.options.busy, mergeTome: !!(this.vault.readTexts && this.vault.writeText) }
   }
 
   private now(): number { return this.options.now?.() ?? Date.now() }
@@ -315,7 +320,7 @@ export class SyncEngine {
 
     // A versão de cada nota daqui antes da rodada, para achar a base de um conflito depois (1.11, C4).
     const before = new Map<string, VersionVector>()
-    for (const step of plan.steps) { const mine = this.index.records.get(step.path); if (mine && isNotePath(step.path)) before.set(step.path, mine.version) }
+    for (const step of plan.steps) { const mine = this.index.records.get(step.path); if (mine && isMergeable(step.path)) before.set(step.path, mine.version) }
     let stop = Infinity, applied = 0
     const failed: { path: string; error: string }[] = []
     for (const item of plan.deferred) stop = Math.min(stop, item.seq)
@@ -353,19 +358,22 @@ export class SyncEngine {
     await this.capturing
     const remote = new Map(incoming.map(record => [record.path, record]))
     const conflicts = new Set<string>()
-    for (const step of steps) {
-      if (failed.has(step.path) || !isNotePath(step.path)) continue
+    const notes = steps.filter(step => isNotePath(step.path)), auxiliaries = steps.filter(step => isTomeAuxPath(step.path))
+    // As notas primeiro: o auxiliar de um capítulo se junta sobre o `.md` já juntado.
+    for (const step of [...notes, ...auxiliaries]) {
+      if (failed.has(step.path)) continue
       const copy = step.actions.find((action): action is Extract<SyncAction, { target: string }> => (action.kind === "download" || action.kind === "copy") && action.target !== step.path)
       if (!copy) continue
       conflicts.add(step.path)
       const sides: [VersionVector, VersionVector] | null = before.has(step.path) && remote.has(step.path) ? [before.get(step.path)!, remote.get(step.path)!.version] : null
-      try { await this.mergeConflict(step.path, copy.target, sides, bases, read) } catch { /* fica a cópia */ }
+      const combine = isNotePath(step.path) ? combineNotes : this.combineTomeAux(step.path, notes.map(note => note.path), read)
+      try { await this.mergeConflict(step.path, copy.target, sides, bases, read, combine) } catch { /* fica a cópia */ }
     }
     if (!bases) return
     // Base nova: as notas que chegaram e ficaram iguais às deste aparelho (inclusive as que já eram iguais).
     const agreed: SyncRecord[] = []
     for (const theirs of incoming) {
-      if (conflicts.has(theirs.path) || failed.has(theirs.path) || !isNotePath(theirs.path)) continue
+      if (conflicts.has(theirs.path) || failed.has(theirs.path) || !isMergeable(theirs.path)) continue
       const mine = this.index.records.get(theirs.path)
       if (theirs.hash === null && mine?.hash === null) await bases.delete(theirs.path)
       else if (theirs.hash && mine?.hash === theirs.hash && mine.stat) agreed.push(mine)
@@ -380,19 +388,28 @@ export class SyncEngine {
     await bases.flush().catch(() => undefined) // sem base gravada, a nota só não se junta sozinha da próxima vez
   }
 
-  private async mergeConflict(path: string, copyPath: string, sides: [VersionVector, VersionVector] | null, bases: BaseStore | undefined, read: (paths: string[]) => Promise<Record<string, string>>): Promise<void> {
+  /**
+   * O auxiliar de um capítulo do Tome em conflito: acha o `.md` dele (entre as notas desta rodada, depois no cofre) e
+   * junta a formatação dos dois lados sobre ele. Sem o `.md`, fica a deste aparelho.
+   */
+  private combineTomeAux(path: string, changed: readonly string[], read: (paths: string[]) => Promise<Record<string, string>>): Combine {
+    return async (kept, other, base) => {
+      if (kept === other) return kept
+      const id = tomeAuxId(path)
+      const rest = [...this.index.records.values()].filter(record => record.hash !== null && record.stat && isNotePath(record.path)).map(record => record.path)
+      const md = id ? await chapterText(id, changed, rest, read) : undefined
+      return mergeTomeAux(md, (await base()) ?? null, kept, other)
+    }
+  }
+
+  private async mergeConflict(path: string, copyPath: string, sides: [VersionVector, VersionVector] | null, bases: BaseStore | undefined, read: (paths: string[]) => Promise<Record<string, string>>, combine: Combine): Promise<void> {
     const current = this.index.records.get(path), copy = this.index.records.get(copyPath)
     if (!current?.stat || current.hash === null || !copy?.stat || copy.hash === null) return
     const texts = await read([path, copyPath])
     const kept = texts[path], other = texts[copyPath]
     if (kept === undefined || other === undefined) return
-    let result: string | undefined
-    if (normalizeForCompare(kept) === normalizeForCompare(other)) result = kept
-    else {
-      const base = bases && sides ? commonBase(await bases.get(path), ...sides) : undefined
-      const merged = base ? mergeThreeWay(base.text, kept, other) : null
-      if (merged?.clean) result = merged.text
-    }
+    const base = async () => (bases && sides ? commonBase(await bases.get(path), ...sides)?.text : undefined)
+    const result = await combine(kept, other, base)
     if (result === undefined) return
     let version = current.version
     if (result !== kept) {
@@ -460,6 +477,17 @@ export class SyncEngine {
     this.saving = run.catch(() => { this.unsaved = true })
     return run
   }
+}
+
+/** Junta o texto deste aparelho (`kept`) com o da cópia de conflito; undefined deixa a cópia. */
+type Combine = (kept: string, other: string, base: () => Promise<string | undefined>) => Promise<string | undefined>
+
+/** Notas: iguais a menos de espaços e fim de linha, ou juntadas em três vias sem sobreposição. */
+const combineNotes: Combine = async (kept, other, base) => {
+  if (normalizeForCompare(kept) === normalizeForCompare(other)) return kept
+  const text = await base()
+  const merged = text === undefined ? null : mergeThreeWay(text, kept, other)
+  return merged?.clean ? merged.text : undefined
 }
 
 /** Todas as páginas do par desde `since`. Índice novo do outro lado: a resposta já começa do zero. */

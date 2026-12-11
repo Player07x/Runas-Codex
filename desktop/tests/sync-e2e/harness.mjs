@@ -206,7 +206,7 @@ export async function previewTiles(app, { inDialog = true } = {}) {
 }
 
 /** Caminhos que viajam (como o pacote `.runas`): nada oculto, fora as mesas. */
-export const travels = path => path.startsWith(".runas/mesas/") || !path.split("/").some(part => part.startsWith("."))
+export const travels = path => path.startsWith(".runas/mesas/") || /^\.runas\/tome\/[A-Za-z0-9_-]+\.json$/.test(path) || !path.split("/").some(part => part.startsWith("."))
 
 /** Os arquivos de uma pasta, com o SHA-256 de cada um. */
 export async function snapshot(root, filter = () => true) {

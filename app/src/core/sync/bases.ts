@@ -4,7 +4,8 @@ import type { VersionVector } from "./types"
 /**
  * A “base” de cada nota (1.11, C4): o texto como estava quando os dois aparelhos se falaram pela última vez. Com ela, um
  * conflito em que cada lado mudou um trecho diferente se junta sozinho (mesclagem de três vias). Fica com o índice da
- * sincronização, fora do cofre: não viaja e não aparece no Obsidian. Só notas (`.md`).
+ * sincronização, fora do cofre: não viaja e não aparece no Obsidian. Só notas (`.md`) e os auxiliares do Runas-Tome
+ * (`.runas/tome/<id>.json`, ADR 0041), que se juntam pela fusão do próprio Tome.
  *
  * Cada base guarda o vetor de versão do texto. Só serve de base num conflito a que os dois lados já tinham visto (os dois
  * vetores contêm o dela); assim um texto que o par nunca recebeu não é usado como ponto de partida. São até

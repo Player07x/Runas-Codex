@@ -170,6 +170,17 @@ describe("publicar com a versão esperada", () => {
     await expect(publishSyncFile(root, "../fora.md", source, 2, null)).rejects.toThrow()
   })
 
+  it("publica os auxiliares do Tome pela área deles, e as cópias de conflito deles; recusa subpastas", async () => {
+    const source = await staged("{}")
+    await publishSyncFile(root, ".runas/tome/7f3c9a.json", source, 2, null)
+    expect(await readFile(join(root, ".runas/tome/7f3c9a.json"), "utf8")).toBe("{}")
+    await publishSyncFile(root, ".runas/tome/7f3c9a.sync-conflict-20261210-100908-AAAAAAA.json", source, 2, null)
+    expect(await readdir(join(root, ".runas/tome"))).toEqual(["7f3c9a.json", "7f3c9a.sync-conflict-20261210-100908-AAAAAAA.json"])
+    await expect(publishSyncFile(root, ".runas/tome/sub/x.json", source, 2, null)).rejects.toThrow("não grava")
+    await expect(publishSyncFile(root, ".runas/tome/x.js", source, 2, null)).rejects.toThrow("não grava")
+    await expect(publishSyncFile(root, ".runas/config.json", source, 2, null)).rejects.toThrow("não grava")
+  })
+
   it("copia um arquivo deste cofre conferindo a origem e o SHA-256", async () => {
     const seen = await put("Notas/a.md", "original")
     const copy = await stageLocalCopy(partials, root, "Notas/a.md", sha("original"), seen)
@@ -206,13 +217,15 @@ describe("lixeira do cofre", () => {
 })
 
 describe("texto das notas para juntar conflitos (1.11, C4)", () => {
-  it("lê só notas em UTF-8, com o BOM, e deixa de fora o resto", async () => {
+  it("lê só notas e auxiliares do Tome em UTF-8, com o BOM, e deixa de fora o resto", async () => {
     await put("Notas/a.md", "\uFEFF# A\r\nlinha\r\n")
     await put("mapa.canvas", "{}")
     await mkdir(join(root, "Notas"), { recursive: true })
     await writeFile(join(root, "Notas/binario.md"), Buffer.from([0xff, 0xfe, 0x00]))
-    const texts = await readSyncTexts(root, ["Notas/a.md", "mapa.canvas", "Notas/binario.md", "Notas/sumiu.md", "../fora.md"])
-    expect(texts).toEqual({ "Notas/a.md": "\uFEFF# A\r\nlinha\r\n" })
+    await put(".runas/tome/7f3c9a.json", "{\"formato\":1}")
+    await put(".runas/config.json", "{}")
+    const texts = await readSyncTexts(root, ["Notas/a.md", "mapa.canvas", "Notas/binario.md", "Notas/sumiu.md", "../fora.md", ".runas/tome/7f3c9a.json", ".runas/config.json"])
+    expect(texts).toEqual({ "Notas/a.md": "\uFEFF# A\r\nlinha\r\n", ".runas/tome/7f3c9a.json": "{\"formato\":1}" })
   })
 
   it("grava o texto juntado pela publicação segura, só se a nota ainda está como o motor viu", async () => {

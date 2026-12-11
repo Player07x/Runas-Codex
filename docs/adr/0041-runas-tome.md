@@ -47,3 +47,23 @@ app sem mudar o texto.
 - **npm público:** cria uma conta e um lugar de publicação fora do GitHub, com mais uma coisa para proteger.
 - **Submódulo do git:** o Codex compilaria o Tome junto, e os dois repositórios ficariam presos um ao outro em cada
   commit.
+
+## Fase 5: o auxiliar no cofre e na sincronização (2026-12-10)
+
+- **A pasta `.runas/tome/` viaja sempre**, como as notas (não depende da opção das mesas). Só viajam os auxiliares
+  (`<id>.json`, o id com letras sem acento, algarismos, `-` e `_`) e as cópias de conflito deles; subpastas e outros
+  arquivos ficam. A regra do id é a mesma do Tome (`idDoCaminho`).
+- **Gravação confinada, como nas mesas.** O app continua sem gravar em pastas ocultas: no PC e no Android, a
+  sincronização grava os auxiliares pela área própria `.runas/tome` (o mesmo subcofre que as mesas usam), e só nos
+  nomes que viajam. A versão que perde vai para a `.trash` do cofre.
+- **Fusão do auxiliar.** Quando o mesmo capítulo muda em dois aparelhos, o `.md` se junta primeiro, como qualquer nota
+  (ADR 0040, C4), e depois o auxiliar, bloco por bloco, sobre o `.md` já juntado (`fundirAuxiliares` do Tome). A base
+  do auxiliar fica guardada como a das notas. Quando os dois mudaram a mesma formatação de jeitos diferentes, fica a da
+  versão que ganha o conflito, e o resto se soma; não sobra cópia de conflito. O `.md` do capítulo é achado pela
+  propriedade `tome` (cópias de conflito de notas ficam de fora).
+- **No Android de hoje não há fusão** (a sincronização de lá não lê nem grava texto, ADR 0040): lá, a versão do
+  auxiliar que perde vai para a lixeira do cofre, como nos dados das mesas, em vez de virar cópia. Quando o PC puxa
+  primeiro, ele junta as duas.
+- O Codex instala o Tome **0.2.0**, que traz o núcleo (`abrirPar`, `gravarCapitulo`, `fundirAuxiliares`). A tela do Tome
+  continua a prévia da 0.1: abrir e salvar capítulos pelo par chega com o editor (fase 4 do Tome).
+

@@ -4,11 +4,14 @@ import { managedWorldPath } from "../../../app/src/core/transfer/archive"
 import type { VaultEntry } from "../shared/ipc"
 import { listVault, writeBinarySafe } from "./vault"
 
-/** A área interna de mesas é tratada como um subcofre; não libera escrita genérica em pastas ocultas. */
-async function worldsRoot(root: string, create: boolean): Promise<string | null> {
+/**
+ * As áreas internas (`.runas/mesas` e `.runas/tome`) são tratadas como subcofres; não liberam escrita genérica em
+ * pastas ocultas.
+ */
+async function internalRoot(root: string, area: "mesas" | "tome", create: boolean): Promise<string | null> {
   const base = await realpath(root)
   let folder = base
-  for (const name of [".runas", "mesas"]) {
+  for (const name of [".runas", area]) {
     folder = join(folder, name)
     let info
     try { info = await lstat(folder) }
@@ -19,12 +22,14 @@ async function worldsRoot(root: string, create: boolean): Promise<string | null>
       catch (error) { if (!error || typeof error !== "object" || !("code" in error) || error.code !== "EEXIST") throw error }
       info = await lstat(folder)
     }
-    if (info.isSymbolicLink() || !info.isDirectory()) throw new Error("A pasta de mesas não pode ser um link simbólico ou arquivo.")
+    if (info.isSymbolicLink() || !info.isDirectory()) throw new Error(`A pasta .runas/${area} não pode ser um link simbólico ou arquivo.`)
     folder = await realpath(folder)
-    if (!folder.startsWith(base + sep)) throw new Error("A pasta de mesas fica fora do cofre.")
+    if (!folder.startsWith(base + sep)) throw new Error(`A pasta .runas/${area} fica fora do cofre.`)
   }
   return folder
 }
+
+const worldsRoot = (root: string, create: boolean) => internalRoot(root, "mesas", create)
 
 export async function listTransferFiles(root: string, includeWorlds = true): Promise<VaultEntry[]> {
   const files = await listVault(root)
@@ -49,4 +54,9 @@ export async function writeManagedTransfer(root: string, path: string, bytes: Ui
 /** 1.10 (U126): a área das mesas (`.runas/mesas`) como subcofre, para a sincronização ler e publicar os dados delas. */
 export function managedWorldsRoot(root: string, create: boolean): Promise<string | null> {
   return worldsRoot(root, create)
+}
+
+/** A pasta dos auxiliares do Runas-Tome (`.runas/tome`, ADR 0041) como subcofre, para a sincronização gravá-los. */
+export function managedTomeRoot(root: string, create: boolean): Promise<string | null> {
+  return internalRoot(root, "tome", create)
 }
