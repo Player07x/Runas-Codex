@@ -39,6 +39,8 @@ const onlyNotebook = {
   [`${E}/Do notebook.md`]: note("Do notebook", "Só existia no notebook."),
   "Anexos/E2E/mapa.png": image,
   ".runas/mesas/mesa-e2e/cenas/porto.json": JSON.stringify({ id: "porto", nome: "Porto de Valdris" }),
+  // O auxiliar de um capítulo do Runas-Tome (ADR 0041): viaja pela área própria, como os dados das mesas.
+  ".runas/tome/e2e7f3c9a.json": '{\n"formato": "tome-auxiliar/1",\n"md": "00000000",\n"blocos": []\n}\n',
   ...lote,
 }
 const onlyDesktop = { [`${E}/Do desktop.md`]: note("Do desktop", "Só existia no desktop.") }
@@ -75,8 +77,8 @@ try {
 
   // ---------- A primeira rodada, com a prévia dos dois lados antes ----------
   const previews = { notebook: await previewTiles(notebook), desktop: await previewTiles(desktop) }
-  check("prévia no notebook: 1 chega, 63 vão, 1 diferente", previews.notebook.receive === 1 && previews.notebook.send === 63 && previews.notebook.conflicts === 1 && previews.notebook.equal === equalFiles, { ...previews.notebook, expectedEqual: equalFiles })
-  check("prévia no desktop: 63 chegam, 1 vai, 1 diferente", previews.desktop.receive === 63 && previews.desktop.send === 1 && previews.desktop.conflicts === 1 && previews.desktop.equal === equalFiles, { ...previews.desktop, expectedEqual: equalFiles })
+  check("prévia no notebook: 1 chega, 64 vão, 1 diferente", previews.notebook.receive === 1 && previews.notebook.send === 64 && previews.notebook.conflicts === 1 && previews.notebook.equal === equalFiles, { ...previews.notebook, expectedEqual: equalFiles })
+  check("prévia no desktop: 64 chegam, 1 vai, 1 diferente", previews.desktop.receive === 64 && previews.desktop.send === 1 && previews.desktop.conflicts === 1 && previews.desktop.equal === equalFiles, { ...previews.desktop, expectedEqual: equalFiles })
   await notebook.click("Fazer o backup e sincronizar", { inDialog: true })
   await notebook.idle()
   await desktop.click("Fazer o backup e sincronizar", { inDialog: true })
@@ -94,7 +96,7 @@ try {
   await converged("primeira rodada")
   mark("primeira rodada")
   const after = { notebook: await snapshot(roots.notebook), desktop: await snapshot(roots.desktop) }
-  check("primeira rodada: notas, anexo e mesa chegam inteiros ao desktop", [`${E}/Do notebook.md`, "Anexos/E2E/mapa.png", ".runas/mesas/mesa-e2e/cenas/porto.json", `${E}/Lote/Nota 60.md`].every(path => after.desktop.get(path) === sha256(Buffer.from(onlyNotebook[path]))))
+  check("primeira rodada: notas, anexo, mesa e auxiliar do Tome chegam inteiros ao desktop", [`${E}/Do notebook.md`, "Anexos/E2E/mapa.png", ".runas/mesas/mesa-e2e/cenas/porto.json", ".runas/tome/e2e7f3c9a.json", `${E}/Lote/Nota 60.md`].every(path => after.desktop.get(path) === sha256(Buffer.from(onlyNotebook[path]))))
   check("primeira rodada: a nota do desktop chega ao notebook", after.notebook.get(`${E}/Do desktop.md`) === sha256(onlyDesktop[`${E}/Do desktop.md`]))
   const copyName = new RegExp(`^${E}/Diferente\\.sync-conflict-\\d{8}-\\d{6}-${me.identity.device.slice(0, 7).toUpperCase()}\\.md$`)
   const copies = [...after.desktop.keys()].filter(path => copyName.test(path))

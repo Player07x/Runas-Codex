@@ -562,7 +562,7 @@ public final class VaultStore implements VaultFs {
 
     /** Caminho que a sincronização pode mexer: visível, ou dos dados das mesas (`.runas/mesas/…`). */
     static void checkSyncPath(String path) throws VaultError {
-        for (String part : split(path)) if (part.startsWith(".") && !VaultTransfer.accepts(path)) throw new VaultError("A sincronização não mexe em pastas ou arquivos ocultos: " + path);
+        for (String part : split(path)) if (part.startsWith(".") && !VaultTransfer.accepts(path) && !VaultTransfer.acceptsTome(path)) throw new VaultError("A sincronização não mexe em pastas ou arquivos ocultos: " + path);
     }
 
     /**

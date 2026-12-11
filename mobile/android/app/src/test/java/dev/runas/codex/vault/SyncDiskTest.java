@@ -87,6 +87,34 @@ public class SyncDiskTest {
         assertThrows(IOException.class, () -> SyncDisk.trash(store, ".obsidian/app.json", new VaultStore.Version(0, 0)));
     }
 
+    @Test public void osAuxiliaresDoTomeVaoPelaAreaDelesEParaALixeiraDoCofre() throws Exception {
+        File root = temp.newFolder(), journal = temp.newFolder();
+        VaultStore store = new VaultStore(root);
+        store.writeText("Livros/Cap.md", "---\ntome: 7f3c9a\n---\n# Cap\n", null, true);
+        VaultStore.Entry aux = SyncDisk.publish(store, journal, ".runas/tome/7f3c9a.json", file("{\"formato\":1}"), null);
+        assertEquals(".runas/tome/7f3c9a.json", aux.path);
+        assertTrue(new File(root, ".runas/tome/7f3c9a.json").isFile());
+        // Outros arquivos na pasta (de outro app) não entram na lista; as cópias de conflito entram, como no núcleo.
+        Files.write(new File(root, ".runas/tome/notas.txt").toPath(), "x".getBytes(StandardCharsets.UTF_8));
+        SyncDisk.publish(store, journal, ".runas/tome/7f3c9a.sync-conflict-20261210-100908-AAAAAAA.json", file("{}"), null);
+        List<String> listed = paths(SyncDisk.list(store, journal));
+        assertTrue(listed.toString(), listed.contains(".runas/tome/7f3c9a.json"));
+        assertTrue(listed.toString(), listed.contains(".runas/tome/7f3c9a.sync-conflict-20261210-100908-AAAAAAA.json"));
+        assertFalse(listed.toString(), listed.contains(".runas/tome/notas.txt"));
+        try (InputStream in = SyncDisk.open(store, journal, ".runas/tome/7f3c9a.json")) {
+            assertEquals("{\"formato\":1}", new String(in.readAllBytes(), StandardCharsets.UTF_8));
+        }
+        assertEquals(13, SyncDisk.entry(store, journal, ".runas/tome/7f3c9a.json").size);
+        // Nada fora do formato do auxiliar, nem subpastas.
+        for (String path : new String[] { ".runas/tome/sub/x.json", ".runas/tome/x.js", ".runas/tome/.x.json", ".runas/tome/ação.json" }) {
+            assertThrows(path, IOException.class, () -> SyncDisk.publish(store, journal, path, file("x"), null));
+        }
+        // A versão que perde vai para a lixeira do cofre.
+        assertEquals(".trash/7f3c9a.json", SyncDisk.trash(store, ".runas/tome/7f3c9a.json", new VaultStore.Version(aux.size, aux.mtime)));
+        assertFalse(new File(root, ".runas/tome/7f3c9a.json").exists());
+        assertEquals(".trash/7f3c9a 1.json", SyncDisk.keep(store, ".runas/tome/7f3c9a.json", file("perdeu")));
+    }
+
     @Test public void guardaNaLixeiraSemSubstituirNada() throws Exception {
         File root = temp.newFolder();
         VaultStore store = new VaultStore(root);

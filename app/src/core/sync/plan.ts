@@ -42,6 +42,8 @@ export interface PlanOptions {
   maxFileSize?: number
   /** Caminhos que não podem mudar agora (mesa aberta, sala ligada). */
   busy?: (path: string) => boolean
+  /** O motor funde os auxiliares do Tome em conflito (o cofre lê e grava texto); sem isso, quem perde vai para a lixeira. */
+  mergeTome?: boolean
 }
 
 const next = (record: WireRecord | SyncRecord, changes: Partial<NextRecord> = {}): NextRecord => {
@@ -129,7 +131,7 @@ export function planPull(index: SyncIndex, incoming: readonly WireRecord[], opti
     if (remote.hash === null) { step(remote, [{ kind: "adopt", next: next(local, { version }) }]); continue } // editado ganha de apagado
     if (local.hash === null || !local.stat) { step(remote, [fetch(remote.path, remote, null, next(remote, { version }))]); continue }
 
-    const keepCopy = conflictCopyAllowed(remote.path)
+    const keepCopy = conflictCopyAllowed(remote.path, options.mergeTome)
     if (conflictWinner(local, remote) === remote) {
       const actions: SyncAction[] = []
       if (keepCopy) {

@@ -1,8 +1,28 @@
 import { managedWorldPath, transferPath } from "../transfer/archive"
 import type { DeviceId } from "./types"
 
-/** Pasta interna das mesas (ADR 0020): a única área oculta que viaja. */
+/** Pasta interna das mesas (ADR 0020): uma das duas áreas ocultas que viajam. */
 export const WORLDS_PREFIX = ".runas/mesas/"
+
+/**
+ * Pasta dos auxiliares do Runas-Tome (ADR 0041): a formatação de cada capítulo, em `.runas/tome/<id>.json`, ligada ao
+ * `.md` pela propriedade `tome`. Viaja junto com as notas, sempre (não depende das mesas).
+ */
+export const TOME_PREFIX = ".runas/tome/"
+
+/** Um auxiliar (as mesmas regras de `idDoCaminho` do Tome) ou a cópia de conflito dele, que a sincronização funde. */
+const TOME_FILE = /^\.runas\/tome\/[A-Za-z0-9_-]{1,64}(\.sync-conflict-\d{8}-\d{6}-[A-Za-z0-9]{1,7})?\.json$/
+
+/** Um auxiliar do Tome (sem as cópias de conflito). */
+export const isTomeAuxPath = (path: string): boolean => TOME_FILE.test(path) && !path.includes(".sync-conflict-")
+
+/** O id do auxiliar ou da cópia de conflito dele. */
+export function tomeAuxId(path: string): string | null {
+  if (!TOME_FILE.test(path)) return null
+  const name = path.slice(TOME_PREFIX.length, -".json".length)
+  const cut = name.indexOf(".sync-conflict-")
+  return cut < 0 ? name : name.slice(0, cut)
+}
 
 export type SyncPathStatus = { kind: "sync"; path: string } | { kind: "skip" } | { kind: "problem"; reason: string }
 
@@ -15,6 +35,7 @@ export function syncPathStatus(path: string, includeWorlds: boolean): SyncPathSt
   if (!path || path.startsWith("/") || /^[a-z]:/i.test(path) || path.includes("\\") || path.includes("\0") || path.split("/").some(part => !part || part === "." || part === ".."))
     return { kind: "problem", reason: "Caminho fora do cofre." }
   if (path.startsWith(WORLDS_PREFIX)) return includeWorlds && managedWorldPath(path) ? { kind: "sync", path } : { kind: "skip" }
+  if (path.startsWith(TOME_PREFIX)) return TOME_FILE.test(path) ? { kind: "sync", path } : { kind: "skip" }
   if (path.split("/").some(part => part.startsWith("."))) return { kind: "skip" }
   try {
     const normal = transferPath(path)
@@ -46,8 +67,12 @@ export function conflictPath(path: string, mtime: number, origin: DeviceId): str
 /**
  * Nos dados das mesas, uma cópia de conflito viraria uma cena ou um manifesto a mais dentro da mesa. Lá, a versão que
  * perde vai para a lixeira do cofre no aparelho que a tinha.
+ *
+ * Nos auxiliares do Tome, a cópia de conflito só existe para o motor fundir as duas formatações logo depois
+ * (`mergeTome`, quando o cofre lê e grava texto); sem isso, a versão que perde vai para a lixeira, como nas mesas.
  */
-export const conflictCopyAllowed = (path: string): boolean => !path.startsWith(WORLDS_PREFIX)
+export const conflictCopyAllowed = (path: string, mergeTome = false): boolean =>
+  !path.startsWith(WORLDS_PREFIX) && (mergeTome || !path.startsWith(TOME_PREFIX))
 
 /**
  * A pasta de uma mesa no cofre (`.runas/mesas/<pasta>/`), a partir do caminho que o VTT dá dela: absoluto no desktop,

@@ -3136,3 +3136,14 @@ sozinho: no Android, os conflitos continuam virando cópia como antes.
 - [ ] Nos temas claro e escuro, a caixa do Tome usa as cores do app e o texto continua legível.
 - [ ] No celular, a mesma tela pela busca do topo, sem rolagem para os lados em 320 px.
 - [ ] O menu lateral não mudou: o Tome só aparece pela paleta.
+
+## Runas-Tome 0.2 — o auxiliar dos capítulos viaja (ADR 0041, fase 5)
+
+O editor do Tome ainda não grava capítulos; estes testes usam um auxiliar posto à mão.
+
+- [ ] A paleta abre **Abrir o Runas-Tome (prévia)** com **Versão do Tome 0.2.0**.
+- [ ] No PC, criar a pasta `.runas/tome/` no cofre e pôr nela um arquivo `teste1.json` com o texto `{}`. Depois de
+  sincronizar com o celular, o arquivo aparece em `.runas/tome/` no celular (pelo app Arquivos do Android, na pasta do
+  cofre). Apagar no PC: depois da rodada, ele vai para a `.trash` do celular.
+- [ ] Outros arquivos em `.runas/tome/` (por exemplo `teste.txt` ou uma subpasta) não viajam.
+- [ ] A sincronização continua sem erro no Relatório de problema depois dessas rodadas, no PC e no celular.

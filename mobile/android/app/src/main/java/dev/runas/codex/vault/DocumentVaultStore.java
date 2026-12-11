@@ -430,9 +430,14 @@ final class DocumentVaultStore implements VaultFs {
         return new VaultStore.Backup(id, createdAt, files, zip.length());
     }
     synchronized VaultFs worlds(File journalBase, boolean create) throws IOException {
-        Node documents = create ? folder(".runas/mesas") : optional(".runas/mesas", true);
+        return area(journalBase, "mesas", create);
+    }
+    /** Uma área interna (`.runas/mesas` ou `.runas/tome`) como subcofre. */
+    synchronized VaultFs area(File journalBase, String name, boolean create) throws IOException {
+        if (!name.equals("mesas") && !name.equals("tome")) throw new VaultError("Área interna desconhecida: " + name);
+        Node documents = create ? folder(".runas/" + name) : optional(".runas/" + name, true);
         if (documents == null) return null;
-        if (!documents.folder) throw new VaultError("A pasta interna das mesas não é uma pasta.");
+        if (!documents.folder) throw new VaultError("A pasta .runas/" + name + " não é uma pasta.");
         return new DocumentVaultStore(new DocumentSubtree(tree, documents), journalBase);
     }
 
