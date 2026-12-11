@@ -5,6 +5,7 @@ import { generateLargeVault } from "../core/large-vault"
 import { isAndroidApp, onAndroidReminderOpen, scheduleInBrowser, scheduleOnAndroid } from "./reminders"
 import { DEFAULT_BACKUP_SCHEDULE, normalizeBackupSchedule, type BackupSchedule } from "../core/backup-schedule"
 import { demoUpdates } from "./demo-updates"
+import { isTomeAuxPath } from "../core/sync/paths"
 
 /**
  * Plataforma em memória: o cofre de exemplo do navegador (e dos testes). Aceita gravar, mas nada vai para o disco —
@@ -249,6 +250,25 @@ export function createMemoryPlatform(onNotify?: (title: string, body: string) =>
         keepInTrash: (name, bytes) => { files.set(trashName(name), { content: "", bytes: bytes.slice(), mtime: stamp() }) },
         readOnly: () => vault.readOnly,
       })
+    },
+    // Runas-Tome (ADR 0041): o auxiliar fica no mesmo mapa, como a sincronização do exemplo o grava.
+    async readTomeAux(path) {
+      if (!isTomeAuxPath(path)) throw new Error(`Caminho inválido para o auxiliar do Tome: ${path}`)
+      const file = files.get(path)
+      return file ? { text: file.content, entry: entry(path) } : null
+    },
+    async writeTomeAux(path, content, expected) {
+      if (vault.readOnly) throw new Error("Cofre em somente leitura. Libere a gravação em Configurações › Cofre.")
+      if (writeBlocked()) throw new Error("EPERM: operation not permitted, rename (simulado por ?gravacao-bloqueada)")
+      if (!isTomeAuxPath(path)) throw new Error(`Caminho inválido para o auxiliar do Tome: ${path}`)
+      const current = files.has(path) ? entry(path) : null
+      if (expected === null && current) throw new Error(`Já existe “${path}”.`)
+      if (expected && (!current || current.mtime !== expected.mtime || current.size !== expected.size)) {
+        throw new Error(`“${path}” mudou fora do app. Abra o capítulo de novo antes de gravar.`)
+      }
+      if (current && files.get(path)!.content === content) return current
+      files.set(path, { content, mtime: (clock = Math.max(clock + 1, Date.now())) })
+      return entry(path)
     },
   }
 }

@@ -48,6 +48,8 @@ const bridge: RunasCodexBridge = {
     restoreTrash: (path, target) => invoke(IPC.vaultRestoreTrash, path, target),
     listTransferFiles: includeWorlds => invoke(IPC.vaultTransferList, includeWorlds),
     writeManagedTransfer: (path, bytes, expected) => invoke(IPC.vaultTransferWrite, path, bytes, expected && { mtime: expected.mtime, size: expected.size }),
+    readTomeAux: (path) => invoke(IPC.vaultTomeRead, path),
+    writeTomeAux: (path, content, expected) => invoke(IPC.vaultTomeWrite, path, content, expected && { mtime: expected.mtime, size: expected.size }),
   },
   agenda: {
     schedule: (reminders) => invoke(IPC.agendaSchedule, reminders),

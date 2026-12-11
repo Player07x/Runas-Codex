@@ -67,3 +67,24 @@ app sem mudar o texto.
 - O Codex instala o Tome **0.2.0**, que traz o núcleo (`abrirPar`, `gravarCapitulo`, `fundirAuxiliares`). A tela do Tome
   continua a prévia da 0.1: abrir e salvar capítulos pelo par chega com o editor (fase 4 do Tome).
 
+
+## Fase 5: os capítulos abrem no Tome (2026-12-11)
+
+- O Codex instala o Tome **0.3.0** (o editor direto nas páginas). A rota `/tome` lista os capítulos que abrem nele:
+  todo `.md` de `Livros/` e qualquer nota com a propriedade `tome`. `/tome/<caminho>` abre o capítulo no `TomeApp`
+  (`anfitriao="codex"`), e o menu do editor de livros ganhou **Abrir o capítulo no Runas-Tome (prévia)**. A tela de
+  Livros continua como estava; a paleta continua abrindo a lista, e o menu lateral não mudou.
+- **Ler e gravar o auxiliar** passa por duas operações novas da `Platform` (`readTomeAux` e `writeTomeAux`), só para
+  `.runas/tome/<id>.json` (sem cópias de conflito), na mesma área confinada que a sincronização usa, no PC e no
+  Android. A gravação usa a versão lida, como as notas, e o `useVault()` avisa o caminho gravado (`onChanged`) para a
+  sincronização levá-lo. O índice continua sem os auxiliares.
+- **Salvar** grava primeiro o `.md` (pelo `save` do `useVault()`) e depois o auxiliar no caminho que o Tome entregou.
+  Se o `.md` mudou fora do Tome desde que o capítulo abriu, nada é gravado; se só o auxiliar falhar, o texto fica salvo
+  e o aviso pede para abrir o capítulo de novo. O id de outro `.md` (uma cópia feita fora do Tome) é conferido pelo
+  índice (`idDeOutro`), e a cópia ganha um auxiliar só dela.
+- A tela devolve ao Tome o par que ele entregou já no começo do salvamento: gravar o `.md` atualiza o índice e desenha
+  a tela de novo, e o par antigo nas props faria o editor reabrir no meio da gravação.
+- O Tome 0.3 só acha a propriedade `tome` num `.md` com `\n`. Um capítulo com `\r\n` (Windows) vai para o editor com
+  `\n` e volta ao disco com `\r\n`, então o arquivo continua como era.
+- Ficam para depois: os links do cofre dentro do editor, as imagens do cofre no editor (`resolverImagem`) e os
+  auxiliares no pacote de transferência e no backup.

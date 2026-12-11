@@ -78,5 +78,8 @@ export function createElectronPlatform(bridge: RunasCodexBridge): Platform {
     thumbnailUrl: (path, width) => `${VAULT_FILE_SCHEME}://cofre/${path.split("/").map(encodeURIComponent).join("/")}?w=${width}`,
     // 1.10 (U126, ADR 0040): a sincronização com os aparelhos pareados; sem `sync` (preload antigo), o recurso some.
     syncShell: bridge.sync ? async () => (await import("./electron-sync")).createElectronSyncShell(bridge.sync!) : undefined,
+    // Runas-Tome (ADR 0041): sem o preload novo, a tela do Tome abre só o `.md` e não grava.
+    readTomeAux: vault.readTomeAux ? (path) => vault.readTomeAux!(path) : undefined,
+    writeTomeAux: vault.writeTomeAux ? (path, content, expected) => vault.writeTomeAux!(path, content, expected) : undefined,
   }
 }

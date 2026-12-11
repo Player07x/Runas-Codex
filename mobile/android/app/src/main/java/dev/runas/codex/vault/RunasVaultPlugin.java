@@ -488,6 +488,26 @@ public class RunasVaultPlugin extends Plugin {
         } catch (IOException | IllegalArgumentException e) { fail(call, e); }
     }
 
+    /** Runas-Tome (ADR 0041): o auxiliar de um capítulo, pela área confinada `.runas/tome`. */
+    @PluginMethod
+    public void readTomeAux(PluginCall call) {
+        try {
+            Object[] found = VaultTransfer.readTomeAux(requireStore(), new File(getContext().getFilesDir(), "vault-transactions"), call.getString("path"));
+            JSObject result = new JSObject();
+            // Sem o auxiliar, a resposta vem sem `text`: o capítulo abre só com o `.md`.
+            if (found != null) { result.put("text", (String) found[0]); result.put("entry", entryJson((VaultStore.Entry) found[1])); }
+            call.resolve(result);
+        } catch (IOException | IllegalArgumentException e) { fail(call, e); }
+    }
+
+    @PluginMethod
+    public void writeTomeAux(PluginCall call) {
+        try {
+            VaultStore.Entry entry = VaultTransfer.writeTomeAux(writableStore(), new File(getContext().getFilesDir(), "vault-transactions"), call.getString("path"), call.getString("content", ""), expectedOf(call), createOnly(call));
+            call.resolve(entryJson(entry));
+        } catch (IOException | IllegalArgumentException e) { fail(call, e); }
+    }
+
     /** `expected`: ausente = grava por cima; `null` = só cria; `{mtime,size}` = só se for a versão lida. */
     private static VaultStore.Version expectedOf(PluginCall call) {
         JSObject expected = call.getObject("expected", null);

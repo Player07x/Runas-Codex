@@ -3147,3 +3147,22 @@ O editor do Tome ainda não grava capítulos; estes testes usam um auxiliar post
   cofre). Apagar no PC: depois da rodada, ele vai para a `.trash` do celular.
 - [ ] Outros arquivos em `.runas/tome/` (por exemplo `teste.txt` ou uma subpasta) não viajam.
 - [ ] A sincronização continua sem erro no Relatório de problema depois dessas rodadas, no PC e no celular.
+
+## Runas-Tome 0.3 — capítulos abertos no Tome (ADR 0041, fase 5)
+
+Use um cofre de teste ou uma cópia: a prévia grava os capítulos de verdade.
+
+- [ ] A paleta abre **Abrir o Runas-Tome (prévia)**: a tela lista os capítulos de `Livros/` (e as notas com a
+  propriedade `tome`), com “Editor instalado: versão 0.3.0” no cabeçalho.
+- [ ] Tocar num capítulo abre o capítulo direto nas páginas; digitar, aplicar sublinhado ou cor num trecho e tocar
+  **Salvar** mostra “Documento salvo.” sem o cursor pular nem o texto sumir.
+- [ ] Depois de salvar, o `.md` do capítulo ganha a linha `tome: <id>` no frontmatter e o Obsidian mostra o texto
+  igual; a pasta `.runas/tome/` do cofre ganha `<id>.json`.
+- [ ] Sair e abrir o capítulo de novo no Tome: o sublinhado e a cor voltam.
+- [ ] Em Livros, no menu ⋯ do livro, **Abrir o capítulo no Runas-Tome (prévia)** abre o capítulo selecionado.
+- [ ] Editar o capítulo no Obsidian com ele aberto no Tome e tocar **Salvar** no Tome: aparece o aviso de que o
+  capítulo mudou fora do Tome, e o texto do Obsidian não se perde.
+- [ ] Sincronizar com o celular depois de salvar: o `.md` e o `.runas/tome/<id>.json` chegam lá; abrir o capítulo no
+  Tome do celular mostra a mesma formatação.
+- [ ] No celular, a tela do Tome cabe em 320 px sem rolagem para os lados e **Salvar** grava como no PC.
+- [ ] Com o cofre em somente leitura, o capítulo abre, aparece o aviso “Somente leitura” e não há botão Salvar.

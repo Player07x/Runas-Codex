@@ -88,6 +88,9 @@ export const IPC = {
   /** 1.11 (C4): ler e gravar o texto de notas, para juntar conflitos com a base. */
   syncReadTexts: "sync:read-texts",
   syncWriteText: "sync:write-text",
+  /** Runas-Tome (ADR 0041): ler e gravar o auxiliar de um capítulo (`.runas/tome/<id>.json`). */
+  vaultTomeRead: "vault:tome-read",
+  vaultTomeWrite: "vault:tome-write",
 } as const
 
 export type { RunasCodexBridge } from "../../../app/src/platform/bridge"

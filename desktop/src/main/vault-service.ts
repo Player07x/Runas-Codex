@@ -9,7 +9,7 @@ import { installSnippet, mediaFile } from "./vault-files"
 import { VaultWatcher } from "./watcher"
 import { listTrash, restoreTrash } from "./trash"
 import { WriteQueue } from "./write-queue"
-import { listTransferFiles, writeManagedTransfer } from "./vault-transfer"
+import { listTransferFiles, readTomeAux, writeManagedTransfer, writeTomeAux } from "./vault-transfer"
 import { DEFAULT_BACKUP_SCHEDULE, nextBackupAt, normalizeBackupSchedule, type BackupSchedule } from "../../../app/src/core/backup-schedule"
 import { detectSyncConflict, findSyncConflicts, type SyncConflict } from "../../../app/src/core/sync-conflicts"
 
@@ -352,6 +352,16 @@ export class VaultService {
     return this.writes.run(root + "\0" + path, async () => {
       await this.dailyBackup()
       return writeManagedTransfer(root, path, bytes, expected)
+    })
+  }
+  /** Runas-Tome (ADR 0041): o auxiliar de um capítulo, na área `.runas/tome`, como as mesas. */
+  readTomeAux(path: string): Promise<{ text: string; entry: VaultEntry } | null> { return readTomeAux(this.root(), path) }
+  async writeTomeAux(path: string, content: string, expected: { size: number; mtime: number } | null): Promise<VaultEntry> {
+    const root = this.writableRoot()
+    return this.writes.run(root + "\0" + path, async () => {
+      await this.dailyBackup()
+      await this.pace()
+      return writeTomeAux(root, path, content, expected)
     })
   }
 

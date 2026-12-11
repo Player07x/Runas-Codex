@@ -13,7 +13,8 @@ import { Notice } from "../../components/kit/Layout"
 import { Modal, Segmented } from "../../components/ui"
 import { navigate } from "../../lib/router"
 import { bookItem, requestExport } from "../../lib/transfer-request"
-import { flushOpenNotes, vaultRoute } from "../../lib/vault-notes"
+import { flushOpenNotes, tomeRoute, vaultRoute } from "../../lib/vault-notes"
+import { isTomeChapter } from "../../core/tome-chapters"
 import { ConfirmDialog } from "../../components/vault/dialogs"
 import { useVault } from "../../platform/VaultProvider"
 import { BookSupport, type SupportTab } from "./BookSupport"
@@ -170,6 +171,8 @@ export function BookEditor({ book }: { book: IndexedNote }) {
     "separator",
     { label: typewriter ? "Desligar a máquina de escrever" : "Ligar a máquina de escrever", icon: <Type size={16} />, onSelect: () => setTypewriter(!typewriter) },
     { label: "Snapshots do capítulo", icon: <History size={16} />, disabled: !current || view !== "escrever", onSelect: () => window.dispatchEvent(new CustomEvent("runas-codex:nota-acao", { detail: "history" })) },
+    // ADR 0041: o capítulo no editor novo, direto nas páginas (prévia). Abrem lá os de Livros/ e os com `tome`.
+    { label: "Abrir o capítulo no Runas-Tome (prévia)", icon: <BookOpen size={16} />, disabled: !current || !isTomeChapter(current), onSelect: () => { if (current) navigate(tomeRoute(current.path)) } },
   ]
   // Excluir o livro manda a nota dele e os capítulos para a lixeira do cofre. Ficam os capítulos de fora da pasta do
   // livro e os que outro livro também usa, para não sumir texto de outro lugar.

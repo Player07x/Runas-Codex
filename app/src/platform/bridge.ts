@@ -47,6 +47,9 @@ export interface RunasCodexBridge {
     restoreTrash(path: string, target: string): Promise<VaultEntry>
     listTransferFiles?(includeWorlds?: boolean): Promise<VaultEntry[]>
     writeManagedTransfer?(path: string, bytes: Uint8Array, expected: { size: number; mtime: number } | null): Promise<VaultEntry>
+    /** Runas-Tome (ADR 0041): o auxiliar de um capítulo, na área confinada `.runas/tome`. */
+    readTomeAux?(path: string): Promise<{ text: string; entry: VaultEntry } | null>
+    writeTomeAux?(path: string, content: string, expected: { size: number; mtime: number } | null): Promise<VaultEntry>
   }
   /** Lembretes da Agenda (notificações do sistema, agendadas no processo principal). */
   readonly agenda: {

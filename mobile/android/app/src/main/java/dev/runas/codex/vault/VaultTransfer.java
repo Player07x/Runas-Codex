@@ -23,6 +23,31 @@ final class VaultTransfer {
         if (!acceptsTome(path)) throw new VaultStore.VaultError("Caminho inválido para o auxiliar do Tome.");
         return path.substring(TOME_PREFIX.length());
     }
+
+    /** O auxiliar que a tela do Tome lê e grava: só o do capítulo, nunca uma cópia de conflito (a sincronização as funde). */
+    static String tomeAuxRelative(String path) throws IOException {
+        if (path != null && path.contains(".sync-conflict-")) throw new VaultStore.VaultError("Caminho inválido para o auxiliar do Tome.");
+        return tomeRelative(path);
+    }
+
+    /** O texto do auxiliar e a versão dele, ou null se ele (ou a pasta `.runas/tome`) não existe. Ler não cria a pasta. */
+    static Object[] readTomeAux(VaultFs store, File journal, String path) throws IOException {
+        String relative = tomeAuxRelative(path);
+        VaultFs area = tome(store, journal, false);
+        if (area == null) return null;
+        String text = area.readTexts(java.util.Collections.singletonList(relative)).get(relative);
+        if (text == null) return null;
+        VaultStore.Entry entry = area.entry(relative);
+        return new Object[] { text, new VaultStore.Entry(path, entry.size, entry.mtime, entry.uri) };
+    }
+
+    /** Grava o auxiliar com a versão lida (`createOnly` só cria), como as notas. */
+    static VaultStore.Entry writeTomeAux(VaultFs store, File journal, String path, String content, VaultStore.Version expected, boolean createOnly) throws IOException {
+        String relative = tomeAuxRelative(path);
+        if (!createOnly && (expected == null || expected.size < 0 || !Double.isFinite(expected.mtime) || expected.mtime <= 0)) throw new VaultStore.VaultError("A versão lida é obrigatória para gravar o auxiliar do Tome.");
+        VaultStore.Entry entry = tome(store, journal, true).writeText(relative, content, expected, createOnly);
+        return new VaultStore.Entry(path, entry.size, entry.mtime, entry.uri);
+    }
     private static final java.util.regex.Pattern LIBRARY_ITEM =
         java.util.regex.Pattern.compile("\\.runas/mesas/biblioteca/cenas/[A-Za-z0-9_-]{1,64}\\.json");
 
