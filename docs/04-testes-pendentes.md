@@ -3148,6 +3148,23 @@ O editor do Tome ainda não grava capítulos; estes testes usam um auxiliar post
 - [ ] Outros arquivos em `.runas/tome/` (por exemplo `teste.txt` ou uma subpasta) não viajam.
 - [ ] A sincronização continua sem erro no Relatório de problema depois dessas rodadas, no PC e no celular.
 
+## Runas-Tome 0.4 — ferramentas do editor (ADR 0041, fase 4)
+
+Num capítulo de teste (não num livro de verdade), no PC:
+
+- [ ] A faixa mostra as abas Início, Inserir, Layout e Referências; as setas, Home e End passam entre elas. Com o
+  cursor numa tabela aparece a aba Tabela.
+- [ ] Negrito, itálico, sublinhado, alinhamento, entrelinhas e capitular aparecem no papel. Salvar, sair e abrir de
+  novo: a formatação volta, e o Obsidian mostra o texto como antes.
+- [ ] Ctrl+F e Ctrl+H acham e trocam um termo no capítulo inteiro; Ctrl+Z desfaz o "Substituir todas" de uma vez.
+- [ ] Uma lista numerada: Tab e Shift+Tab mudam o nível; Enter num item vazio sai da lista.
+- [ ] Inserir uma tabela, mesclar duas células e salvar: no Obsidian ela continua uma tabela; no Tome a mescla volta.
+- [ ] Inserir uma nota de rodapé: ela aparece no pé da página com o número certo; "Voltar à chamada" volta ao texto.
+- [ ] Inserir o sumário: os títulos aparecem com a página. Editar um título muda o sumário.
+- [ ] Inserir uma referência cruzada a um título de outra página e escolher "Título e página": o número confere com o
+  título. No Obsidian, ela é um link que leva ao título.
+- [ ] Com um leitor de tela (Orca ou NVDA), digitar no começo de um capítulo longo não trava.
+
 ## Runas-Tome 0.3 — capítulos abertos no Tome (ADR 0041, fase 5)
 
 Use um cofre de teste ou uma cópia: a prévia grava os capítulos de verdade.
