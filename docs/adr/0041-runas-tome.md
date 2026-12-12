@@ -88,3 +88,16 @@ app sem mudar o texto.
   `\n` e volta ao disco com `\r\n`, então o arquivo continua como era.
 - Ficam para depois: os links do cofre dentro do editor, as imagens do cofre no editor (`resolverImagem`) e os
   auxiliares no pacote de transferência e no backup.
+
+## Fase 4, segunda parte: as ferramentas do editor (2026-12-11)
+
+- O Codex instala o Tome **0.4.0**, com as ferramentas do editor no PC:
+  - a faixa em abas e o inspetor do parágrafo, a formatação e localizar e substituir;
+  - listas, estilos com nome e o tema do documento;
+  - tabelas com células mescladas, notas de rodapé, o sumário com o número da página e referências cruzadas.
+- A API do pacote não mudou: a tela do Tome e a gravação do par continuam como na fase 5.
+- O que o Markdown não tem fica no auxiliar: células mescladas, estilos, tema, o texto de cada referência. O `.md`
+  continua lido pelo Obsidian:
+  - o sumário é o bloco `table-of-contents` do plugin do Obsidian;
+  - as referências cruzadas são links `[[#Título]]` e `[[#^id]]` sem apelido.
+- Dependência nova do pacote: `prosemirror-tables` 1.8.5 (MIT), que o Codex não usa direto.
