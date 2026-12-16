@@ -65,6 +65,12 @@ a CLI do Capacitor e o electron-builder só chamam `extract`/`create` com `file`
 desktop desliga (`npmRebuild: false`) e não tem (nenhum módulo nativo no lock). Se um dia entrar módulo nativo, o
 override precisa ser revisto.
 
+Em 16/12 saiu um alerta crítico do Vite ([GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7)):
+com o servidor de desenvolvimento exposto na rede (`--host`, como o nosso `npm run dev:rede`), um pedido HTTP podia
+executar código no computador. O Vite subiu de 7.3.7 para 7.3.8 (09/11, mais de duas semanas, sem script de
+instalação) no `app` e no `desktop`. O app instalado não usa o servidor de desenvolvimento; o risco era só de quem
+roda o `dev:rede` numa rede com outras pessoas.
+
 Correções pontuais, com datas verificadas no registro npm em 17/11:
 
 | Pacote | Antes | Versão fixada | Publicada |
