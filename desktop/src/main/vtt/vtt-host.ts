@@ -1,13 +1,15 @@
 import { normalizeCameraRules } from "../../../../app/src/vtt/shared/player-camera"
 import { join } from "node:path"
 import { app, BrowserWindow, Notification, protocol, screen, type IpcMainInvokeEvent } from "electron"
-import { ASSET_SCHEME, IPC, type DocumentChange, type DocumentInput, type LinkTestResult, type PlayerBarVisibility, type PlayerState, type TableReport } from "../../../../app/src/vtt/shared/ipc"
+import { ASSET_SCHEME, IPC, type DocumentChange, type DocumentInput, type LinkTestResult, type PlayerBarVisibility, type PlayerState, type PublicExit, type TableReport } from "../../../../app/src/vtt/shared/ipc"
 import { dropNotice, retryAfter } from "../../../../app/src/vtt/shared/room-drop"
 import { HOST_CHANNELS, HOST_RELAY, NO_HOST, hostArgs } from "../../../../app/src/vtt/shared/host-services"
 import { MASTER_CHANNELS, MASTER_IPC } from "../../../../app/src/vtt/shared/master"
 import { ASSET_KINDS, type AssetKind, type DocumentType, type NewWorldInput } from "../../../../app/src/vtt/shared/world"
 import { AudioService } from "./audio-service"
 import { ensureCloudflared, publicPlayerUrl, startCloudflared } from "./cloudflared"
+import { openVerifiedFunnel, openVerifiedQuickTunnel, testPublicLink, type StartedTunnel } from "./public-tunnel"
+import { TAILSCALE_MISSING_MESSAGE, findTailscale, startFunnel } from "./tailscale"
 import { PlayerTransmission } from "./player-transmission"
 import { RegionService } from "./region-service"
 import { VisionService } from "./vision-service"
@@ -40,7 +42,9 @@ export class VttHost {
   private readonly regions: RegionService
   private readonly transmission: PlayerTransmission
   private readonly listeners: ((change: DocumentChange) => void)[] = []
-  private tunnel: ReturnType<typeof startCloudflared> | null = null
+  private tunnel: StartedTunnel | null = null
+  /** Por onde sai o link público desta sala; a reconexão usa a mesma saída. */
+  private exit: PublicExit = "cloudflare"
   private playerWindow: BrowserWindow | null = null
   /** U89: confere o endereço da rede enquanto a sala está aberta. */
   private addressTimer: ReturnType<typeof setInterval> | null = null
@@ -137,37 +141,54 @@ export class VttHost {
     this.addressTimer = on ? setInterval(() => this.transmission.checkAddress(), 10_000) : null
   }
 
-  /** Abre o túnel público (cloudflared) para a sala; se ele cair sozinho, abre outro (decisão 6 do U89). */
-  private async openTunnel(): Promise<string> {
+  /**
+   * Abre o link público da sala pela saída escolhida e só o mostra depois de conferir que ele abre (15/12/2026). Se o
+   * túnel cair sozinho depois, abre outro pela mesma saída (decisão 6 do U89).
+   */
+  private async openTunnel(exit: PublicExit = this.exit): Promise<string> {
     const t = this.transmission
     if (!t.isEnabled) throw new Error("Abra a sala primeiro.")
+    this.exit = exit
     this.stopTunnel()
-    const binary = await ensureCloudflared(app.getPath("userData"))
-    const tunnel: ReturnType<typeof startCloudflared> = startCloudflared(binary, t.currentPort, {
-      onExit: () => {
-        if (this.tunnel !== tunnel) return
-        this.tunnel = null
-        t.markTunnelLost(true)
-        void retryAfter(() => this.openTunnel(), () => t.isEnabled && this.tunnel === null).then((url) => { if (!url) t.markTunnelFailed() })
-      },
-    })
-    this.tunnel = tunnel
-    try {
-      const key = t.currentKey
-      if (!key) throw new Error("A sala foi fechada.")
-      const url = publicPlayerUrl(await tunnel.url, key)
-      if (this.tunnel !== tunnel || t.currentKey !== key) throw new Error("O túnel público foi substituído.")
-      t.setPublicUrl(url, tunnel.details())
-      return url
-    } catch (error) {
-      if (this.tunnel === tunnel) this.tunnel = null
-      tunnel.process.kill()
-      throw error
+    const key = t.currentKey
+    if (!key) throw new Error("A sala foi fechada.")
+    const port = t.currentPort
+    const onExit = (tunnel: () => StartedTunnel) => () => {
+      if (this.tunnel !== tunnel()) return
+      this.tunnel = null
+      t.markTunnelLost(true)
+      void retryAfter(() => this.openTunnel(), () => t.isEnabled && this.tunnel === null).then((url) => { if (!url) t.markTunnelFailed() })
     }
+    const deps = {
+      adopt: (tunnel: StartedTunnel | null) => { this.tunnel = tunnel },
+      current: (tunnel: StartedTunnel) => this.tunnel === tunnel && t.isEnabled && t.currentKey === key,
+    }
+    let opened: Awaited<ReturnType<typeof openVerifiedQuickTunnel>>
+    if (exit === "tailscale") {
+      const binary = await findTailscale()
+      if (!binary) throw new Error(TAILSCALE_MISSING_MESSAGE)
+      opened = await openVerifiedFunnel({ ...deps, start: () => {
+        let self: StartedTunnel | null = null
+        const funnel = startFunnel(binary, port, { onExit: onExit(() => self!) })
+        self = { url: funnel.url, stop: funnel.stop, details: funnel.details }
+        return self
+      } })
+    } else {
+      const binary = await ensureCloudflared(app.getPath("userData"))
+      opened = await openVerifiedQuickTunnel({ ...deps, start: () => {
+        let self: StartedTunnel | null = null
+        const tunnel = startCloudflared(binary, port, { onExit: onExit(() => self!) })
+        self = { url: tunnel.url, stop: () => tunnel.process.kill(), details: () => { const details = tunnel.details(); return details ? { ...details, provider: "cloudflare" } : null } }
+        return self
+      } })
+    }
+    const url = publicPlayerUrl(opened.url, key)
+    t.setPublicUrl(url, opened.details)
+    return url
   }
 
   private stopTunnel(): void {
-    this.tunnel?.process.kill()
+    this.tunnel?.stop()
     this.tunnel = null
     this.transmission.setPublicUrl(null)
   }
@@ -388,22 +409,13 @@ export class VttHost {
     handle(IPC.playerSetCamera, (_event, rules) => t.setCameraRules(normalizeCameraRules(rules)))
     handle(IPC.playerSetShareRuler, (_event, enabled) => t.setShareRuler(Boolean(enabled)))
     // Link público (túnel rápido da Cloudflare), só quando o mestre pede: é a única ida à internet do app.
-    handle(IPC.playerPublicLink, () => this.openTunnel())
-    // Do computador do mestre até o servidor, passando pela Cloudflare: confirma DNS, borda e túnel.
+    handle(IPC.playerPublicLink, (_event, exit) => this.openTunnel(exit === "tailscale" ? "tailscale" : "cloudflare"))
+    handle(IPC.playerPublicExits, async (): Promise<PublicExit[]> => ((await findTailscale()) ? ["cloudflare", "tailscale"] : ["cloudflare"]))
+    // Do computador do mestre até o servidor, passando pelo túnel: confirma DNS, borda e túnel; se falhar, diz por quê.
     handle(IPC.playerTestPublicLink, async (): Promise<LinkTestResult> => {
       const publicUrl = t.currentPublicUrl
       if (!publicUrl) throw new Error("Gere o link público primeiro.")
-      const started = Date.now()
-      try {
-        const response = await fetch(new URL("/healthz", publicUrl), { cache: "no-store", signal: AbortSignal.timeout(10_000) })
-        const ms = Date.now() - started
-        return response.ok && (await response.text()) === "ok" ? { ok: true, ms, status: response.status } : { ok: false, ms, status: response.status, error: `O túnel respondeu ${response.status}.` }
-      } catch (error) {
-        // O fetch do Node diz só “fetch failed”; o código (ENOTFOUND, ECONNRESET…) fica na causa e diz o que houve.
-        const code = error instanceof Error && typeof (error.cause as { code?: unknown } | undefined)?.code === "string" ? (error.cause as { code: string }).code : ""
-        const message = error instanceof Error ? error.message : String(error)
-        return { ok: false, ms: Date.now() - started, error: code ? `${message} (${code})` : message }
-      }
+      return testPublicLink(publicUrl)
     })
     handle(IPC.playerDownloadCloudflared, async () => {
       await ensureCloudflared(app.getPath("userData"))

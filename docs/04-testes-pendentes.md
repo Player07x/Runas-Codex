@@ -3183,3 +3183,19 @@ Use um cofre de teste ou uma cópia: a prévia grava os capítulos de verdade.
   Tome do celular mostra a mesma formatação.
 - [ ] No celular, a tela do Tome cabe em 320 px sem rolagem para os lados e **Salvar** grava como no PC.
 - [ ] Com o cofre em somente leitura, o capítulo abre, aparece o aviso “Somente leitura” e não há botão Salvar.
+
+## Link público da sala conferido e Tailscale Funnel (ADR 0042)
+
+No PC, com uma mesa aberta e a transmissão ligada:
+
+- [ ] **Gerar link público** pela Cloudflare: o link e o QR só aparecem depois de “Gerando link…”, e o link abre no
+  celular em dados móveis. Se a Cloudflare falhar como em 15/12, o painel tenta outros túneis e, depois de 3, explica
+  que a Cloudflare não está publicando links (em vez de mostrar um link que não abre).
+- [ ] **Testar link** com um link que não abre explica a causa (nome não publicado, certificado do provedor, DNS
+  deste computador atrasado ou erro 530), sem só repetir o código do erro.
+- [ ] Sem o Tailscale instalado, a opção “Tailscale Funnel” aparece desabilitada, com a dica de instalar.
+- [ ] Com o Tailscale instalado, conectado e com o Funnel ligado na rede (no Linux, uma vez:
+  `sudo tailscale set --operator=$USER`): escolher **Tailscale Funnel**, gerar o link e abrir no celular em dados
+  móveis. O endereço `https://<computador>.<rede>.ts.net` é o mesmo na próxima sessão; só a chave `?k=` muda.
+- [ ] Com o Funnel desligado no painel do Tailscale: gerar o link mostra o endereço do painel para ligar o Funnel.
+- [ ] Desligar a transmissão (ou fechar o app) encerra o Funnel: `tailscale funnel status` não lista mais a porta.

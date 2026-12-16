@@ -57,6 +57,7 @@ export const IPC = {
   worldsCover: "vtt:worlds-cover",
   playerSetCamera: "vtt:player-set-camera",
   playerSetShareRuler: "vtt:player-set-share-ruler",
+  playerPublicExits: "vtt:player-public-exits",
 } as const
 
 /** O que a mesa informa ao processo principal (cena aberta, seleção e câmera, para a vista dos jogadores). */
@@ -118,10 +119,15 @@ export interface PlayerSeatState {
   tokens?: number
 }
 
+/** Por onde sai o link público no PC: túnel rápido da Cloudflare ou Tailscale Funnel (15/12/2026). */
+export type PublicExit = "cloudflare" | "tailscale"
+
 /** Onde o túnel público se conectou à Cloudflare. */
 export interface PlayerTunnelInfo {
   location: string | null
   protocol: string | null
+  /** Quem leva o link: sem o campo, a Cloudflare (salas antigas e o Android). */
+  provider?: PublicExit
 }
 
 /** Resultado do autoteste do link público, feito do computador do mestre. */
@@ -131,6 +137,12 @@ export interface LinkTestResult {
   ms: number
   status?: number
   error?: string
+  /**
+   * O que o app descobriu além do erro: `nome-inexistente`, a Cloudflare não publicou o nome do túnel; `certificado`,
+   * quem respondeu não foi a Cloudflare (o provedor completa nomes que não existem); `dns-local`, o link funciona, mas
+   * o DNS deste computador ainda não vê o nome.
+   */
+  cause?: "nome-inexistente" | "certificado" | "dns-local"
 }
 
 /**
@@ -221,7 +233,9 @@ export interface VttApi {
     setBars(bars: PlayerBarVisibility): Promise<void>
     setAudio(enabled: boolean): Promise<void>
     setMoves(enabled: boolean): Promise<void>
-    publicLink(): Promise<string>
+    publicLink(exit?: PublicExit): Promise<string>
+    /** Saídas do link público que este aparelho tem (o Tailscale só se estiver instalado). */
+    publicExits?(): Promise<PublicExit[]>
     testPublicLink(): Promise<LinkTestResult>
     downloadCloudflared(): Promise<void>
     /** 1.9: câmera dos jogadores presa ao token e afastamento máximo. */

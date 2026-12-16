@@ -164,15 +164,18 @@ function isLoopback(address: string | undefined): boolean {
 }
 
 /**
- * Quem está do outro lado. `cf-connecting-ip` só vale quando o pedido chega
- * do próprio computador (o `cloudflared`): na rede local qualquer um poderia
- * inventar o cabeçalho e escapar do limite por endereço.
+ * Quem está do outro lado. `cf-connecting-ip` (o `cloudflared`) e o primeiro `x-forwarded-for` (o Tailscale Funnel) só
+ * valem quando o pedido chega do próprio computador: na rede local qualquer um poderia inventar o cabeçalho e escapar
+ * do limite por endereço.
  */
 export function clientAddress(request: IncomingMessage): string {
   const remote = request.socket.remoteAddress
-  const forwarded = request.headers["cf-connecting-ip"]
-  if (typeof forwarded === "string" && forwarded && isLoopback(remote)) return forwarded
-  return remote ?? "unknown"
+  if (!isLoopback(remote)) return remote ?? "unknown"
+  const cloudflare = request.headers["cf-connecting-ip"]
+  if (typeof cloudflare === "string" && cloudflare) return cloudflare
+  const forwarded = request.headers["x-forwarded-for"]
+  const first = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(",")[0]?.trim()
+  return first || (remote ?? "unknown")
 }
 
 /** Servidor mínimo da sala dos jogadores: a página, os assets da cena projetada, os assentos e o WebSocket. */

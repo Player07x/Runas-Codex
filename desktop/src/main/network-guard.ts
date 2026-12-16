@@ -8,13 +8,13 @@ function privateIpv4(host: string): boolean {
   return parts[0] === 10 || parts[0] === 127 || (parts[0] === 192 && parts[1] === 168) || (parts[0] === 172 && parts[1]! >= 16 && parts[1]! <= 31)
 }
 
-/** Hosts permitidos pelo smoke: sala local, Quick Tunnel e consulta/baixamento explícito de atualização. */
+/** Hosts permitidos pelo smoke: sala local, Quick Tunnel, Tailscale Funnel e consulta/baixamento explícito de atualização. */
 export function networkRequestAllowed(raw: string): boolean {
   let url: URL
   try { url = new URL(raw) } catch { return true }
   if (!["http:", "https:", "ws:", "wss:"].includes(url.protocol)) return true
   const host = url.hostname.toLowerCase()
-  return host === "localhost" || host === "::1" || privateIpv4(host) || host.endsWith(".trycloudflare.com") || UPDATE_HOSTS.has(host)
+  return host === "localhost" || host === "::1" || privateIpv4(host) || host.endsWith(".trycloudflare.com") || host.endsWith(".ts.net") || UPDATE_HOSTS.has(host)
 }
 
 export interface NetworkReport { requests: number; violations: string[] }

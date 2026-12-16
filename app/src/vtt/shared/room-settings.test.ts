@@ -18,7 +18,7 @@ describe("configurações da sala", () => {
   it("guarda o que a sala ligada usa, sem códigos nem chave", () => {
     const seats = [{ slotId: "player-1" }, { slotId: "player-2" }, { slotId: "player-3" }] as PlayerState["seats"]
     const saved = settingsFromState(state({ seats, sceneId: FOLLOW_TOKENS_SCENE, publicUrl: "https://exemplo.trycloudflare.com" }), DEFAULT_ROOM_SETTINGS)
-    expect(saved).toEqual({ port: 30500, seats: 3, scene: "token", moves: true, audio: false, bars: "all", camera: { lockToToken: true, maxZoomOut: 10 }, shareRuler: false, publicLink: true })
+    expect(saved).toEqual({ port: 30500, seats: 3, scene: "token", moves: true, audio: false, bars: "all", camera: { lockToToken: true, maxZoomOut: 10 }, shareRuler: false, publicLink: true, exit: "cloudflare" })
     expect(JSON.stringify(saved)).not.toContain("\"key\"")
   })
 

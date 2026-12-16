@@ -226,6 +226,12 @@ describe("limite de tentativas de entrada", () => {
     expect(clientAddress(request("::ffff:127.0.0.1"))).toBe("1.2.3.4")
     expect(clientAddress(request("192.168.0.5"))).toBe("192.168.0.5")
   })
+
+  it("lê o x-forwarded-for do Tailscale Funnel só quando o pedido vem do próprio computador", () => {
+    const request = (remoteAddress: string) => ({ socket: { remoteAddress }, headers: { "x-forwarded-for": "203.0.113.9, 100.64.0.1" } }) as unknown as IncomingMessage
+    expect(clientAddress(request("127.0.0.1"))).toBe("203.0.113.9")
+    expect(clientAddress(request("192.168.0.5"))).toBe("192.168.0.5")
+  })
 })
 
 

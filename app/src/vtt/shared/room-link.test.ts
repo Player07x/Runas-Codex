@@ -25,7 +25,7 @@ describe("link colado no Entrar Sala (U47)", () => {
   })
 
   it("só a rede local e o túnel contam como endereço da sala", () => {
-    expect(["10.0.0.5", "172.20.1.1", "192.168.1.8", "127.0.0.1", "localhost", "mesa.local", "a.trycloudflare.com"].every(isRoomHost)).toBe(true)
+    expect(["10.0.0.5", "172.20.1.1", "192.168.1.8", "127.0.0.1", "localhost", "mesa.local", "a.trycloudflare.com", "mesa.tail1234.ts.net"].every(isRoomHost)).toBe(true)
     expect(["172.32.0.1", "8.8.8.8", "trycloudflare.com.evil.io", "192.168.1"].some(isRoomHost)).toBe(false)
   })
 })

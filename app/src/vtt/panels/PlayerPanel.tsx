@@ -3,7 +3,7 @@ import { FOLLOW_TOKENS_SCENE } from "../shared/player"
 import { useEffect, useRef, useState } from "react"
 import QRCode from "qrcode"
 import { Activity, ExternalLink, KeyRound, Minus, MonitorPlay, Plus, Radio, RefreshCw, RotateCw, Square, Target, Trash2, Users, Wifi } from "lucide-react"
-import type { LinkTestResult, PlayerState } from "../shared/ipc"
+import type { LinkTestResult, PlayerState, PublicExit } from "../shared/ipc"
 import { MasterRemotePanel, errorMessage } from "./MasterRemotePanel"
 import type { DocumentStore } from "../document-store"
 import { useDocumentsVersion } from "../document-store"
@@ -34,6 +34,8 @@ export function PlayerPanel({ store, sceneId }: { store: DocumentStore; sceneId:
   const platform = /linux/i.test(navigator.userAgent) ? "linux" : /mac/i.test(navigator.userAgent) ? "darwin" : "win32"
   const [linkTest, setLinkTest] = useState<LinkTestResult | null>(null)
   const [testing, setTesting] = useState(false)
+  /** Saídas do link público que este computador tem (o Tailscale só aparece instalado). */
+  const [exits, setExits] = useState<PublicExit[]>(["cloudflare"])
   // 1.9: a mesa guarda as configurações da última sessão (documento `sala`); sem ele, as últimas deste aparelho.
   const savedDocument = store.get(ROOM_SETTINGS_ID)
   const saved = savedDocument?.type === "room-settings" ? normalizeRoomSettings(savedDocument.data) : readLastRoom()
@@ -48,6 +50,7 @@ export function PlayerPanel({ store, sceneId }: { store: DocumentStore; sceneId:
     if (state.publicUrl) linkSession.current.used = true
   }
   const thisSession = (previous: RoomSettings): RoomSettings => ({ ...previous, publicLink: linkSession.current.used })
+  const exit: PublicExit = saved.exit === "tailscale" && exits.includes("tailscale") ? "tailscale" : "cloudflare"
   function persist(settings: RoomSettings) {
     try { localStorage.setItem(LAST_ROOM_KEY, JSON.stringify(settings)) } catch { /* preferência opcional */ }
     if (savedDocument?.type === "room-settings" && sameRoomSettings(saved, settings)) return
@@ -78,6 +81,7 @@ export function PlayerPanel({ store, sceneId }: { store: DocumentStore; sceneId:
         ? { ...value, seats: value.seats.map((seat) => ({ ...seat, code: seat.code ?? previous.seats.find((candidate) => candidate.slotId === seat.slotId)?.code })) }
         : value)
     })
+    void vtt.player.publicExits?.().then((value) => { if (mounted) setExits(value) }).catch(() => { /* só a Cloudflare */ })
     return () => { mounted = false; unsubscribe() }
   }, [])
 
@@ -133,6 +137,7 @@ export function PlayerPanel({ store, sceneId }: { store: DocumentStore; sceneId:
     <RoomSettingsBar current={state?.enabled ? settingsFromState(state, thisSession(saved)) : { ...saved, port: Number(port) || saved.port, seats: Number(seatCount) || saved.seats }} onApply={async (settings) => {
       setPort(String(state?.enabled ? state.port : settings.port))
       if (!state?.enabled) { setSeatCount(String(settings.seats)); persist(settings); return }
+      if (settings.exit !== saved.exit) persist({ ...settingsFromState(state, thisSession(saved)), exit: settings.exit })
       await applyLive(settings)
     }} />
 
@@ -142,7 +147,9 @@ export function PlayerPanel({ store, sceneId }: { store: DocumentStore; sceneId:
         <div className="player-link-row"><input readOnly value={link} aria-label="Link da sala" /><button className="ghost small" onClick={() => { void navigator.clipboard?.writeText(link); setCopied(true); window.setTimeout(() => setCopied(false), 1600) }}>{copied ? "Copiado" : "Copiar"}</button></div>
         {qr && <img className="player-qr" src={qr} alt="QR code do link para os jogadores" />}
         <small className="hint">{state.publicUrl ? "Link público pela internet: qualquer pessoa com ele assiste à cena. Desligue a transmissão para encerrá-lo." : lanHint}</small>
-        {state.publicUrl && state.tunnel && <small className="hint">Túnel conectado{state.tunnel.location ? ` via ${state.tunnel.location.toUpperCase()}` : ""}{state.tunnel.protocol ? ` (${state.tunnel.protocol})` : ""}.</small>}
+        {state.publicUrl && state.tunnel && (state.tunnel.provider === "tailscale"
+          ? <small className="hint">Link pelo Tailscale Funnel, conferido antes de aparecer aqui. O endereço deste computador é o mesmo em toda sessão; a chave no fim do link muda.</small>
+          : <small className="hint">Túnel conectado{state.tunnel.location ? ` via ${state.tunnel.location.toUpperCase()}` : ""}{state.tunnel.protocol ? ` (${state.tunnel.protocol})` : ""}, com o endereço já publicado pela Cloudflare.</small>)}
         {state.tunnelLost && <p className="error" role="alert">{state.drop?.kind === "tunnel" && state.drop.status === "reconnecting" ? "O link público caiu. O app está abrindo outro túnel; o endereço muda e os jogadores precisam do novo." : "O link público caiu e não foi reaberto. Gere um novo link; o endereço muda a cada vez e os jogadores precisam do novo."}</p>}
       </div>
       <div className="player-seats">
@@ -163,12 +170,20 @@ export function PlayerPanel({ store, sceneId }: { store: DocumentStore; sceneId:
         </div>
       </div>
       {!remoteMaster && vtt.master && <MasterRemotePanel api={vtt.master} roomUrl={state.publicUrl ?? state.localUrl} android={isAndroidRoom} />}
-      {!remoteMaster && <div className="player-actions">{!isAndroidRoom && <button className="ghost" onClick={() => void run(() => vtt.player.openWindow())}><MonitorPlay size={15} /> Abrir janela local</button>}<button className="ghost" disabled={busy} onClick={() => { if (window.confirm(isAndroidRoom ? "Abrir um túnel público pela Cloudflare? Quem tiver o link assiste à cena pela internet até você desligar a transmissão." : "Baixar o cloudflared do release oficial da Cloudflare, verificar o SHA-256 e abrir um túnel público?")) void run(async () => { setTunneling(true); try { await vtt.player.publicLink() } finally { setTunneling(false) } }) }}><ExternalLink size={15} /> {tunneling ? "Conectando à Cloudflare…" : state.publicUrl ? "Gerar novo link público" : "Gerar link público"}</button>{state.publicUrl && <button className="ghost" disabled={busy || testing} onClick={() => { setTesting(true); setLinkTest(null); void vtt.player.testPublicLink().then(setLinkTest).catch((reason) => setLinkTest({ ok: false, ms: 0, error: reason instanceof Error ? reason.message : String(reason) })).finally(() => setTesting(false)) }}><Activity size={15} /> {testing ? "Testando…" : "Testar link"}</button>}</div>}
+      {!remoteMaster && <div className="player-actions">{!isAndroidRoom && <button className="ghost" onClick={() => void run(() => vtt.player.openWindow())}><MonitorPlay size={15} /> Abrir janela local</button>}<button className="ghost" disabled={busy} onClick={() => { if (window.confirm(isAndroidRoom ? "Abrir um túnel público pela Cloudflare? Quem tiver o link assiste à cena pela internet até você desligar a transmissão." : exit === "tailscale" ? "Abrir a sala na internet pelo Tailscale Funnel deste computador? Quem tiver o link assiste à cena até você desligar a transmissão." : "Baixar o cloudflared do release oficial da Cloudflare, verificar o SHA-256 e abrir um túnel público?")) void run(async () => { setTunneling(true); try { await vtt.player.publicLink(isAndroidRoom ? undefined : exit) } finally { setTunneling(false) } }) }}><ExternalLink size={15} /> {tunneling ? "Gerando link…" : state.publicUrl ? "Gerar novo link público" : "Gerar link público"}</button>{state.publicUrl && <button className="ghost" disabled={busy || testing} onClick={() => { setTesting(true); setLinkTest(null); void vtt.player.testPublicLink().then(setLinkTest).catch((reason) => setLinkTest({ ok: false, ms: 0, error: reason instanceof Error ? reason.message : String(reason) })).finally(() => setTesting(false)) }}><Activity size={15} /> {testing ? "Testando…" : "Testar link"}</button>}</div>}
       {linkTest && <p className={linkTest.ok ? "hint" : "error"} role="status">{linkTestMessage(linkTest)}</p>}
-      {tunneling && <p className="hint" role="status">Conectando à Cloudflare. Leva alguns segundos e, se a rede bloquear a porta 7844, o app desiste em até 60 s e explica o motivo.</p>}
+      {tunneling && <p className="hint" role="status">{exit === "tailscale" && !isAndroidRoom
+        ? "Abrindo o Funnel e conferindo se o link abre pela internet. Na primeira vez o certificado pode levar até um minuto."
+        : "Conectando à Cloudflare e conferindo se o endereço já existe e abre. Se a Cloudflare não publicar o endereço em 30 s, o app tenta outro túnel, até 3 vezes; se a rede bloquear a porta 7844, desiste em até 60 s e explica o motivo."}</p>}
         {isAndroidRoom
           ? <p className="hint">O link público usa um túnel Cloudflare Quick Tunnel, que já vem no app e só abre quando você confirma. Ele usa a internet do celular (Wi-Fi ou dados móveis) enquanto a sala estiver aberta, inclusive com a tela apagada; encerrar o aplicativo encerra a sala e o link.</p>
-          : <p className="hint">O link público usa um túnel Cloudflare Quick Tunnel opcional e só é iniciado após sua confirmação.</p>}
+          : <>
+            <p className="hint">O link público só é aberto após sua confirmação e só aparece depois que o app confere que ele abre.</p>
+            {!remoteMaster && <label className="field"><span>Saída do link público</span><select value={exit} disabled={busy || tunneling} onChange={(event) => persist({ ...(state ? settingsFromState(state, thisSession(saved)) : saved), exit: event.target.value === "tailscale" ? "tailscale" : "cloudflare" })}><option value="cloudflare">Cloudflare</option><option value="tailscale" disabled={!exits.includes("tailscale")}>{exits.includes("tailscale") ? "Tailscale Funnel" : "Tailscale Funnel (não instalado)"}</option></select></label>}
+            {!remoteMaster && <small className="hint">{exit === "tailscale"
+              ? "Tailscale Funnel: o endereço deste computador é fixo e não depende da Cloudflare."
+              : "Cloudflare: túnel rápido, com endereço novo a cada vez."} O Tailscale Funnel é gratuito: instale o Tailscale, entre na sua conta e ligue o Funnel na sua rede (no Linux, uma vez: sudo tailscale set --operator=$USER).</small>}
+          </>}
       <div className="player-config">
         <label className="field"><span>Cena transmitida</span><select value={state.sceneId ?? ""} onChange={(event) => void run(() => vtt.player.setScene(event.target.value || null))}><option value="">Cena aberta pelo mestre</option><option value={FOLLOW_TOKENS_SCENE}>Cena do token de cada jogador</option>{scenes.map((scene) => <option key={scene.id} value={scene.id}>{scene.data.name}</option>)}</select></label>
         {state.sceneId === FOLLOW_TOKENS_SCENE && <small className="hint">Cada jogador vê a cena onde está o token dele (com tokens em mais de uma cena, a do último que mudou). Quem não tem token na mesa vê a cena aberta por você.</small>}
