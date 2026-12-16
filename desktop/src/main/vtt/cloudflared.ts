@@ -134,7 +134,7 @@ async function updateCloudflared(asset: ReleaseAsset, directory: string, target:
 }
 
 /** Onde e como o túnel se conectou à borda da Cloudflare (linha "Registered tunnel connection"). */
-export interface TunnelDetails { location: string | null; protocol: string | null }
+export interface TunnelDetails { location: string | null; protocol: string | null; provider?: "cloudflare" | "tailscale" }
 
 export interface TunnelOptions {
   /** O `cloudflared` encerrou **depois** de o túnel estar de pé: o link público morreu. */

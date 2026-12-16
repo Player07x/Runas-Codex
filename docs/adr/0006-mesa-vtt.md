@@ -27,6 +27,8 @@ assento move aquele token. Quem entra sem código assiste.
 Cloudflare (`cloudflared`, baixado só quando o mestre pede — a única ida à internet do app). A página dos jogadores
 (`player.html`) é parte do mesmo build e tem uma CSP própria que permite `ws:`/`wss:`; o app principal continua sem
 nenhuma conexão. Arquivos do build são públicos; mapas, tokens e áudio só saem com a chave e se a cena projetada usa.
+Desde 16/12/2026 o link público só aparece depois de conferido, e o Tailscale Funnel é a segunda saída no PC
+(ADR 0042).
 
 **Entrar Sala:** cola o link do mestre e abre a página da sala numa janela própria (desktop) ou nova aba (navegador),
 sem a ponte do app. Salas recentes ficam neste aparelho.

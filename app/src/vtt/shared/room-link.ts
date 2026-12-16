@@ -6,10 +6,10 @@ export interface RoomLink {
   master: boolean
 }
 
-/** Rede local (IPv4 privado, o próprio aparelho, `.local`) ou o túnel rápido da sala (`*.trycloudflare.com`). */
+/** Rede local (IPv4 privado, o próprio aparelho, `.local`) ou o túnel da sala (`*.trycloudflare.com`, Funnel em `*.ts.net`). */
 export function isRoomHost(host: string): boolean {
   const name = host.toLowerCase().replace(/^\[|\]$/g, "")
-  if (name === "localhost" || name === "::1" || name.endsWith(".local") || name.endsWith(".trycloudflare.com")) return true
+  if (name === "localhost" || name === "::1" || name.endsWith(".local") || name.endsWith(".trycloudflare.com") || name.endsWith(".ts.net")) return true
   const parts = name.split(".").map(Number)
   if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return false
   const [a, b] = parts as [number, number, number, number]

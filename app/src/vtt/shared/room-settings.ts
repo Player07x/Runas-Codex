@@ -1,4 +1,4 @@
-import type { PlayerBarVisibility, PlayerState } from "./ipc"
+import type { PlayerBarVisibility, PlayerState, PublicExit } from "./ipc"
 import { FOLLOW_TOKENS_SCENE } from "./player"
 import { DEFAULT_CAMERA_RULES, normalizeCameraRules, type CameraRules } from "./player-camera"
 import { MAX_PLAYER_SEATS } from "./player-session"
@@ -21,12 +21,14 @@ export interface RoomSettings {
   shareRuler: boolean
   /** Na última sessão o mestre abriu o link público. */
   publicLink: boolean
+  /** Por onde sai o link público no PC (15/12/2026): Cloudflare ou Tailscale Funnel. */
+  exit: PublicExit
 }
 
 export const ROOM_SETTINGS_ID = "sala"
 export const ROOM_SETTINGS_FORMAT = "runas-codex-sala"
 export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
-  port: 30000, seats: 1, scene: "mestre", moves: true, audio: true, bars: "friendly", camera: { ...DEFAULT_CAMERA_RULES }, shareRuler: true, publicLink: false,
+  port: 30000, seats: 1, scene: "mestre", moves: true, audio: true, bars: "friendly", camera: { ...DEFAULT_CAMERA_RULES }, shareRuler: true, publicLink: false, exit: "cloudflare",
 }
 
 const BARS: readonly PlayerBarVisibility[] = ["friendly", "all", "none"]
@@ -47,6 +49,7 @@ export function normalizeRoomSettings(value: unknown): RoomSettings {
     camera: normalizeCameraRules(raw.camera),
     shareRuler: bool(raw.shareRuler, DEFAULT_ROOM_SETTINGS.shareRuler),
     publicLink: bool(raw.publicLink, DEFAULT_ROOM_SETTINGS.publicLink),
+    exit: raw.exit === "tailscale" ? "tailscale" : "cloudflare",
   }
 }
 
@@ -62,6 +65,8 @@ export function settingsFromState(state: PlayerState, previous: RoomSettings): R
     camera: state.camera,
     shareRuler: state.shareRuler,
     publicLink: Boolean(state.publicUrl) || previous.publicLink,
+    // A saída é escolha do mestre no painel, não do link aberto agora.
+    exit: previous.exit,
   })
 }
 
