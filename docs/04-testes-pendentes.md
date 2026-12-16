@@ -3217,3 +3217,10 @@ Enquanto a Cloudflare atrasa os endereços dos túneis novos (desde 15/12):
 - [ ] Durante a espera, **Desligar** funciona e a espera some do painel.
 - [ ] No celular, a mesma coisa: o link só aparece quando abre, com a espera no painel.
 - [ ] Quando a Cloudflare voltar a publicar na hora, o link aparece em segundos, sem a mensagem de espera.
+
+## Versão 1.12.1
+
+- [ ] Atualizar da 1.12.0 para a 1.12.1 no desktop (Linux e Windows) e no Android, pelo aviso da barra lateral ou por
+  **Verificar atualizações**; Configurações mostra 1.12.1 depois de reiniciar.
+- [ ] Conferir a seção “Link público: espera pelo endereço da Cloudflare (ADR 0042, adendo de 16/12)” acima, no PC e
+  no celular.
