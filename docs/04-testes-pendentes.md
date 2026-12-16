@@ -3199,3 +3199,10 @@ No PC, com uma mesa aberta e a transmissão ligada:
   móveis. O endereço `https://<computador>.<rede>.ts.net` é o mesmo na próxima sessão; só a chave `?k=` muda.
 - [ ] Com o Funnel desligado no painel do Tailscale: gerar o link mostra o endereço do painel para ligar o Funnel.
 - [ ] Desligar a transmissão (ou fechar o app) encerra o Funnel: `tailscale funnel status` não lista mais a porta.
+
+## Versão 1.12.0
+
+- [ ] Atualizar da 1.11.1 para a 1.12.0 no desktop (Linux e Windows) e no Android, pelo aviso da barra lateral ou por
+  **Verificar atualizações**; Configurações mostra 1.12.0 depois de reiniciar.
+- [ ] Conferir as seções “Link público da sala conferido e Tailscale Funnel (ADR 0042)” e “Runas-Tome 0.3”/“Runas-Tome
+  0.4” acima (a prévia do Tome num cofre de teste ou numa cópia).
