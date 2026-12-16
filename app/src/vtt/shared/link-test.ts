@@ -1,4 +1,4 @@
-import type { LinkTestResult } from "./ipc"
+import type { LinkTestResult, PublicPending } from "./ipc"
 
 // O nome *.trycloudflare.com só existe alguns segundos depois de o túnel abrir. Perguntado antes, o DNS responde “não
 // existe” e guarda essa resposta por até 60 s (TTL negativo do SOA de trycloudflare.com): nesse minuto, testar de novo
@@ -19,3 +19,20 @@ export function linkTestMessage(result: LinkTestResult): string {
   if (isDnsNotFound(result.error)) return "O endereço do link ainda não existe para o DNS deste aparelho. Um link novo leva alguns segundos para ser publicado, e o aparelho guarda a resposta “não existe” por até um minuto: tente de novo daqui a um minuto. Se continuar, confira a internet deste aparelho."
   return `O link não respondeu: ${(result.error ?? "erro desconhecido").replace(/\.$/, "")}.`
 }
+
+/**
+ * A espera pelo endereço do link público (15/12/2026): o túnel abriu, e a Cloudflare leva minutos para publicar o nome.
+ * O painel diz há quanto tempo e que o link aparece sozinho.
+ */
+export function publicPendingMessage(pending: PublicPending, now: number, tailscale: boolean): string {
+  const minutes = Math.floor(Math.max(0, now - pending.since) / 60_000)
+  const elapsed = minutes < 1 ? "há menos de 1 min" : `há ${minutes} min`
+  return `O túnel já abriu; falta a Cloudflare publicar o endereço dele (esperando ${elapsed}). Desde 15/12 isso tem levado de 2 a 20 minutos. O link e o QR aparecem aqui sozinhos, e a sala na rede local funciona enquanto isso.${tailscale ? " Com pressa: desligue a sala, escolha o Tailscale Funnel e gere o link." : ""}`
+}
+
+/** Quanto esperar o endereço de um túnel novo existir na internet (a Cloudflare leva de 2 a 20 min desde 15/12/2026). */
+export const PUBLIC_NAME_WAIT_MS = 25 * 60_000
+/** De quanto em quanto tempo conferir o link durante a espera. */
+export const PUBLIC_NAME_INTERVAL_MS = 5000
+export const PUBLIC_NAME_TIMEOUT_MESSAGE = "A Cloudflare não publicou o endereço do túnel em 25 minutos: o túnel conectou, mas o link não passou a abrir. Não é a sua rede. Gere o link de novo mais tarde. A sala na rede local continua funcionando."
+

@@ -90,16 +90,19 @@ try {
     }
     error = null
     await appButton('Gerar link público')
-    for (let n = 0; n < 120 && !link && !error; n++) {
+    // Desde 15/12/2026 a Cloudflare leva de 2 a 20 min para publicar o endereço de um túnel novo, e o app só mostra o
+    // link quando ele abre (até 25 min), com a espera no painel. O teste espera o mesmo tanto e anota quanto levou.
+    for (let n = 0; n < 26 * 60 && !link && !error; n++) {
       await sleep(1000)
-      const state = await app.run(`({link:document.querySelector('[aria-label="Link da sala"]')?.value??'',error:document.querySelector('.player-panel .scene-error, .player-panel .error')?.textContent??null})`)
+      const state = await app.run(`({link:document.querySelector('[aria-label="Link da sala"]')?.value??'',error:document.querySelector('.player-panel .scene-error, .player-panel .error')?.textContent??null,pending:/falta a Cloudflare publicar/.test(document.querySelector('.player-panel')?.textContent??'')})`)
+      if (state.pending && result.timings.pendingSeenMs === undefined) result.timings.pendingSeenMs = Date.now() - started
       if (/trycloudflare\.com/.test(state.link)) link = state.link
       else if (state.error) error = state.error
     }
     if (!link && !/provisioning failed/.test(error ?? '')) break
   }
   result.timings.tunnelMs = Date.now() - started
-  check('o celular abre o túnel e o painel mostra o link público', link, error ?? 'sem link em 120 s')
+  check('o celular abre o túnel e o painel mostra o link público', link, error ?? 'sem link em 26 min')
   if (!link) throw new Error(error ?? 'Túnel não abriu.')
   const publicUrl = new URL(link), base = publicUrl.origin
   check('o link público leva a chave da sala', publicUrl.searchParams.get('k') === key)

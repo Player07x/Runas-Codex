@@ -167,11 +167,49 @@ describe("ponte da sala Android", () => {
       world = await api.createWorld({ title: "Mesa" })
     await api.openWorld(world.id)
     const started = await api.player.start()
+    native.tunnelTest.mockResolvedValueOnce({ ok: true, ms: 40, status: 200 })
     const link = await api.player.publicLink()
     expect(link).toBe(`https://mesa-de-teste.trycloudflare.com/?k=${started.key}`)
     expect(await api.player.state()).toMatchObject({ publicUrl: link, tunnel: { location: "gru01", protocol: "http2" }, tunnelLost: false })
     native.callbacks.get("tunnel-lost")!({})
     expect(await api.player.state()).toMatchObject({ publicUrl: null, tunnelLost: true })
+    await api.player.stop()
+  })
+  it("só mostra o link público quando ele abre, e mostra a espera pelo endereço até lá (Cloudflare desde 15/12)", async () => {
+    const { api } = fixture(),
+      world = await api.createWorld({ title: "Mesa" })
+    await api.openWorld(world.id)
+    const started = await api.player.start()
+    vi.useFakeTimers()
+    try {
+      native.tunnelTest
+        .mockResolvedValueOnce({ ok: false, ms: 5, error: "Unable to resolve host" })
+        .mockResolvedValueOnce({ ok: false, ms: 5, error: "Unable to resolve host" })
+        .mockResolvedValueOnce({ ok: true, ms: 40, status: 200 })
+      const pending = api.player.publicLink()
+      await vi.advanceTimersByTimeAsync(1)
+      expect(await api.player.state()).toMatchObject({ publicUrl: null, publicPending: { host: "mesa-de-teste.trycloudflare.com" } })
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(await pending).toBe(`https://mesa-de-teste.trycloudflare.com/?k=${started.key}`)
+      expect(await api.player.state()).toMatchObject({ publicPending: null })
+    } finally { vi.useRealTimers() }
+    await api.player.stop()
+  })
+  it("desiste do túnel quando o endereço não abre em 25 minutos", async () => {
+    const { api } = fixture(),
+      world = await api.createWorld({ title: "Mesa" })
+    await api.openWorld(world.id)
+    await api.player.start()
+    vi.useFakeTimers()
+    try {
+      native.tunnelTest.mockResolvedValue({ ok: false, ms: 5, error: "Unable to resolve host" })
+      const pending = api.player.publicLink()
+      const failed = expect(pending).rejects.toThrow("25 minutos")
+      await vi.advanceTimersByTimeAsync(26 * 60_000)
+      await failed
+      expect(native.tunnelStop).toHaveBeenCalled()
+      expect(await api.player.state()).toMatchObject({ publicUrl: null, publicPending: null })
+    } finally { vi.useRealTimers(); native.tunnelTest.mockReset(); native.tunnelTest.mockImplementation(async () => { throw new Error("Gere o link público primeiro.") }) }
     await api.player.stop()
   })
 })

@@ -156,6 +156,13 @@ export interface PlayerDrop {
   at: number
 }
 
+export interface PublicPending {
+  /** O endereço que ainda não existe. */
+  host: string
+  /** Quando a espera começou (ms desde 1970). */
+  since: number
+}
+
 export interface PlayerState {
   enabled: boolean
   port: number
@@ -166,6 +173,11 @@ export interface PlayerState {
   tunnel: PlayerTunnelInfo | null
   /** O túnel caiu depois de criado: o link público anterior não funciona mais. */
   tunnelLost: boolean
+  /**
+   * O túnel do link público já abriu, mas o endereço dele ainda não existe na internet: a sala está esperando a
+   * Cloudflare publicar o nome (desde 15/12/2026 isso leva minutos). `null` ou ausente: não está esperando.
+   */
+  publicPending?: PublicPending | null
   /** A última queda da sala, até a sala ser desligada; `null` sem queda. */
   drop: PlayerDrop | null
   sceneId: string | null

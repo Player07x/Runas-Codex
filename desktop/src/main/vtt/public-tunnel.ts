@@ -3,20 +3,26 @@ import type { TunnelDetails } from "./cloudflared"
 import { authoritativeLookup, fetchHealth, isCertificateError, publicLookup, waitForName, type HealthResult, type NameLookup } from "./public-dns"
 
 /**
- * Só mostrar um link público que abre (15/12/2026). O túnel da Cloudflare pode se registrar na borda sem que o nome
- * `*.trycloudflare.com` chegue a existir no DNS dela; nesse caso a sala fecha esse túnel e pede outro, até
- * `QUICK_TUNNEL_ATTEMPTS` vezes, e então explica. O Funnel do Tailscale passa pela mesma conferência.
+ * Só mostrar um link público que abre (15/12/2026). O túnel da Cloudflare se registra na borda, mas o nome
+ * `*.trycloudflare.com` só passa a existir no DNS dela minutos depois: desde 15/12, de 2 a 20 minutos
+ * (cloudflare/cloudflared#1835), quando antes era na hora. Por isso a sala fica com o mesmo túnel e espera o nome,
+ * avisando o painel (`onPending`); trocar de túnel recomeçaria a espera. Só troca de túnel quando o nome existe e a
+ * página não responde (530), até `QUICK_TUNNEL_ATTEMPTS` vezes. O Funnel do Tailscale passa pela mesma conferência.
  */
 
 export const QUICK_TUNNEL_ATTEMPTS = 3
 /** Quanto esperar a Cloudflare publicar o nome de um túnel já registrado. */
-export const NAME_TIMEOUT_MS = 30_000
+export const NAME_TIMEOUT_MS = 25 * 60_000
+/** De quanto em quanto tempo perguntar o nome durante a espera. */
+export const NAME_INTERVAL_MS = 5000
 /** Quanto esperar a página responder depois de o nome existir (a borda pode dar 530 nos primeiros segundos). */
 export const HEALTH_TIMEOUT_MS = 12_000
 /** O Funnel pode levar mais: o certificado do `ts.net` é emitido no primeiro acesso. */
 export const FUNNEL_HEALTH_TIMEOUT_MS = 60_000
 
-export const CLOUDFLARE_NOT_PUBLISHING_MESSAGE = `A Cloudflare não está publicando links de túnel agora: ${QUICK_TUNNEL_ATTEMPTS} túneis seguidos conectaram, mas o endereço deles não passou a existir. Não é a sua rede. Tente de novo mais tarde, ou use o Tailscale Funnel como saída do link público (painel Sala). A transmissão na rede local continua funcionando.`
+export const CLOUDFLARE_NOT_PUBLISHING_MESSAGE = `A Cloudflare não publicou o endereço do túnel em ${NAME_TIMEOUT_MS / 60_000} minutos: o túnel conectou, mas o endereço dele não passou a existir. Não é a sua rede. Gere o link de novo, ou use o Tailscale Funnel como saída do link público. A transmissão na rede local continua funcionando.`
+
+export const CLOUDFLARE_NOT_RESPONDING_MESSAGE = `A Cloudflare publicou o endereço, mas ${QUICK_TUNNEL_ATTEMPTS} túneis seguidos não responderam por ele (erro 530). Não é a sua rede. Gere o link de novo mais tarde, ou use o Tailscale Funnel como saída do link público. A transmissão na rede local continua funcionando.`
 
 export const FUNNEL_UNREACHABLE_MESSAGE = "O Tailscale Funnel abriu, mas o link não respondeu pela internet. Confira no painel do Tailscale se o Funnel está ligado para este computador e se o HTTPS está ativado na rede (Settings › Features). Na primeira vez, o certificado pode levar um minuto: gere o link de novo."
 
@@ -37,7 +43,10 @@ export interface TunnelDeps {
   health?: (url: string, address?: string) => Promise<HealthResult>
   sleep?: (ms: number) => Promise<void>
   nameTimeoutMs?: number
+  nameIntervalMs?: number
   healthTimeoutMs?: number
+  /** O túnel abriu e o nome dele ainda não existe (`host`), ou a espera acabou (`null`). */
+  onPending?: (host: string | null) => void
 }
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
@@ -67,8 +76,8 @@ async function verify(tunnel: StartedTunnel, url: string, deps: TunnelDeps, look
   const host = new URL(url).hostname
   let addresses: string[] | null | undefined
   try {
-    addresses = await waitForName(host, { timeoutMs: deps.nameTimeoutMs ?? NAME_TIMEOUT_MS, lookup, sleep, cancelled: () => !deps.current(tunnel) })
-  } catch { addresses = undefined }
+    addresses = await waitForName(host, { timeoutMs: deps.nameTimeoutMs ?? NAME_TIMEOUT_MS, intervalMs: deps.nameIntervalMs ?? NAME_INTERVAL_MS, lookup, sleep, cancelled: () => !deps.current(tunnel), onMissing: () => deps.onPending?.(host) })
+  } catch { addresses = undefined } finally { deps.onPending?.(null) }
   if (!deps.current(tunnel)) throw new Error(REPLACED_MESSAGE)
   if (addresses === null) return "sem-nome"
   const health = await waitForHealth(url, addresses?.[0], healthTimeoutMs, deps.health ?? fetchHealth, sleep, () => deps.current(tunnel))
@@ -85,6 +94,7 @@ export async function openVerifiedQuickTunnel(deps: TunnelDeps, attempts = QUICK
       const url = await tunnel.url
       if (!deps.current(tunnel)) throw new Error(REPLACED_MESSAGE)
       const verdict = await verify(tunnel, url, deps, deps.lookup ?? authoritativeLookup, deps.healthTimeoutMs ?? HEALTH_TIMEOUT_MS)
+      if (verdict === "sem-nome") throw new Error(CLOUDFLARE_NOT_PUBLISHING_MESSAGE)
       if (verdict !== "ok") throw new RetryTunnel(verdict)
       return { url, details: tunnel.details() }
     } catch (error) {
@@ -93,7 +103,7 @@ export async function openVerifiedQuickTunnel(deps: TunnelDeps, attempts = QUICK
       if (!(error instanceof RetryTunnel)) throw error
     }
   }
-  throw new Error(CLOUDFLARE_NOT_PUBLISHING_MESSAGE)
+  throw new Error(CLOUDFLARE_NOT_RESPONDING_MESSAGE)
 }
 
 /** Abre o Funnel do Tailscale e confere que ele responde pela internet (DNS público e o endereço dele). */

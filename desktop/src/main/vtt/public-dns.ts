@@ -84,6 +84,8 @@ export interface WaitOptions {
   lookup?: NameLookup
   /** Para de esperar (o túnel foi substituído ou caiu). */
   cancelled?: () => boolean
+  /** Chamado uma vez, na primeira resposta de que o nome ainda não existe. */
+  onMissing?: () => void
   sleep?: (ms: number) => Promise<void>
 }
 
@@ -103,8 +105,9 @@ export async function waitForName(host: string, options: WaitOptions): Promise<s
     if (options.cancelled?.()) return null
     try {
       const answer = await lookup(host)
-      answered = true
       if (answer.exists) return answer.addresses
+      if (!answered) options.onMissing?.()
+      answered = true
     } catch (error) { lastError = error }
     if (spent + interval > options.timeoutMs) break
     await sleep(interval)

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { CLOUDFLARE_NOT_PUBLISHING_MESSAGE, FUNNEL_UNREACHABLE_MESSAGE, openVerifiedFunnel, openVerifiedQuickTunnel, testPublicLink, type StartedTunnel } from "../../src/main/vtt/public-tunnel"
+import { CLOUDFLARE_NOT_PUBLISHING_MESSAGE, CLOUDFLARE_NOT_RESPONDING_MESSAGE, FUNNEL_UNREACHABLE_MESSAGE, NAME_TIMEOUT_MS, openVerifiedFunnel, openVerifiedQuickTunnel, testPublicLink, type StartedTunnel } from "../../src/main/vtt/public-tunnel"
 import { isCertificateError, waitForName, zoneOf, type HealthResult, type NameAnswer } from "../../src/main/vtt/public-dns"
 
 const noSleep = async () => {}
@@ -27,28 +27,50 @@ function fakeTunnels(urls: string[]) {
 }
 
 describe("link público só aparece quando abre", () => {
-  it("não mostra o link enquanto a Cloudflare não publica o nome, e tenta outro túnel até 3 vezes", async () => {
-    const tunnels = fakeTunnels(["https://a-a.trycloudflare.com", "https://b-b.trycloudflare.com", "https://c-c.trycloudflare.com"])
+  it("não mostra o link enquanto a Cloudflare não publica o nome e desiste do túnel no fim do prazo, sem abrir outro", async () => {
+    const tunnels = fakeTunnels(["https://a-a.trycloudflare.com", "https://b-b.trycloudflare.com"])
     const lookup = vi.fn(async (): Promise<NameAnswer> => ({ exists: false, addresses: [] }))
     const health = vi.fn(async (): Promise<HealthResult> => ({ ok: true, ms: 1 }))
-    await expect(openVerifiedQuickTunnel({ ...tunnels.deps, lookup, health })).rejects.toThrow(CLOUDFLARE_NOT_PUBLISHING_MESSAGE)
-    expect(tunnels.started).toHaveLength(3)
-    expect(tunnels.started.every((tunnel) => tunnel.stopped)).toBe(true)
+    const pending: (string | null)[] = []
+    await expect(openVerifiedQuickTunnel({ ...tunnels.deps, lookup, health, onPending: (host) => pending.push(host) })).rejects.toThrow(CLOUDFLARE_NOT_PUBLISHING_MESSAGE)
+    expect(tunnels.started).toHaveLength(1)
+    expect(tunnels.started[0]!.stopped).toBe(true)
     expect(tunnels.current).toBeNull()
     expect(health).not.toHaveBeenCalled()
+    // O painel soube da espera e do fim dela.
+    expect(pending).toEqual(["a-a.trycloudflare.com", null])
   })
 
-  it("fica com o segundo túnel quando só ele ganha nome e responde", async () => {
-    const tunnels = fakeTunnels(["https://a-a.trycloudflare.com", "https://b-b.trycloudflare.com"])
-    const lookup = async (host: string): Promise<NameAnswer> => (host.startsWith("b-b") ? { exists: true, addresses: ["104.16.0.1"] } : { exists: false, addresses: [] })
+  it("espera o nome do mesmo túnel aparecer, como a Cloudflare faz desde 15/12, e fica com ele", async () => {
+    const tunnels = fakeTunnels(["https://a-a.trycloudflare.com"])
+    let asked = 0
+    const lookup = async (): Promise<NameAnswer> => (++asked < 40 ? { exists: false, addresses: [] } : { exists: true, addresses: ["104.16.0.1"] })
     const health = vi.fn(async (): Promise<HealthResult> => ({ ok: true, ms: 1, status: 200 }))
-    const opened = await openVerifiedQuickTunnel({ ...tunnels.deps, lookup, health })
-    expect(opened.url).toBe("https://b-b.trycloudflare.com")
-    expect(tunnels.started[0]!.stopped).toBe(true)
-    expect(tunnels.started[1]!.stopped).toBe(false)
-    expect(tunnels.current).toBe(tunnels.started[1])
+    const pending: (string | null)[] = []
+    const opened = await openVerifiedQuickTunnel({ ...tunnels.deps, nameTimeoutMs: NAME_TIMEOUT_MS, lookup, health, onPending: (host) => pending.push(host) })
+    expect(opened.url).toBe("https://a-a.trycloudflare.com")
+    expect(asked).toBe(40)
+    expect(tunnels.started).toHaveLength(1)
+    expect(tunnels.started[0]!.stopped).toBe(false)
+    expect(tunnels.current).toBe(tunnels.started[0])
+    expect(pending).toEqual(["a-a.trycloudflare.com", null])
     // A página é pedida no endereço que a Cloudflare deu, não pelo DNS do sistema.
-    expect(health).toHaveBeenCalledWith("https://b-b.trycloudflare.com", "104.16.0.1")
+    expect(health).toHaveBeenCalledWith("https://a-a.trycloudflare.com", "104.16.0.1")
+  })
+
+  it("não avisa espera quando o nome já existe na primeira pergunta", async () => {
+    const tunnels = fakeTunnels(["https://a-a.trycloudflare.com"])
+    const pending: (string | null)[] = []
+    await openVerifiedQuickTunnel({ ...tunnels.deps, lookup: async () => ({ exists: true, addresses: ["104.16.0.1"] }), health: async () => ({ ok: true, ms: 1 }), onPending: (host) => pending.push(host) })
+    expect(pending).toEqual([null])
+  })
+
+  it("explica quando a Cloudflare publica o nome mas 3 túneis seguidos respondem 530", async () => {
+    const tunnels = fakeTunnels(["https://a-a.trycloudflare.com", "https://b-b.trycloudflare.com", "https://c-c.trycloudflare.com"])
+    const lookup = async (): Promise<NameAnswer> => ({ exists: true, addresses: ["104.16.0.1"] })
+    await expect(openVerifiedQuickTunnel({ ...tunnels.deps, lookup, health: async () => ({ ok: false, ms: 1, status: 530 }) })).rejects.toThrow(CLOUDFLARE_NOT_RESPONDING_MESSAGE)
+    expect(tunnels.started).toHaveLength(3)
+    expect(tunnels.started.every((tunnel) => tunnel.stopped)).toBe(true)
   })
 
   it("troca de túnel quando a borda responde 530 mesmo com o nome publicado", async () => {
