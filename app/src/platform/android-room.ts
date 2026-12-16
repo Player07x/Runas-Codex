@@ -9,6 +9,7 @@ import type { PlayerWireMessage } from "../vtt/shared/player"
 import { PortableWorldStore } from "../vtt/shared/portable-world-store"
 import { RoomAuthority } from "../vtt/shared/room-authority"
 import { retryAfter } from "../vtt/shared/room-drop"
+import { PUBLIC_NAME_INTERVAL_MS, PUBLIC_NAME_TIMEOUT_MESSAGE, PUBLIC_NAME_WAIT_MS } from "../vtt/shared/link-test"
 import { HOST_CHANNELS, NO_HOST, hostArgs, type HostHandler } from "../vtt/shared/host-services"
 import { VisionService } from "../vtt/shared/vision-service"
 import { AudioService } from "../vtt/shared/audio-service"
@@ -249,14 +250,33 @@ export function createAndroidVttApi(platform: Platform): VttApi {
     authority.markTunnelLost(true)
     void retryAfter(publicLink, () => authority.isEnabled && !authority.currentPublicUrl).then((url) => { if (!url) authority.markTunnelFailed() })
   })
-  /** Pedido do mestre: abre o túnel e monta o link dos jogadores com a chave da sala, como no desktop. */
+  /**
+   * Pedido do mestre: abre o túnel e monta o link dos jogadores com a chave da sala, como no desktop. Só mostra o link
+   * quando ele responde pela internet: desde 15/12/2026 a Cloudflare leva minutos para publicar o endereço de um túnel
+   * novo, e o painel mostra a espera (`publicPending`) até lá.
+   */
   const publicLink = async (): Promise<string> => {
     const key = authority.currentKey
     if (!authority.isEnabled || !key) throw new Error("Abra a sala primeiro.")
     const tunnel = await native.tunnelStart()
-    if (!authority.isEnabled || authority.currentKey !== key) {
+    const closed = () => !authority.isEnabled || authority.currentKey !== key
+    if (closed()) {
       await native.tunnelStop().catch(() => undefined)
       throw new Error("A sala foi fechada enquanto o túnel abria.")
+    }
+    const host = new URL(tunnel.url).hostname
+    const since = Date.now()
+    for (let first = true; ; first = false) {
+      const answer = await native.tunnelTest().catch((): LinkTestResult => ({ ok: false, ms: 0 }))
+      if (closed()) throw new Error("A sala foi fechada enquanto o túnel abria.")
+      if (answer.ok) break
+      if (Date.now() - since >= PUBLIC_NAME_WAIT_MS) {
+        authority.setPublicPending(null)
+        await native.tunnelStop().catch(() => undefined)
+        throw new Error(PUBLIC_NAME_TIMEOUT_MESSAGE)
+      }
+      if (first) authority.setPublicPending({ host, since })
+      await new Promise((resolve) => setTimeout(resolve, PUBLIC_NAME_INTERVAL_MS))
     }
     const url = new URL(tunnel.url)
     url.pathname = "/"

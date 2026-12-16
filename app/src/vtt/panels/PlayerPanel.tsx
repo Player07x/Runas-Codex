@@ -9,7 +9,7 @@ import type { DocumentStore } from "../document-store"
 import { useDocumentsVersion } from "../document-store"
 import { isAndroidRoom, remoteMaster, vtt } from "../api"
 import { MAX_PLAYER_SEATS } from "../shared/player-session"
-import { linkTestMessage } from "../shared/link-test"
+import { linkTestMessage, publicPendingMessage } from "../shared/link-test"
 import { DEFAULT_ROOM_SETTINGS, ROOM_SETTINGS_ID, normalizeRoomSettings, sameRoomSettings, sceneForRoom, settingsFromState, type RoomSettings } from "../shared/room-settings"
 import { RoomSettingsBar } from "./RoomSettingsBar"
 
@@ -30,6 +30,8 @@ export function PlayerPanel({ store, sceneId }: { store: DocumentStore; sceneId:
   const [error, setError] = useState("")
   const [copied, setCopied] = useState(false)
   const [tunneling, setTunneling] = useState(false)
+  // Relógio da espera pelo endereço do link público (a Cloudflare leva minutos desde 15/12/2026).
+  const [now, setNow] = useState(() => Date.now())
   // Sistema do computador do mestre, para a dica de firewall.
   const platform = /linux/i.test(navigator.userAgent) ? "linux" : /mac/i.test(navigator.userAgent) ? "darwin" : "win32"
   const [linkTest, setLinkTest] = useState<LinkTestResult | null>(null)
@@ -99,6 +101,24 @@ export function PlayerPanel({ store, sceneId }: { store: DocumentStore; sceneId:
     if (!url) { setQr(""); return }
     void QRCode.toDataURL(url, { width: 220, margin: 1, errorCorrectionLevel: "M" }).then(setQr).catch(() => setQr(""))
   }, [state?.localUrl, state?.publicUrl])
+
+  useEffect(() => {
+    if (!state?.publicPending) return
+    setNow(Date.now())
+    const timer = setInterval(() => setNow(Date.now()), 15_000)
+    return () => clearInterval(timer)
+  }, [state?.publicPending])
+
+  /** Gera o link público sem travar o painel: a espera pode levar minutos e “Desligar” continua valendo. */
+  async function generatePublicLink() {
+    setError("")
+    setTunneling(true)
+    try { await vtt.player.publicLink(isAndroidRoom ? undefined : exit) } catch (reason) {
+      // “Desligar” durante a espera encerra o túnel de propósito: não é erro para mostrar.
+      const now = await vtt.player.state().catch(() => null)
+      if (now?.enabled !== false) setError(errorMessage(reason))
+    } finally { setTunneling(false) }
+  }
 
   async function run(action: () => Promise<unknown>) {
     setError("")
@@ -170,11 +190,13 @@ export function PlayerPanel({ store, sceneId }: { store: DocumentStore; sceneId:
         </div>
       </div>
       {!remoteMaster && vtt.master && <MasterRemotePanel api={vtt.master} roomUrl={state.publicUrl ?? state.localUrl} android={isAndroidRoom} />}
-      {!remoteMaster && <div className="player-actions">{!isAndroidRoom && <button className="ghost" onClick={() => void run(() => vtt.player.openWindow())}><MonitorPlay size={15} /> Abrir janela local</button>}<button className="ghost" disabled={busy} onClick={() => { if (window.confirm(isAndroidRoom ? "Abrir um túnel público pela Cloudflare? Quem tiver o link assiste à cena pela internet até você desligar a transmissão." : exit === "tailscale" ? "Abrir a sala na internet pelo Tailscale Funnel deste computador? Quem tiver o link assiste à cena até você desligar a transmissão." : "Baixar o cloudflared do release oficial da Cloudflare, verificar o SHA-256 e abrir um túnel público?")) void run(async () => { setTunneling(true); try { await vtt.player.publicLink(isAndroidRoom ? undefined : exit) } finally { setTunneling(false) } }) }}><ExternalLink size={15} /> {tunneling ? "Gerando link…" : state.publicUrl ? "Gerar novo link público" : "Gerar link público"}</button>{state.publicUrl && <button className="ghost" disabled={busy || testing} onClick={() => { setTesting(true); setLinkTest(null); void vtt.player.testPublicLink().then(setLinkTest).catch((reason) => setLinkTest({ ok: false, ms: 0, error: reason instanceof Error ? reason.message : String(reason) })).finally(() => setTesting(false)) }}><Activity size={15} /> {testing ? "Testando…" : "Testar link"}</button>}</div>}
+      {!remoteMaster && <div className="player-actions">{!isAndroidRoom && <button className="ghost" onClick={() => void run(() => vtt.player.openWindow())}><MonitorPlay size={15} /> Abrir janela local</button>}<button className="ghost" disabled={busy || tunneling || Boolean(state.publicPending)} onClick={() => { if (window.confirm(isAndroidRoom ? "Abrir um túnel público pela Cloudflare? Quem tiver o link assiste à cena pela internet até você desligar a transmissão." : exit === "tailscale" ? "Abrir a sala na internet pelo Tailscale Funnel deste computador? Quem tiver o link assiste à cena até você desligar a transmissão." : "Baixar o cloudflared do release oficial da Cloudflare, verificar o SHA-256 e abrir um túnel público?")) void generatePublicLink() }}><ExternalLink size={15} /> {tunneling || state.publicPending ? "Gerando link…" : state.publicUrl ? "Gerar novo link público" : "Gerar link público"}</button>{state.publicUrl && <button className="ghost" disabled={busy || testing} onClick={() => { setTesting(true); setLinkTest(null); void vtt.player.testPublicLink().then(setLinkTest).catch((reason) => setLinkTest({ ok: false, ms: 0, error: reason instanceof Error ? reason.message : String(reason) })).finally(() => setTesting(false)) }}><Activity size={15} /> {testing ? "Testando…" : "Testar link"}</button>}</div>}
       {linkTest && <p className={linkTest.ok ? "hint" : "error"} role="status">{linkTestMessage(linkTest)}</p>}
-      {tunneling && <p className="hint" role="status">{exit === "tailscale" && !isAndroidRoom
-        ? "Abrindo o Funnel e conferindo se o link abre pela internet. Na primeira vez o certificado pode levar até um minuto."
-        : "Conectando à Cloudflare e conferindo se o endereço já existe e abre. Se a Cloudflare não publicar o endereço em 30 s, o app tenta outro túnel, até 3 vezes; se a rede bloquear a porta 7844, desiste em até 60 s e explica o motivo."}</p>}
+      {state.publicPending
+        ? <p className="hint" role="status">{publicPendingMessage(state.publicPending, now, exits.includes("tailscale") && !isAndroidRoom)}</p>
+        : tunneling && <p className="hint" role="status">{exit === "tailscale" && !isAndroidRoom
+          ? "Abrindo o Funnel e conferindo se o link abre pela internet. Na primeira vez o certificado pode levar até um minuto."
+          : "Conectando à Cloudflare e conferindo se o endereço já existe e abre. Se a rede bloquear a porta 7844, desiste em até 60 s e explica o motivo."}</p>}
         {isAndroidRoom
           ? <p className="hint">O link público usa um túnel Cloudflare Quick Tunnel, que já vem no app e só abre quando você confirma. Ele usa a internet do celular (Wi-Fi ou dados móveis) enquanto a sala estiver aberta, inclusive com a tela apagada; encerrar o aplicativo encerra a sala e o link.</p>
           : <>

@@ -3206,3 +3206,14 @@ No PC, com uma mesa aberta e a transmissão ligada:
   **Verificar atualizações**; Configurações mostra 1.12.0 depois de reiniciar.
 - [ ] Conferir as seções “Link público da sala conferido e Tailscale Funnel (ADR 0042)” e “Runas-Tome 0.3”/“Runas-Tome
   0.4” acima (a prévia do Tome num cofre de teste ou numa cópia).
+
+## Link público: espera pelo endereço da Cloudflare (ADR 0042, adendo de 16/12)
+
+Enquanto a Cloudflare atrasa os endereços dos túneis novos (desde 15/12):
+
+- [ ] No PC, **Gerar link público** pela Cloudflare: o painel diz “O túnel já abriu; falta a Cloudflare publicar o
+  endereço dele (esperando há N min)”, o número sobe a cada minuto e o link e o QR aparecem sozinhos quando o endereço
+  existe (de 2 a 20 minutos). O link abre no celular em dados móveis.
+- [ ] Durante a espera, **Desligar** funciona e a espera some do painel.
+- [ ] No celular, a mesma coisa: o link só aparece quando abre, com a espera no painel.
+- [ ] Quando a Cloudflare voltar a publicar na hora, o link aparece em segundos, sem a mensagem de espera.

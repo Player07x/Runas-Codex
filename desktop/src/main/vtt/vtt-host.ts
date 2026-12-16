@@ -162,6 +162,7 @@ export class VttHost {
     const deps = {
       adopt: (tunnel: StartedTunnel | null) => { this.tunnel = tunnel },
       current: (tunnel: StartedTunnel) => this.tunnel === tunnel && t.isEnabled && t.currentKey === key,
+      onPending: (host: string | null) => { if (t.currentKey === key) t.setPublicPending(host ? { host, since: Date.now() } : null) },
     }
     let opened: Awaited<ReturnType<typeof openVerifiedQuickTunnel>>
     if (exit === "tailscale") {

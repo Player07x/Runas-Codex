@@ -1,6 +1,6 @@
 import { DEFAULT_CAMERA_RULES, type CameraRules } from "./player-camera"
 import { CollaborationRoom } from "./collaboration"
-import type { DocumentChange, PlayerBarVisibility, PlayerDrop, PlayerSeatState, PlayerState, PlayerTunnelInfo, TableReport } from "./ipc"
+import type { DocumentChange, PlayerBarVisibility, PlayerDrop, PlayerSeatState, PlayerState, PlayerTunnelInfo, PublicPending, TableReport } from "./ipc"
 import type { LogData, SceneData, TokenData, TileData, DrawingData, NoteData, WallData } from "./scene"
 import type { RegionData } from "./region"
 import type { WorldDocument } from "./world"
@@ -53,6 +53,7 @@ export class RoomAuthority {
   private publicUrl: string | null = null
   private tunnel: PlayerTunnelInfo | null = null
   private tunnelLost = false
+  private publicPending: PublicPending | null = null
   /** U89: a última queda (túnel, endereço ou servidor) até a sala ser desligada. */
   private drop: PlayerDrop | null = null
   /** O endereço da rede local quando a sala abriu (ou na última conferência). */
@@ -118,6 +119,7 @@ export class RoomAuthority {
       publicUrl: this.publicUrl,
       tunnel: this.tunnel,
       tunnelLost: this.tunnelLost,
+      publicPending: this.publicPending,
       drop: this.drop,
       sceneId: this.followTokens ? FOLLOW_TOKENS_SCENE : this.sceneId,
       audio: this.audioEnabled,
@@ -152,6 +154,7 @@ export class RoomAuthority {
     this.publicUrl = null
     this.tunnel = null
     this.tunnelLost = false
+    this.publicPending = null
     this.drop = null
     this.lastAddress = this.localAddress()
     this.attachAssignedTokens()
@@ -170,6 +173,7 @@ export class RoomAuthority {
     this.publicUrl = null
     this.tunnel = null
     this.tunnelLost = false
+    this.publicPending = null
     this.drop = null
     this.ruler = null
     this.session = null
@@ -312,10 +316,18 @@ export class RoomAuthority {
 
   setPublicUrl(url: string | null, tunnel: PlayerTunnelInfo | null = null): void {
     this.publicUrl = url
+    this.publicPending = null
     this.tunnel = url ? tunnel : null
     this.tunnelLost = false
     // Decisão 6: o túnel reaberto depois de uma queda tem outro endereço; a faixa da mesa mostra o link novo.
     if (url && this.drop?.kind === "tunnel") this.drop = { kind: "tunnel", status: "restored", at: Date.now() }
+    this.emit()
+  }
+
+  /** O túnel abriu e a sala espera o endereço dele existir (`null`: parou de esperar). */
+  setPublicPending(pending: PublicPending | null): void {
+    if (pending && !this.enabled) return
+    this.publicPending = pending
     this.emit()
   }
 

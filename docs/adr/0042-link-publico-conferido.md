@@ -43,3 +43,23 @@ abrir porta no roteador não resolve.
   servidores de nome do domínio do link, e o `/healthz` do próprio link.
 - Fora desta decisão: o Android (que abre salas pelo túnel embutido, ADR 0032) e WebRTC entre mestre e jogadores,
   que fica como ideia para depois.
+
+## Adendo — o nome atrasa, não falta (16/12/2026)
+
+O que parecia “a Cloudflare não publica o nome” é atraso: desde 15/12 o nome de um túnel novo leva de 2 a 20 minutos
+para existir no DNS dela, quando antes era na hora ([cloudflare/cloudflared#1835](https://github.com/cloudflare/cloudflared/issues/1835),
+com relatos de vários países). Medido aqui em 16/12: dois túneis ganharam nome em 4 min 21 s e 5 min 7 s, e a página
+respondeu 200 nos dois. A decisão 2 jogava fora, depois de 30 s, um túnel que funcionaria minutos depois, e o novo
+recomeçava a espera. Muda assim:
+
+1. **O mesmo túnel espera o nome**, até 25 minutos (`NAME_TIMEOUT_MS`), perguntando a cada 5 s. Outro túnel só quando o
+   nome existe e a página não responde (530), até 3 vezes, como antes.
+2. **O painel mostra a espera.** O estado da sala ganhou `publicPending` (o endereço e desde quando), e o painel diz há
+   quantos minutos espera, que o link e o QR aparecem sozinhos e que a sala na rede local funciona. Gerar o link não
+   trava mais o painel: “Desligar” continua valendo e cancela a espera.
+3. **O Android também espera.** Antes o celular mostrava o link assim que o túnel abria, e ele não abria por minutos.
+   Agora a sala do celular pede `/healthz` pelo próprio link a cada 5 s (`tunnelTest`, o DNS do sistema, como um
+   jogador) e só mostra o link quando ele responde, com a mesma espera no painel e o mesmo prazo de 25 minutos. O teste
+   `mobile/tests/room-tunnel.cdp.mjs` do CI espera o mesmo tanto.
+
+Se a Cloudflare voltar a publicar na hora, nada disso atrasa: o link aparece na primeira resposta.

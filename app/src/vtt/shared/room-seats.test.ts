@@ -107,6 +107,19 @@ describe("quedas da sala (U89)", () => {
     expect(dropNotice(authority.state())?.link).toBe("https://b.trycloudflare.com/?k=1")
   })
 
+  it("espera pelo endereço do link público: aparece no estado e some quando o link chega ou a sala desliga", async () => {
+    const { authority } = await room()
+    authority.setPublicPending({ host: "a.trycloudflare.com", since: 1000 })
+    expect(authority.state()).toMatchObject({ publicUrl: null, publicPending: { host: "a.trycloudflare.com", since: 1000 } })
+    authority.setPublicUrl("https://a.trycloudflare.com/?k=1")
+    expect(authority.state()).toMatchObject({ publicUrl: "https://a.trycloudflare.com/?k=1", publicPending: null })
+    authority.setPublicPending({ host: "b.trycloudflare.com", since: 2000 })
+    await authority.stop()
+    expect(authority.state().publicPending).toBeNull()
+    authority.setPublicPending({ host: "c.trycloudflare.com", since: 3000 })
+    expect(authority.state().publicPending).toBeNull()
+  })
+
   it("túnel que não reabre pede o mestre", async () => {
     const { authority } = await room()
     authority.markTunnelLost(true)
