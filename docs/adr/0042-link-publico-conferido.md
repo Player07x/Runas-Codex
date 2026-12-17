@@ -63,3 +63,26 @@ recomeçava a espera. Muda assim:
    `mobile/tests/room-tunnel.cdp.mjs` do CI espera o mesmo tanto.
 
 Se a Cloudflare voltar a publicar na hora, nada disso atrasa: o link aparece na primeira resposta.
+
+## Adendo — o Tailscale vem dentro do app (16/12/2026, noite)
+
+A decisão 4 exigia instalar o Tailscale no sistema, entrar na conta pelo terminal e, no Linux, rodar
+`sudo tailscale set --operator=$USER`: ninguém leigo chega ao Funnel assim. E o link para ligar o Funnel aparecia
+dentro de uma mensagem de erro, sem dar para clicar nem copiar. Muda assim:
+
+1. **O app leva o próprio Tailscale.** `desktop/funnel/` é um programa em Go (`runas-funnel`, ~22 MB) feito com o
+   [tsnet](https://pkg.go.dev/tailscale.com/tsnet), a biblioteca oficial que roda o Tailscale dentro de um processo
+   comum, em espaço de usuário: não instala serviço, não pede administrador e não depende nem mexe num Tailscale que a
+   pessoa já tenha. Ele entra no computador como o nó `runas-codex` da rede da pessoa; a conta e o nó ficam em
+   `<dados do app>/tailscale`, e o link fica `https://runas-codex.<rede>.ts.net`. O `dist:linux`/`dist:win` o
+   compila (`scripts/build-funnel.mjs`) e o electron-builder o põe em `resources/funnel`; o CI confere com `gofmt`,
+   `go vet` e as duas compilações. Os registros do Tailscale não saem do computador (`TS_NO_LOGS_NO_SUPPORT`).
+2. **O painel conduz a primeira vez.** O programa fala com o app por linhas JSON: pede o login (`login`), pede para
+   ligar HTTPS e Funnel na rede (`enable-funnel`, a mesma página que o `tailscale funnel` mostra) e avisa quando está
+   servindo (`ready`). O estado da sala ganhou `publicAction`; o painel mostra a página com **Entrar no Tailscale** ou
+   **Ligar o Funnel**, o endereço num campo e **Copiar**. O programa espera a pessoa (até 15 min) e o link sai sozinho,
+   sem gerar de novo. O app só aceita páginas de `login.tailscale.com` e endereços `*.ts.net` vindos do programa.
+3. **Trocar a saída no meio vale na hora.** Com um link aberto ou sendo gerado, escolher a outra saída oferece gerar já
+   por ela; o túnel anterior é encerrado.
+
+O Android continua só com a Cloudflare.

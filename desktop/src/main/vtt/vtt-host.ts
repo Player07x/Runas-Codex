@@ -1,7 +1,7 @@
 import { normalizeCameraRules } from "../../../../app/src/vtt/shared/player-camera"
 import { join } from "node:path"
 import { app, BrowserWindow, Notification, protocol, screen, type IpcMainInvokeEvent } from "electron"
-import { ASSET_SCHEME, IPC, type DocumentChange, type DocumentInput, type LinkTestResult, type PlayerBarVisibility, type PlayerState, type PublicExit, type TableReport } from "../../../../app/src/vtt/shared/ipc"
+import { ASSET_SCHEME, IPC, type DocumentChange, type DocumentInput, type LinkTestResult, type PlayerBarVisibility, type PlayerState, type PublicAction, type PublicExit, type TableReport } from "../../../../app/src/vtt/shared/ipc"
 import { dropNotice, retryAfter } from "../../../../app/src/vtt/shared/room-drop"
 import { HOST_CHANNELS, HOST_RELAY, NO_HOST, hostArgs } from "../../../../app/src/vtt/shared/host-services"
 import { MASTER_CHANNELS, MASTER_IPC } from "../../../../app/src/vtt/shared/master"
@@ -9,7 +9,7 @@ import { ASSET_KINDS, type AssetKind, type DocumentType, type NewWorldInput } fr
 import { AudioService } from "./audio-service"
 import { ensureCloudflared, publicPlayerUrl, startCloudflared } from "./cloudflared"
 import { openVerifiedFunnel, openVerifiedQuickTunnel, testPublicLink, type StartedTunnel } from "./public-tunnel"
-import { TAILSCALE_MISSING_MESSAGE, findTailscale, startFunnel } from "./tailscale"
+import { FUNNEL_MISSING_MESSAGE, findFunnel, funnelBinaryPath, startFunnel } from "./tailscale"
 import { PlayerTransmission } from "./player-transmission"
 import { RegionService } from "./region-service"
 import { VisionService } from "./vision-service"
@@ -166,11 +166,13 @@ export class VttHost {
     }
     let opened: Awaited<ReturnType<typeof openVerifiedQuickTunnel>>
     if (exit === "tailscale") {
-      const binary = await findTailscale()
-      if (!binary) throw new Error(TAILSCALE_MISSING_MESSAGE)
+      const binary = await findFunnel(this.funnelPath())
+      if (!binary) throw new Error(FUNNEL_MISSING_MESSAGE)
+      const stateDir = join(app.getPath("userData"), "tailscale")
+      const onAction = (action: PublicAction | null) => { if (t.currentKey === key) t.setPublicAction(action) }
       opened = await openVerifiedFunnel({ ...deps, start: () => {
         let self: StartedTunnel | null = null
-        const funnel = startFunnel(binary, port, { onExit: onExit(() => self!) })
+        const funnel = startFunnel(binary, port, { stateDir, onAction, onExit: onExit(() => self!) })
         self = { url: funnel.url, stop: funnel.stop, details: funnel.details }
         return self
       } })
@@ -188,9 +190,15 @@ export class VttHost {
     return url
   }
 
+  /** O `runas-funnel` que vem com o app (Tailscale embutido, 16/12/2026). */
+  private funnelPath(): string {
+    return funnelBinaryPath(app.isPackaged, process.resourcesPath, app.getAppPath())
+  }
+
   private stopTunnel(): void {
     this.tunnel?.stop()
     this.tunnel = null
+    this.transmission.setPublicAction(null)
     this.transmission.setPublicUrl(null)
   }
 
@@ -411,7 +419,7 @@ export class VttHost {
     handle(IPC.playerSetShareRuler, (_event, enabled) => t.setShareRuler(Boolean(enabled)))
     // Link público (túnel rápido da Cloudflare), só quando o mestre pede: é a única ida à internet do app.
     handle(IPC.playerPublicLink, (_event, exit) => this.openTunnel(exit === "tailscale" ? "tailscale" : "cloudflare"))
-    handle(IPC.playerPublicExits, async (): Promise<PublicExit[]> => ((await findTailscale()) ? ["cloudflare", "tailscale"] : ["cloudflare"]))
+    handle(IPC.playerPublicExits, async (): Promise<PublicExit[]> => ((await findFunnel(this.funnelPath())) ? ["cloudflare", "tailscale"] : ["cloudflare"]))
     // Do computador do mestre até o servidor, passando pelo túnel: confirma DNS, borda e túnel; se falhar, diz por quê.
     handle(IPC.playerTestPublicLink, async (): Promise<LinkTestResult> => {
       const publicUrl = t.currentPublicUrl

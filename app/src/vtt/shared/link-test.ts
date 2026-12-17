@@ -1,4 +1,4 @@
-import type { LinkTestResult, PublicPending } from "./ipc"
+import type { LinkTestResult, PublicAction, PublicPending } from "./ipc"
 
 // O nome *.trycloudflare.com só existe alguns segundos depois de o túnel abrir. Perguntado antes, o DNS responde “não
 // existe” e guarda essa resposta por até 60 s (TTL negativo do SOA de trycloudflare.com): nesse minuto, testar de novo
@@ -24,10 +24,17 @@ export function linkTestMessage(result: LinkTestResult): string {
  * A espera pelo endereço do link público (15/12/2026): o túnel abriu, e a Cloudflare leva minutos para publicar o nome.
  * O painel diz há quanto tempo e que o link aparece sozinho.
  */
+/** O que o painel pede enquanto o Tailscale espera a pessoa no navegador. */
+export function publicActionMessage(action: PublicAction): string {
+  return action.kind === "tailscale-login"
+    ? "Para o link pelo Tailscale, entre numa conta Tailscale (gratuita; dá para usar a do Google, Microsoft ou GitHub). Abra a página abaixo, entre e volte: o link aparece aqui sozinho. Isso só acontece na primeira vez."
+    : "Falta ligar o Funnel na sua rede Tailscale. Abra a página abaixo, confirme o que ela pede (HTTPS e Funnel) e volte: o link aparece aqui sozinho."
+}
+
 export function publicPendingMessage(pending: PublicPending, now: number, tailscale: boolean): string {
   const minutes = Math.floor(Math.max(0, now - pending.since) / 60_000)
   const elapsed = minutes < 1 ? "há menos de 1 min" : `há ${minutes} min`
-  return `O túnel já abriu; falta a Cloudflare publicar o endereço dele (esperando ${elapsed}). Desde 15/12 isso tem levado de 2 a 20 minutos. O link e o QR aparecem aqui sozinhos, e a sala na rede local funciona enquanto isso.${tailscale ? " Com pressa: desligue a sala, escolha o Tailscale Funnel e gere o link." : ""}`
+  return `O túnel já abriu; falta a Cloudflare publicar o endereço dele (esperando ${elapsed}). Desde 15/12 isso tem levado de 2 a 20 minutos. O link e o QR aparecem aqui sozinhos, e a sala na rede local funciona enquanto isso.${tailscale ? " Com pressa: escolha o Tailscale Funnel em “Saída do link público”." : ""}`
 }
 
 /** Quanto esperar o endereço de um túnel novo existir na internet (a Cloudflare leva de 2 a 20 min desde 15/12/2026). */
