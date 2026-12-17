@@ -23,6 +23,24 @@ jobs:
       - run: npm run build
       - run: npm run desktop:build
 
+  funnel:
+    name: Tailscale Funnel embutido (Go)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: desktop/funnel/go.mod
+          cache-dependency-path: desktop/funnel/go.sum
+      - name: Conferir e compilar para Linux e Windows
+        working-directory: desktop/funnel
+        run: |
+          test -z "$(gofmt -l .)" || { gofmt -l .; echo "::error::Rode gofmt -w em desktop/funnel."; exit 1; }
+          go vet ./...
+          CGO_ENABLED=0 go build -trimpath -o /dev/null .
+          CGO_ENABLED=0 GOOS=windows go build -trimpath -o /dev/null .
+
   performance:
     name: Orçamento de desempenho (cofre sintético de 1,3 GB)
     runs-on: ubuntu-latest
