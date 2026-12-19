@@ -13,8 +13,9 @@
     "smoke": "electron-vite build && electron . --smoke",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "dist:linux": "electron-vite build && electron-builder --linux deb AppImage --publish never",
-    "dist:win": "electron-vite build && electron-builder --win nsis --publish never"
+    "funnel": "node scripts/build-funnel.mjs",
+    "dist:linux": "node scripts/build-funnel.mjs linux && electron-vite build && electron-builder --linux deb AppImage --publish never",
+    "dist:win": "node scripts/build-funnel.mjs windows && electron-vite build && electron-builder --win nsis --publish never"
   },
   "devDependencies": {
     "@types/node": "^24.13.5",
@@ -113,6 +114,10 @@
       {
         "from": "resources/dicionarios",
         "to": "dicionarios"
+      },
+      {
+        "from": "resources/funnel",
+        "to": "funnel"
       }
     ],
     "protocols": [

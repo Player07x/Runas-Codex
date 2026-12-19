@@ -163,6 +163,16 @@ export interface PublicPending {
   since: number
 }
 
+/**
+ * O Tailscale embutido pede algo à pessoa antes de abrir o Funnel (16/12/2026): entrar na conta (`tailscale-login`)
+ * ou ligar HTTPS e Funnel na rede (`tailscale-funnel`). `url` é sempre uma página de `login.tailscale.com`; o link
+ * público sai sozinho quando a pessoa termina.
+ */
+export interface PublicAction {
+  kind: "tailscale-login" | "tailscale-funnel"
+  url: string
+}
+
 export interface PlayerState {
   enabled: boolean
   port: number
@@ -178,6 +188,8 @@ export interface PlayerState {
    * Cloudflare publicar o nome (desde 15/12/2026 isso leva minutos). `null` ou ausente: não está esperando.
    */
   publicPending?: PublicPending | null
+  /** O que falta a pessoa fazer no site do Tailscale para o Funnel abrir; `null` ou ausente: nada. */
+  publicAction?: PublicAction | null
   /** A última queda da sala, até a sala ser desligada; `null` sem queda. */
   drop: PlayerDrop | null
   sceneId: string | null

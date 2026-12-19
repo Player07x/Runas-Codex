@@ -9,7 +9,7 @@ import type { DocumentStore } from "../document-store"
 import { useDocumentsVersion } from "../document-store"
 import { isAndroidRoom, remoteMaster, vtt } from "../api"
 import { MAX_PLAYER_SEATS } from "../shared/player-session"
-import { linkTestMessage, publicPendingMessage } from "../shared/link-test"
+import { linkTestMessage, publicActionMessage, publicPendingMessage } from "../shared/link-test"
 import { DEFAULT_ROOM_SETTINGS, ROOM_SETTINGS_ID, normalizeRoomSettings, sameRoomSettings, sceneForRoom, settingsFromState, type RoomSettings } from "../shared/room-settings"
 import { RoomSettingsBar } from "./RoomSettingsBar"
 
@@ -29,6 +29,9 @@ export function PlayerPanel({ store, sceneId }: { store: DocumentStore; sceneId:
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [copied, setCopied] = useState(false)
+  const [actionCopied, setActionCopied] = useState(false)
+  /** Cada pedido de link público; trocar a saída no meio substitui o anterior sem mostrar erro. */
+  const generation = useRef(0)
   const [tunneling, setTunneling] = useState(false)
   // Relógio da espera pelo endereço do link público (a Cloudflare leva minutos desde 15/12/2026).
   const [now, setNow] = useState(() => Date.now())
@@ -110,14 +113,25 @@ export function PlayerPanel({ store, sceneId }: { store: DocumentStore; sceneId:
   }, [state?.publicPending])
 
   /** Gera o link público sem travar o painel: a espera pode levar minutos e “Desligar” continua valendo. */
-  async function generatePublicLink() {
+  async function generatePublicLink(through: PublicExit = exit) {
+    const mine = ++generation.current
     setError("")
     setTunneling(true)
-    try { await vtt.player.publicLink(isAndroidRoom ? undefined : exit) } catch (reason) {
-      // “Desligar” durante a espera encerra o túnel de propósito: não é erro para mostrar.
+    try { await vtt.player.publicLink(isAndroidRoom ? undefined : through) } catch (reason) {
+      // Trocar a saída no meio substitui este pedido; “Desligar” durante a espera encerra o túnel de propósito.
+      if (generation.current !== mine) return
       const now = await vtt.player.state().catch(() => null)
       if (now?.enabled !== false) setError(errorMessage(reason))
-    } finally { setTunneling(false) }
+    } finally { if (generation.current === mine) setTunneling(false) }
+  }
+
+  /** Troca a saída; com um link aberto ou sendo gerado, oferece gerar já pela nova (o atual é encerrado). */
+  function chooseExit(next: PublicExit) {
+    persist({ ...(state ? settingsFromState(state, thisSession(saved)) : saved), exit: next })
+    if (next === exit || !state?.enabled || isAndroidRoom) return
+    if (!(state.publicUrl || state.publicPending || state.publicAction || tunneling)) return
+    const name = next === "tailscale" ? "Tailscale Funnel" : "Cloudflare"
+    if (window.confirm(`Gerar o link agora pelo ${name}? O link ${state.publicUrl ? "atual deixa de funcionar" : "que está sendo gerado é cancelado"}, e os jogadores precisam do novo.`)) void generatePublicLink(next)
   }
 
   async function run(action: () => Promise<unknown>) {
@@ -192,19 +206,24 @@ export function PlayerPanel({ store, sceneId }: { store: DocumentStore; sceneId:
       {!remoteMaster && vtt.master && <MasterRemotePanel api={vtt.master} roomUrl={state.publicUrl ?? state.localUrl} android={isAndroidRoom} />}
       {!remoteMaster && <div className="player-actions">{!isAndroidRoom && <button className="ghost" onClick={() => void run(() => vtt.player.openWindow())}><MonitorPlay size={15} /> Abrir janela local</button>}<button className="ghost" disabled={busy || tunneling || Boolean(state.publicPending)} onClick={() => { if (window.confirm(isAndroidRoom ? "Abrir um túnel público pela Cloudflare? Quem tiver o link assiste à cena pela internet até você desligar a transmissão." : exit === "tailscale" ? "Abrir a sala na internet pelo Tailscale Funnel deste computador? Quem tiver o link assiste à cena até você desligar a transmissão." : "Baixar o cloudflared do release oficial da Cloudflare, verificar o SHA-256 e abrir um túnel público?")) void generatePublicLink() }}><ExternalLink size={15} /> {tunneling || state.publicPending ? "Gerando link…" : state.publicUrl ? "Gerar novo link público" : "Gerar link público"}</button>{state.publicUrl && <button className="ghost" disabled={busy || testing} onClick={() => { setTesting(true); setLinkTest(null); void vtt.player.testPublicLink().then(setLinkTest).catch((reason) => setLinkTest({ ok: false, ms: 0, error: reason instanceof Error ? reason.message : String(reason) })).finally(() => setTesting(false)) }}><Activity size={15} /> {testing ? "Testando…" : "Testar link"}</button>}</div>}
       {linkTest && <p className={linkTest.ok ? "hint" : "error"} role="status">{linkTestMessage(linkTest)}</p>}
+      {state.publicAction && !isAndroidRoom && <div className="player-link-card" role="status">
+        <p className="hint">{publicActionMessage(state.publicAction)}</p>
+        <div className="player-link-row"><input readOnly value={state.publicAction.url} aria-label="Página do Tailscale" onFocus={(event) => event.currentTarget.select()} /><button className="ghost small" onClick={() => { void navigator.clipboard?.writeText(state.publicAction?.url ?? ""); setActionCopied(true); window.setTimeout(() => setActionCopied(false), 1600) }}>{actionCopied ? "Copiado" : "Copiar"}</button></div>
+        <button className="primary" onClick={() => { if (state.publicAction) window.open(state.publicAction.url, "_blank", "noopener") }}><ExternalLink size={15} /> {state.publicAction.kind === "tailscale-login" ? "Entrar no Tailscale" : "Ligar o Funnel"}</button>
+      </div>}
       {state.publicPending
         ? <p className="hint" role="status">{publicPendingMessage(state.publicPending, now, exits.includes("tailscale") && !isAndroidRoom)}</p>
-        : tunneling && <p className="hint" role="status">{exit === "tailscale" && !isAndroidRoom
-          ? "Abrindo o Funnel e conferindo se o link abre pela internet. Na primeira vez o certificado pode levar até um minuto."
+        : tunneling && !state.publicAction && <p className="hint" role="status">{exit === "tailscale" && !isAndroidRoom
+          ? "Conectando ao Tailscale e conferindo se o link abre pela internet. Na primeira vez o certificado pode levar até um minuto."
           : "Conectando à Cloudflare e conferindo se o endereço já existe e abre. Se a rede bloquear a porta 7844, desiste em até 60 s e explica o motivo."}</p>}
         {isAndroidRoom
           ? <p className="hint">O link público usa um túnel Cloudflare Quick Tunnel, que já vem no app e só abre quando você confirma. Ele usa a internet do celular (Wi-Fi ou dados móveis) enquanto a sala estiver aberta, inclusive com a tela apagada; encerrar o aplicativo encerra a sala e o link.</p>
           : <>
             <p className="hint">O link público só é aberto após sua confirmação e só aparece depois que o app confere que ele abre.</p>
-            {!remoteMaster && <label className="field"><span>Saída do link público</span><select value={exit} disabled={busy || tunneling} onChange={(event) => persist({ ...(state ? settingsFromState(state, thisSession(saved)) : saved), exit: event.target.value === "tailscale" ? "tailscale" : "cloudflare" })}><option value="cloudflare">Cloudflare</option><option value="tailscale" disabled={!exits.includes("tailscale")}>{exits.includes("tailscale") ? "Tailscale Funnel" : "Tailscale Funnel (não instalado)"}</option></select></label>}
+            {!remoteMaster && <label className="field"><span>Saída do link público</span><select value={exit} disabled={busy} onChange={(event) => chooseExit(event.target.value === "tailscale" ? "tailscale" : "cloudflare")}><option value="cloudflare">Cloudflare</option><option value="tailscale" disabled={!exits.includes("tailscale")}>{exits.includes("tailscale") ? "Tailscale Funnel" : "Tailscale Funnel (indisponível nesta instalação)"}</option></select></label>}
             {!remoteMaster && <small className="hint">{exit === "tailscale"
-              ? "Tailscale Funnel: o endereço deste computador é fixo e não depende da Cloudflare."
-              : "Cloudflare: túnel rápido, com endereço novo a cada vez."} O Tailscale Funnel é gratuito: instale o Tailscale, entre na sua conta e ligue o Funnel na sua rede (no Linux, uma vez: sudo tailscale set --operator=$USER).</small>}
+              ? "Tailscale Funnel: endereço fixo deste computador, sem depender da Cloudflare. Já vem no app, sem instalar nada: na primeira vez, o painel pede para entrar numa conta Tailscale gratuita e ligar o Funnel."
+              : "Cloudflare: túnel rápido, sem conta, com endereço novo a cada vez."}</small>}
           </>}
       <div className="player-config">
         <label className="field"><span>Cena transmitida</span><select value={state.sceneId ?? ""} onChange={(event) => void run(() => vtt.player.setScene(event.target.value || null))}><option value="">Cena aberta pelo mestre</option><option value={FOLLOW_TOKENS_SCENE}>Cena do token de cada jogador</option>{scenes.map((scene) => <option key={scene.id} value={scene.id}>{scene.data.name}</option>)}</select></label>

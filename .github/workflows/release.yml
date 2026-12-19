@@ -47,6 +47,11 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # O Tailscale Funnel embutido (desktop/funnel) é compilado no `dist:*`.
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: desktop/funnel/go.mod
+          cache-dependency-path: desktop/funnel/go.sum
 
       - name: Conferir a tag com a versão
         if: startsWith(github.ref, 'refs/tags/')
@@ -84,6 +89,8 @@ jobs:
           }
           smoke
           smoke --write
+          # O Funnel embutido vai executável dentro do pacote.
+          test -x release/linux-unpacked/resources/funnel/runas-funnel
 
       - uses: actions/upload-artifact@v4
         with:
@@ -124,6 +131,11 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # O Tailscale Funnel embutido (desktop/funnel) é compilado no `dist:*`.
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: desktop/funnel/go.mod
+          cache-dependency-path: desktop/funnel/go.sum
 
       - name: Gerar o instalador
         working-directory: desktop
@@ -137,6 +149,7 @@ jobs:
         run: |
           npx electron . --smoke --vault=tests/cofre-exemplo
           npx electron . --smoke --vault=tests/cofre-exemplo --write
+          test -f release/win-unpacked/resources/funnel/runas-funnel.exe
 
       - uses: actions/upload-artifact@v4
         with:

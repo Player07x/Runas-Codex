@@ -5,3 +5,6 @@ release/
 *.tsbuildinfo
 .vite/
 .claude/
+
+# Tailscale Funnel embutido, compilado por desktop/scripts/build-funnel.mjs
+desktop/resources/funnel/

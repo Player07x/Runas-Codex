@@ -1,6 +1,6 @@
 import { DEFAULT_CAMERA_RULES, type CameraRules } from "./player-camera"
 import { CollaborationRoom } from "./collaboration"
-import type { DocumentChange, PlayerBarVisibility, PlayerDrop, PlayerSeatState, PlayerState, PlayerTunnelInfo, PublicPending, TableReport } from "./ipc"
+import type { DocumentChange, PlayerBarVisibility, PlayerDrop, PlayerSeatState, PlayerState, PlayerTunnelInfo, PublicAction, PublicPending, TableReport } from "./ipc"
 import type { LogData, SceneData, TokenData, TileData, DrawingData, NoteData, WallData } from "./scene"
 import type { RegionData } from "./region"
 import type { WorldDocument } from "./world"
@@ -54,6 +54,7 @@ export class RoomAuthority {
   private tunnel: PlayerTunnelInfo | null = null
   private tunnelLost = false
   private publicPending: PublicPending | null = null
+  private publicAction: PublicAction | null = null
   /** U89: a última queda (túnel, endereço ou servidor) até a sala ser desligada. */
   private drop: PlayerDrop | null = null
   /** O endereço da rede local quando a sala abriu (ou na última conferência). */
@@ -120,6 +121,7 @@ export class RoomAuthority {
       tunnel: this.tunnel,
       tunnelLost: this.tunnelLost,
       publicPending: this.publicPending,
+      publicAction: this.publicAction,
       drop: this.drop,
       sceneId: this.followTokens ? FOLLOW_TOKENS_SCENE : this.sceneId,
       audio: this.audioEnabled,
@@ -155,6 +157,7 @@ export class RoomAuthority {
     this.tunnel = null
     this.tunnelLost = false
     this.publicPending = null
+    this.publicAction = null
     this.drop = null
     this.lastAddress = this.localAddress()
     this.attachAssignedTokens()
@@ -174,6 +177,7 @@ export class RoomAuthority {
     this.tunnel = null
     this.tunnelLost = false
     this.publicPending = null
+    this.publicAction = null
     this.drop = null
     this.ruler = null
     this.session = null
@@ -317,6 +321,7 @@ export class RoomAuthority {
   setPublicUrl(url: string | null, tunnel: PlayerTunnelInfo | null = null): void {
     this.publicUrl = url
     this.publicPending = null
+    this.publicAction = null
     this.tunnel = url ? tunnel : null
     this.tunnelLost = false
     // Decisão 6: o túnel reaberto depois de uma queda tem outro endereço; a faixa da mesa mostra o link novo.
@@ -328,6 +333,13 @@ export class RoomAuthority {
   setPublicPending(pending: PublicPending | null): void {
     if (pending && !this.enabled) return
     this.publicPending = pending
+    this.emit()
+  }
+
+  /** O Tailscale pede algo à pessoa no navegador (`null`: não pede mais). */
+  setPublicAction(action: PublicAction | null): void {
+    if (action && !this.enabled) return
+    this.publicAction = action
     this.emit()
   }
 

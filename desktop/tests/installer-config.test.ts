@@ -36,4 +36,24 @@ describe("metadados dos instaladores", () => {
     expect(workflow).toContain("assembleRelease")
     expect(workflow).toContain("verify --print-certs")
   })
+
+  it("leva o Tailscale Funnel embutido nos instaladores do PC", () => {
+    const packaged = desktop as unknown as { scripts: Record<string, string>; build: { extraResources: { from: string; to: string }[] } }
+    expect(packaged.build.extraResources).toContainEqual({ from: "resources/funnel", to: "funnel" })
+    expect(packaged.scripts["dist:linux"]).toContain("build-funnel.mjs linux")
+    expect(packaged.scripts["dist:win"]).toContain("build-funnel.mjs windows")
+    const workflow = readFileSync(new URL("../../.github/workflows/release.yml", import.meta.url), "utf8")
+    expect(workflow.match(/actions\/setup-go@/g)?.length).toBe(2)
+    expect(workflow).toContain("resources/funnel/runas-funnel")
+  })
+
+  it("leva o Tailscale Funnel embutido nos instaladores do PC", () => {
+    const packaged = desktop as unknown as { scripts: Record<string, string>; build: { extraResources: { from: string; to: string }[] } }
+    expect(packaged.build.extraResources).toContainEqual({ from: "resources/funnel", to: "funnel" })
+    expect(packaged.scripts["dist:linux"]).toContain("build-funnel.mjs linux")
+    expect(packaged.scripts["dist:win"]).toContain("build-funnel.mjs windows")
+    const workflow = readFileSync(new URL("../../.github/workflows/release.yml", import.meta.url), "utf8")
+    expect(workflow.match(/actions\/setup-go@/g)?.length).toBe(2)
+    expect(workflow).toContain("resources/funnel/runas-funnel")
+  })
 })
