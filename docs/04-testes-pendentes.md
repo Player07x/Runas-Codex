@@ -3224,3 +3224,18 @@ Enquanto a Cloudflare atrasa os endereços dos túneis novos (desde 15/12):
   **Verificar atualizações**; Configurações mostra 1.12.1 depois de reiniciar.
 - [ ] Conferir a seção “Link público: espera pelo endereço da Cloudflare (ADR 0042, adendo de 16/12)” acima, no PC e
   no celular.
+
+## Runas-Tome 0.9 (imagens, formas e caixas de texto)
+
+Num cofre de teste ou numa cópia, abrindo um capítulo em **Tome**:
+
+- [ ] **Inserir → Imagem** escolhe um arquivo; a imagem entra no cursor e vira anexo na pasta de anexos das notas
+  (Configurações › Cofre), com o link curto no `.md` (`![[Mapa.png]]`). Colar (Ctrl+V) uma imagem dá o nome
+  “Imagem colada …” e arrastar um arquivo para a página também insere.
+- [ ] Inserir a mesma imagem duas vezes não cria um segundo anexo.
+- [ ] Salvar, fechar e abrir o capítulo de novo: as imagens voltam, no mesmo tamanho; um capítulo com `![[…]]` de
+  imagens que já estavam no cofre abre com elas.
+- [ ] O capítulo abre em **Notas** e no Obsidian com a imagem no lugar.
+- [ ] Formas, separadores e caixas de texto (Inserir) funcionam e voltam ao abrir de novo.
+- [ ] Num cofre somente leitura, o botão Imagem fica desativado.
+- [ ] No Android, a mesma inserção de imagem e a reabertura do capítulo.
