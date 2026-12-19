@@ -1,6 +1,6 @@
 import "./map.css"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { Eye, EyeOff, ImageIcon, PanelRight, Pencil, Plus, Tags } from "lucide-react"
+import { Eye, EyeOff, ImageIcon, Map as MapIcon, PanelRight, Pencil, Plus, Tags } from "lucide-react"
 import { findCodeBlocks, replaceCodeBlock, setBlockKeys } from "../../core/codeblocks"
 import { isMapNote, listMaps, mapSpecKeys, parseMap, type MapPin, type MapSpec } from "../../core/wiki"
 import { DEFAULT_DRAWING_COLOR, type AreaShape, type MapDrawing } from "../../core/wiki-map-extras"
@@ -13,7 +13,7 @@ import { noteRoute } from "../../lib/vault-notes"
 import { useMarkdownOptions } from "../../components/Markdown"
 import { useToast } from "../../components/ui"
 import { DocumentBar, Notice, PageHeader, SaveStatus } from "../../components/kit/Layout"
-import { Crest } from "../../components/kit/Emblem"
+import { CoverBand } from "../../components/kit/Emblem"
 import { OverflowMenu, type MenuEntry } from "../../components/kit/OverflowMenu"
 import { ResizablePanel, setPanelCollapsed, usePanelToggle } from "../../components/ResizablePanel"
 import { useVault } from "../../platform/VaultProvider"
@@ -86,7 +86,10 @@ export function WikiMap({ path }: { path?: string }) {
     </div>
   )
 }
-/** Cartão da lista (U21): a imagem do mapa numa faixa no topo, sem texto por cima; sem imagem, o brasão. */
+/**
+ * Cartão da lista (U21): a imagem do mapa numa faixa de altura fixa no topo, como as capas dos cartões da Wiki
+ * (`CoverBand`, recortada para cobrir a faixa), então todos os cartões têm o mesmo tamanho; sem imagem, o ícone.
+ */
 function MapCard({ note }: { note: IndexedNote }) {
   const vault = useVault(), index = vault.index!
   const info = useMemo(() => {
@@ -94,17 +97,17 @@ function MapCard({ note }: { note: IndexedNote }) {
       const spec = parseMap(findCodeBlocks(note.text, "runas-mapa")[0]!.content)
       const dest = index.resolve({ kind: "wiki", embed: false, target: spec.image, start: 0, end: 0, raw: "", inFrontmatter: false }, note.path).dest
       const areas = spec.drawings?.filter((d) => d.kind === "zona").length ?? 0
-      return { url: dest ? vault.platform.fileUrl(dest) ?? undefined : undefined, meta: [spec.pins.length === 1 ? "1 pino" : `${spec.pins.length} pinos`, areas ? (areas === 1 ? "1 área" : `${areas} áreas`) : ""].filter(Boolean).join(" · ") }
-    } catch { return { url: undefined, meta: "Bloco do mapa com erro" } }
+      return { image: dest ? spec.image : null, meta: [spec.pins.length === 1 ? "1 pino" : `${spec.pins.length} pinos`, areas ? (areas === 1 ? "1 área" : `${areas} áreas`) : ""].filter(Boolean).join(" · ") }
+    } catch { return { image: null, meta: "Bloco do mapa com erro" } }
   }, [note.text, index, vault.version])
-  const [failed, setFailed] = useState(false)
   return <a className="card map-card" href={href(`/wiki/mapa/${encodeURIComponent(note.path)}`)}>
-    <span className={`map-card-band${info.url && !failed ? "" : " plain"}`} aria-hidden="true">
-      {info.url && !failed ? <img src={info.url} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} /> : <Crest emblem="mapa" name={note.name} size={56} />}
-    </span>
-    <span className="map-card-text"><strong>{note.name}</strong><span className="small muted">{info.url || failed ? info.meta : `${info.meta} · sem imagem`}</span></span>
+    <CoverBand cover={info.image} from={note.path} height={MAP_CARD_COVER} className="map-card-cover" art={MapIcon} />
+    <span className="map-card-text"><strong>{note.name}</strong><span className="small muted">{info.image ? info.meta : `${info.meta} · sem imagem`}</span></span>
   </a>
 }
+
+/** Altura da faixa da imagem nos cartões de mapa: a mesma para todos, qualquer que seja o formato da imagem. */
+const MAP_CARD_COVER = 150
 
 function MapEditor({ path }: { path: string }) {
   const vault = useVault()
