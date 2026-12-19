@@ -3250,6 +3250,7 @@ Num cofre de teste ou numa cópia, abrindo um capítulo em **Tome**:
 - [ ] Ctrl + clique (ou Alt+Enter com o cursor no link) abre a nota. Com o capítulo alterado, salva antes de sair.
 - [ ] Um `[[link]]` para uma nota que não existe avisa “não existe no cofre” e fica no capítulo.
 - [ ] Num cofre somente leitura, abrir um link sai do capítulo sem tentar salvar.
+
 ## Mapas da Wiki e nota da Wiki no VTT (19/12)
 
 Mapas (Wiki › Mapas):
