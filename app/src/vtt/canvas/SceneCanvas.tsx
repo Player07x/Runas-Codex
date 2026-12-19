@@ -1,5 +1,5 @@
 import { ResizablePanel } from "../../components/ResizablePanel"
-import { useEffect, useRef, useState, type DragEvent } from "react"
+import { createContext, useContext, useEffect, useRef, useState, type DragEvent } from "react"
 import { createPortal } from "react-dom"
 import { keyLabel, type KeyAction } from "../shared/settings"
 import type { PlayerRuler } from "../shared/player"
@@ -27,6 +27,7 @@ import { useToast } from "../../components/ui"
 import { ConfirmDialog } from "../../components/vault/dialogs"
 import { OverflowMenu } from "../../components/kit/OverflowMenu"
 import { WikiTokenPicker } from "../panels/WikiTokenPicker"
+import { WikiNotePanel } from "../panels/WikiNotePanel"
 import { noteRoute } from "../../lib/vault-notes"
 import { WallsPanel } from "../panels/WallsPanel"
 import { RegionsPanel } from "../panels/RegionsPanel"
@@ -87,6 +88,9 @@ const SHAPES: { id: DrawingShape; label: string; icon: typeof Square }[] = [
 const DISPOSITION_LABELS: Record<TokenDisposition, string> = { player: "Jogador", friendly: "Aliado", neutral: "Neutro", hostile: "Hostil", secret: "Secreto" }
 
 /** Lê um arquivo de imagem, importa para o mundo e devolve o caminho e o tamanho natural. */
+/** Abre a nota da Wiki de um token no painel da mesa (o botão nas propriedades do token). */
+const TokenNoteContext = createContext<((tokenId: string) => void) | null>(null)
+
 export async function importImage(kind: AssetKind, file: File): Promise<{ path: string; width: number; height: number }> {
   const bitmap = await createImageBitmap(file)
   const size = { width: bitmap.width, height: bitmap.height }
@@ -182,6 +186,16 @@ export function SceneCanvas({ store, sceneId, onOpenUrl, keyboardHints, properti
   const scene = sceneId ? store.get<SceneData>(sceneId) : null
   const reportError = (reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason))
   const vault = useOptionalVault()
+  // A nota da Wiki do token aberta no painel, no lugar das propriedades (19/12); vale enquanto o token estiver selecionado.
+  const [noteView, setNoteView] = useState<{ tokenId: string; path: string } | null>(null)
+  const openTokenNote = useRef<(tokenId: string) => void>(() => undefined)
+  openTokenNote.current = (tokenId) => {
+    const token = store.get<TokenData>(tokenId)
+    const path = token?.type === "token" ? token.data.notePath : undefined
+    if (!path || !vault?.index?.note(path)) return
+    setNoteView({ tokenId, path })
+    setPropertiesOpen(true)
+  }
   const edit = (change: SceneEdit) => {
     const first = pendingEdits.current.size === 0
     pendingEdits.current.set(change.id, change)
@@ -199,12 +213,13 @@ export function SceneCanvas({ store, sceneId, onOpenUrl, keyboardHints, properti
     let disposed = false
     let created: SceneView | null = null
     void SceneView.create(element, {
-      onSelectionChange: (ids) => { setSelection(ids); setPropertiesOpen(ids.length > 0 && !editsInTab(ids)); setContext(null); latest.current = { ...latest.current, selection: ids }; scheduleReport() },
+      onSelectionChange: (ids) => { setNoteView(null); setSelection(ids); setPropertiesOpen(ids.length > 0 && !editsInTab(ids)); setContext(null); latest.current = { ...latest.current, selection: ids }; scheduleReport() },
       onViewChange: scheduleReport,
       onToolChange: setTool,
       onContextMenu: (id, point) => { setContext({ id, ...point }); setPropertiesOpen(false) },
       onPut: put,
       onRemove: (ids) => { for (const id of ids) edit({ id, value: null }) },
+      onOpenTokenNote: (id) => openTokenNote.current(id),
       onOpenNote: (note) => { if (note.notePath) onOpenUrl(`#${noteRoute(note.notePath)}`); else if (note.url) onOpenUrl(note.url) },
       onStatus: setStatus,
       onRulerChange: sendRuler,
@@ -361,7 +376,7 @@ export function SceneCanvas({ store, sceneId, onOpenUrl, keyboardHints, properti
     </LightingPanel>
   }
 
-  return <div className={`scene-canvas ${propertiesOpen && selection.length ? "properties-open" : ""}`} tabIndex={0} onKeyDown={(event) => {
+  return <TokenNoteContext.Provider value={(tokenId) => openTokenNote.current(tokenId)}><div className={`scene-canvas ${propertiesOpen && selection.length ? "properties-open" : ""}`} tabIndex={0} onKeyDown={(event) => {
     if (!(event.target as HTMLElement).closest("input,select,textarea") && (event.ctrlKey || event.metaKey) && ["z", "y"].includes(event.key.toLowerCase())) {
       event.preventDefault()
       void (event.shiftKey || event.key.toLowerCase() === "y" ? history.redo() : history.undo()).catch(reportError)
@@ -426,7 +441,9 @@ export function SceneCanvas({ store, sceneId, onOpenUrl, keyboardHints, properti
         <button role="menuitem" onClick={() => setContext(null)}>Fechar menu</button>
       </div>}
       {(() => {
-        const panel = selected && propertiesOpen
+        const panel = selected && propertiesOpen && noteView?.tokenId === selected.id && properties
+          ? <WikiNotePanel key={noteView.path} path={noteView.path} onOpenUrl={onOpenUrl} onShowToken={() => setNoteView(null)} onClose={() => { setNoteView(null); setPropertiesOpen(false) }} />
+          : selected && propertiesOpen
           ? <PropertiesPanel key={selected.id} document={selected} scene={scene} store={store} put={put} inRail={Boolean(properties)} onKeep={selected.type === "token" && library ? () => keep(selected.id) : undefined} onRemove={() => viewRef.current?.deleteSelection()} onClose={() => setPropertiesOpen(false)} />
           : selection.length > 1 && propertiesOpen
             ? <div className="properties multi"><strong>{selection.length} objetos selecionados</strong><div className="row-actions"><button className="ghost" onClick={() => viewRef.current?.toggleHiddenSelection()}><EyeOff size={14} /> Ocultar/mostrar</button><button className="ghost danger" onClick={() => viewRef.current?.deleteSelection()}><Trash2 size={14} /> Excluir</button></div>{(() => {
@@ -446,7 +463,7 @@ export function SceneCanvas({ store, sceneId, onOpenUrl, keyboardHints, properti
     </>}
     {error && <button className="scene-error" onClick={() => setError("")}>{error} ✕</button>}
     {sideTab?.tab && sideTab.host && createPortal(sidePanel(sideTab.tab), sideTab.host)}
-  </div>
+  </div></TokenNoteContext.Provider>
 
 }
 
@@ -536,6 +553,7 @@ function TokenFields({ tokenId, data, scene, store, update }: { tokenId: string;
   const [choosing, setChoosing] = useState(false)
   const [reimporting, setReimporting] = useState(false)
   const [noteError, setNoteError] = useState("")
+  const openNote = useContext(TokenNoteContext)
   const toast = useToast()
   // Desfazer volta só o que a nota mudou; se o token sumiu ou já foi mexido, avisa em vez de recriar ou apagar edições.
   const undoToast = async (before: TokenData, after: TokenData) => {
@@ -550,6 +568,7 @@ function TokenFields({ tokenId, data, scene, store, update }: { tokenId: string;
       {data.notePath
         ? <div className="note-token-link">
           {source ? <a href={href(noteRoute(data.notePath))}>{source.name}</a> : <span className="small">{noteName(data.notePath)}: nota não encontrada</span>}
+          {source && vault?.index?.note(data.notePath) && openNote && <button className="ghost" type="button" onClick={() => openNote(tokenId)}>Ver nota</button>}
           {local && <OverflowMenu label="Mais ações da nota" items={[
             { label: "Trocar nota…", onSelect: () => setChoosing(true) },
             ...(source ? [{ label: "Importar de novo da nota…", onSelect: () => setReimporting(true) }] : []),

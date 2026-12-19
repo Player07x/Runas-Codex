@@ -63,11 +63,13 @@ interface Props {
   calendars: Calendar[]
   calendarError?: string
   readOnly: boolean
+  /** Esconde “Token para a mesa” (a ficha mostrada dentro do VTT, onde o token já está na cena). */
+  hideToken?: boolean
   onSet(key: string, value: PropertyValue | undefined): Promise<void>
 }
 
 /** Ficha do artigo: campos do tipo, datas calculadas e as outras propriedades. */
-export function Infobox({ note, calendar, calendars, calendarError, readOnly, onSet }: Props) {
+export function Infobox({ note, calendar, calendars, calendarError, readOnly, hideToken, onSet }: Props) {
   const [editing, setEditing] = useState(false)
   const data = note.meta.frontmatter?.data ?? {}
   const kind = articleKind(data.tipo)
@@ -143,7 +145,7 @@ export function Infobox({ note, calendar, calendars, calendarError, readOnly, on
             </div>
           ))}
       </dl>
-      <TokenSection note={note} readOnly={readOnly} />
+      {!hideToken && <TokenSection note={note} readOnly={readOnly} />}
       {dates.some((d) => !d.date.calendar) && !calendar && <span className="tiny faint">{calendarError ?? "Data sem calendário: escreva a sigla depois da data (ex.: 3999-02-12 OC) para calcular idade, dia da semana e era."}</span>}
     </aside>
   )

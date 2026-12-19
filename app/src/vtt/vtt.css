@@ -564,3 +564,25 @@
 .vtt-root .room-settings-row .field { flex: 1 1 160px; min-width: 0; }
 .vtt-root .room-settings-actions button { display: inline-flex; align-items: center; gap: 5px; }
 @media (max-width: 900px), (pointer: coarse) { .vtt-root .room-settings button { min-height: 44px; } }
+
+/* 19/12: a nota da Wiki do token, lida no painel da mesa (abas Token/Nota, ficha e texto; os trechos do mestre marcados). */
+.vtt-root .properties.vtt-wiki-note { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
+.vtt-wiki-note-tabs { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); }
+.vtt-wiki-note-tabs [role="tab"] { min-height: 40px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); }
+.vtt-wiki-note-tabs [role="tab"].active { border-bottom-color: var(--cyan); color: var(--text); font-weight: 600; }
+.vtt-wiki-note-tabs .icon-toggle { margin-left: auto; }
+.vtt-wiki-note-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.vtt-wiki-note-bar button { min-height: 32px; font-size: calc(12px * var(--font-scale, 1)); }
+.vtt-wiki-note-where { flex: 1 1 120px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vtt-wiki-note-secrets.active { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 50%, var(--line)); }
+.vtt-wiki-note-body { display: grid; gap: 12px; min-width: 0; }
+.vtt-wiki-note-title { margin: 0; font-family: var(--font-cinzel); font-size: calc(22px * var(--font-scale, 1)); letter-spacing: 0.02em; }
+.vtt-wiki-note-body .infobox { margin: 0; width: auto; float: none; }
+.vtt-wiki-note-body .md { font-size: calc(14px * var(--font-scale, 1)); }
+.vtt-wiki-note-body .md img { max-width: 100%; height: auto; }
+/* No celular, a folha do painel sobe até perto do topo enquanto a nota está aberta (a cena fica visível em cima). */
+@media (max-width: 900px), (max-width: 1100px) and (orientation: portrait) {
+  .vtt-root .table.panel-open .side-panel:has(.vtt-wiki-note) { height: min(72%, 620px); }
+  .vtt-wiki-note-bar button, .vtt-wiki-note-tabs [role="tab"], .vtt-wiki-note-tabs .icon-toggle { min-height: 44px; }
+  .vtt-wiki-note-tabs .icon-toggle { min-width: 44px; }
+}

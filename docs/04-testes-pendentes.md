@@ -3239,3 +3239,21 @@ Num cofre de teste ou numa cópia, abrindo um capítulo em **Tome**:
 - [ ] Formas, separadores e caixas de texto (Inserir) funcionam e voltam ao abrir de novo.
 - [ ] Num cofre somente leitura, o botão Imagem fica desativado.
 - [ ] No Android, a mesma inserção de imagem e a reabertura do capítulo.
+
+## Mapas da Wiki e nota da Wiki no VTT (19/12)
+
+Mapas (Wiki › Mapas):
+
+- [ ] Com muitos mapas, a lista rola até o último; nada fica cortado embaixo.
+- [ ] Os cartões têm a mesma altura: um mapa alto (caverna, torre) é recortado na capa, como os cartões de artigo.
+
+Nota da Wiki dentro do VTT (mestre com o cofre aberto):
+
+- [ ] Toque duplo num token ligado a uma nota abre a aba **Nota** no painel da mesa, sem sair da cena.
+- [ ] Nas propriedades do token, **Ver nota** abre a mesma aba; **Token** volta para as propriedades.
+- [ ] A ficha, a imagem e o texto inteiro aparecem; os segredos ficam marcados como “Só o mestre”.
+- [ ] **Trechos do mestre** esconde e mostra os segredos (para compartilhar a tela).
+- [ ] Um link dentro da nota abre a outra nota no próprio painel; **Voltar** retorna.
+- [ ] **Abrir na Wiki** leva para o artigo, para editar.
+- [ ] No celular, a folha do painel sobe até perto do topo enquanto a nota está aberta, e rola.
+- [ ] No mestre remoto (sem o cofre), o botão **Ver nota** não aparece e o toque duplo não abre nada.

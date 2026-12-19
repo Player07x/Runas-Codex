@@ -36,6 +36,8 @@ export interface SceneViewHandlers {
   onPut(input: DocumentInput): void
   onRemove(ids: string[]): void
   onOpenNote(note: NoteData): void
+  /** Toque duplo num token ligado a uma nota da Wiki: abre a nota no painel (19/12). */
+  onOpenTokenNote?(id: string): void
   /** Texto curto para a barra de status (ex.: distância medida). */
   onStatus?(text: string): void
   /** A área visível mudou (pan, zoom, enquadramento). */
@@ -1602,6 +1604,7 @@ export class SceneView {
     const isDoubleClick = this.lastClick.id === id && now - this.lastClick.at < 350
     this.lastClick = { id, at: now }
     if (isDoubleClick && item.kind === "note") { this.handlers.onOpenNote(item.document.data as NoteData); return }
+    if (isDoubleClick && item.kind === "token" && (item.document.data as TokenData).notePath && this.handlers.onOpenTokenNote) { this.handlers.onOpenTokenNote(id); return }
 
     const nextSelection = new Set(this.selection)
     if (event.shiftKey) {
