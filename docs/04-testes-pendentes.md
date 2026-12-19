@@ -3268,3 +3268,10 @@ Nota da Wiki dentro do VTT (mestre com o cofre aberto):
 - [ ] **Abrir na Wiki** leva para o artigo, para editar.
 - [ ] No celular, a folha do painel sobe até perto do topo enquanto a nota está aberta, e rola.
 - [ ] No mestre remoto (sem o cofre), o botão **Ver nota** não aparece e o toque duplo não abre nada.
+
+## Versão 1.13.0
+
+- [ ] Atualizar da 1.12.1 para a 1.13.0 no desktop (Linux e Windows) e no Android, pelo aviso da barra lateral ou por
+  **Verificar atualizações**; Configurações mostra 1.13.0 depois de reiniciar.
+- [ ] Conferir as seções “Runas-Tome 0.9”, “Runas-Tome 0.10”, “Mapas da Wiki e nota da Wiki no VTT” e “Tailscale
+  Funnel embutido” acima, no PC e no celular.
