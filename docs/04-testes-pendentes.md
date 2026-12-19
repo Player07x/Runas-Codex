@@ -3240,6 +3240,16 @@ Num cofre de teste ou numa cópia, abrindo um capítulo em **Tome**:
 - [ ] Num cofre somente leitura, o botão Imagem fica desativado.
 - [ ] No Android, a mesma inserção de imagem e a reabertura do capítulo.
 
+## Runas-Tome 0.10 (links do cofre no editor)
+
+Num cofre de teste ou numa cópia, abrindo um capítulo em **Tome**:
+
+- [ ] Os nomes dos artigos da Wiki (e os apelidos deles) aparecem sublinhados de leve no texto; os `[[links]]`,
+  sublinhados.
+- [ ] Parar o mouse num nome ou num `[[link]]` mostra a prévia da nota, como em Notas; sair do link fecha.
+- [ ] Ctrl + clique (ou Alt+Enter com o cursor no link) abre a nota. Com o capítulo alterado, salva antes de sair.
+- [ ] Um `[[link]]` para uma nota que não existe avisa “não existe no cofre” e fica no capítulo.
+- [ ] Num cofre somente leitura, abrir um link sai do capítulo sem tentar salvar.
 ## Mapas da Wiki e nota da Wiki no VTT (19/12)
 
 Mapas (Wiki › Mapas):
