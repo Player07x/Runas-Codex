@@ -163,7 +163,7 @@ function MarkdownBody({ text, source, space }: { text: string; source: string; s
               onClick={(event) => {
                 event.preventDefault()
                 if (!target && subpath) scrollToHeading(event.currentTarget, subpath.split("#").at(-1)!.replace(/^\^/, ""))
-                else if (found) navigate(found.route)
+                else if (found) { if (set.openNote) set.openNote(found.path); else navigate(found.route) }
                 else if (target) set.onBroken?.(target)
               }}
               href="#"
@@ -204,7 +204,7 @@ function MarkdownBody({ text, source, space }: { text: string; source: string; s
               href="#"
               onClick={(event) => {
                 event.preventDefault()
-                if (found) navigate(found.route)
+                if (found) { if (set.openNote) set.openNote(found.path); else navigate(found.route) }
               }}
             >
               {children}

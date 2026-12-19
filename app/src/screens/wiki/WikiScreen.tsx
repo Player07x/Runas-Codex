@@ -60,7 +60,8 @@ export function WikiScreen({ route }: { route: string[] }) {
 
 function WikiBody({ section, id }: { section: string; id?: string }) {
   const { wiki } = useWiki()
-  const fill = section === "mapa" || section === "grafico" || section === "artigo" || section === "relacoes"
+  // A lista de mapas rola como as outras páginas; só o editor de um mapa ocupa a tela inteira.
+  const fill = (section === "mapa" && Boolean(id)) || section === "grafico" || section === "artigo" || section === "relacoes"
   if (!wiki) return <NoWiki />
   return (
     <div className={fill ? "wiki-fill" : ""}>
