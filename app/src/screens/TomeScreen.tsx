@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { BookOpen } from "lucide-react"
-import { TomeApp, VERSAO, type DocumentoSalvo } from "@runas/tome"
+import { TomeApp, VERSAO, type ControleTome, type DocumentoSalvo, type ImagemParaGuardar, type LinkApontado } from "@runas/tome"
 import "@runas/tome/estilo.css"
 import { ListRow, Notice, PageHeader } from "../components/kit/Layout"
 import { useToast } from "../components/ui"
+import { LinkPreviewCard } from "../components/vault/LinkPreview"
 import { noteName } from "../core/text"
+import { resolveTomeLink, tomeLinkNames } from "../core/tome-links"
+import { loadTomeImages, tomeImageFileName, type TomeImages } from "../core/tome-images"
 import { editorPair, isTomeChapter, openTomeChapter, saveTomeChapter, tomeIdUsedByOther, type TomeChapter, type TomeChapterVault } from "../core/tome-chapters"
-import { tomeRoute, vaultRoute } from "../lib/vault-notes"
+import { isNotesLocked } from "../lib/notes-lock"
+import { navigate } from "../lib/router"
+import { noteRoute, tomeRoute, vaultRoute } from "../lib/vault-notes"
 import { useOptionalVault, type VaultState } from "../platform/VaultProvider"
 
 /** O cofre do `useVault()` como o capítulo usa: a nota pelo índice e as gravações que avisam a sincronização. */
@@ -58,7 +63,7 @@ function TomeChapterList({ vault }: { vault: VaultState | null }) {
 
 /** O par nas props do Tome: o aberto ou, durante e depois de um salvamento, o que ele entregou ao `aoSalvar`. */
 type Pair = { md: string; aux: string | null }
-type Loaded = { status: "carregando" } | { status: "erro"; message: string } | { status: "pronto"; documento: Pair }
+type Loaded = { status: "carregando" } | { status: "erro"; message: string } | { status: "pronto"; documento: Pair; imagens?: TomeImages }
 
 function TomeChapterView({ path, vault }: { path: string; vault: VaultState | null }) {
   const toast = useToast()
@@ -68,6 +73,10 @@ function TomeChapterView({ path, vault }: { path: string; vault: VaultState | nu
   const tome = vault ? tomeVaultOf(vault) : null
   const tomeRef = useRef(tome)
   tomeRef.current = tome
+  const platformRef = useRef(vault?.platform)
+  platformRef.current = vault?.platform
+  const addAttachmentRef = useRef(vault?.addAttachment)
+  addAttachmentRef.current = vault?.addAttachment
   const index = vault?.index ?? null
   const note = index?.note(path)
   const eligible = note ? isTomeChapter(note) : false
@@ -79,12 +88,18 @@ function TomeChapterView({ path, vault }: { path: string; vault: VaultState | nu
     if (!index || !eligible) return
     // Sem a gravação do Tome na plataforma (preload antigo), o capítulo abre só com o `.md`.
     const reader = tomeRef.current ?? { noteText: (p: string) => index.note(p)?.text, readTomeAux: async () => null }
+    const readBinary = platformRef.current?.readBinary
     let current = true
-    openTomeChapter(reader, path).then(
-      (chapter) => { if (current) { chapterRef.current = chapter; setLoaded({ status: "pronto", documento: editorPair(chapter) }) } },
-      (error: unknown) => { if (current) setLoaded({ status: "erro", message: error instanceof Error ? error.message : String(error) }) },
-    )
-    return () => { current = false }
+    let images: TomeImages | undefined
+    // O Tome mede as imagens ao paginar, sem esperar: as do capítulo são lidas antes de ele abrir.
+    openTomeChapter(reader, path).then(async (chapter) => {
+      const documento = editorPair(chapter)
+      images = readBinary ? await loadTomeImages(index, documento.md, path, readBinary) : undefined
+      if (!current) { images?.dispose(); return }
+      chapterRef.current = chapter
+      setLoaded({ status: "pronto", documento, imagens: images })
+    }).catch((error: unknown) => { if (current) setLoaded({ status: "erro", message: error instanceof Error ? error.message : String(error) }) })
+    return () => { current = false; images?.dispose() }
   }, [path, index, eligible])
 
   const aoSalvar = useCallback(async (saved: DocumentoSalvo) => {
@@ -92,21 +107,97 @@ function TomeChapterView({ path, vault }: { path: string; vault: VaultState | nu
     // O par vai para as props já agora, igual ao que o Tome entregou: gravar o `.md` atualiza o índice e desenha a tela
     // de novo no meio do salvamento, e o par antigo nas props faria o Tome reabrir o editor (perdendo cursor,
     // histórico e o que foi digitado). Se a gravação falhar, o par aberto volta, como o Tome também faz.
-    setLoaded({ status: "pronto", documento: { md: saved.md, aux: saved.aux } })
+    setLoaded((old) => ({ status: "pronto", documento: { md: saved.md, aux: saved.aux }, imagens: old.status === "pronto" ? old.imagens : undefined }))
     try {
       if (!writer || !chapter) throw new Error("O capítulo não está aberto para gravar.")
       chapterRef.current = await saveTomeChapter(writer, chapter, saved)
     } catch (error) {
-      if (chapter && chapterRef.current === chapter) setLoaded({ status: "pronto", documento: editorPair(chapter) })
+      if (chapter && chapterRef.current === chapter) setLoaded((old) => ({ status: "pronto", documento: editorPair(chapter), imagens: old.status === "pronto" ? old.imagens : undefined }))
       // O Tome só diz “não foi possível salvar”; o motivo vem no aviso do Codex.
       toast.error(error)
       throw error
     }
   }, [toast])
 
+  const images = loaded.status === "pronto" ? loaded.imagens : undefined
+  const resolverImagem = useMemo(() => images && ((src: string) => images.resolve(src)), [images])
+  // Imagem inserida no editor (escolhida, colada ou arrastada): vira anexo do cofre, na pasta de anexos das notas, e o
+  // texto ganha o link curto (`![[Mapa.png]]`), que o Obsidian também abre. A mesma imagem de novo usa o anexo que já há.
+  const guardarImagem = useCallback(async ({ nome, tipo, bytes }: ImagemParaGuardar) => {
+    const add = addAttachmentRef.current
+    if (!index || !add) return null
+    try {
+      const same = images?.sameAs(bytes)
+      const saved = same ?? await add(tomeImageFileName(nome, tipo, new Date()), bytes, path)
+      if (!same) images?.add(saved, bytes)
+      return index.linkTarget(saved, path)
+    } catch (error) {
+      toast.error(error)
+      return null
+    }
+  }, [index, images, path, toast])
+
   const idDeOutro = useCallback((id: string) => tomeIdUsedByOther(index?.allNotes() ?? [], id, path), [index, path])
   const name = noteName(path)
   const readOnly = Boolean(vault?.info?.readOnly)
+  const canSave = Boolean(tome && !readOnly)
+
+  // Links do cofre (Tome 0.10): os nomes da Wiki ficam sublinhados, e o nome ou o `[[link]]` abre a nota. Antes de
+  // sair do capítulo, o que mudou é salvo; se não der para salvar, o capítulo fica aberto (o Tome mostra o motivo).
+  const control = useRef<ControleTome>(null)
+  const dirty = useRef(false)
+  const canSaveRef = useRef(canSave)
+  canSaveRef.current = canSave
+  const version = vault?.version
+  // `version` muda a cada gravação no índice: um artigo novo da Wiki passa a ser link.
+  const linkNames = useMemo(() => tomeLinkNames(index?.allNotes() ?? [], path), [index, version, path])
+  const openNote = useCallback(async (dest: string) => {
+    if (dirty.current && canSaveRef.current && control.current && !(await control.current.salvar())) return
+    navigate(noteRoute(dest))
+  }, [])
+  const linksAutomaticos = useMemo(() => ({
+    nomes: linkNames.names,
+    abrir: (nome: string) => { const dest = linkNames.pathOf(nome); if (dest) void openNote(dest) },
+  }), [linkNames, openNote])
+  const linksDoCofre = useMemo(() => ({
+    abrir: (alvo: string) => {
+      const found = index ? resolveTomeLink(index, alvo, path) : null
+      if (found) void openNote(found.path)
+      else toast(`“${alvo}” não existe no cofre.`)
+    },
+  }), [index, path, openNote, toast])
+
+  // A prévia da nota ao parar o mouse num link, no mesmo cartão de Notas.
+  const [hover, setHover] = useState<{ path: string; subpath?: string; rect: LinkApontado["retangulo"] } | null>(null)
+  const hoverTimers = useRef<{ show?: number; hide?: number }>({})
+  const hideHover = useCallback(() => { window.clearTimeout(hoverTimers.current.show); setHover(null) }, [])
+  const scheduleHide = useCallback(() => {
+    window.clearTimeout(hoverTimers.current.hide)
+    hoverTimers.current.hide = window.setTimeout(() => setHover(null), 250)
+  }, [])
+  const aoApontarLink = useCallback((link: LinkApontado | null) => {
+    window.clearTimeout(hoverTimers.current.show)
+    if (!link || !index) { scheduleHide(); return }
+    const found = link.automatico ? (linkNames.pathOf(link.alvo) ? { path: linkNames.pathOf(link.alvo)! } : null) : resolveTomeLink(index, link.alvo, path)
+    // Notas pessoais com o espaço bloqueado por PIN não aparecem na prévia.
+    if (!found || !index.note(found.path) || (found.path.startsWith("Notas/") && isNotesLocked())) { scheduleHide(); return }
+    window.clearTimeout(hoverTimers.current.hide)
+    hoverTimers.current.show = window.setTimeout(() => setHover({ ...found, rect: link.retangulo }), 450)
+  }, [index, linkNames, path, scheduleHide])
+  useEffect(() => {
+    if (!hover) return
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && hideHover()
+    const onScroll = (event: Event) => { if (!(event.target instanceof Node && document.querySelector(".link-preview")?.contains(event.target))) hideHover() }
+    window.addEventListener("keydown", onKey)
+    window.addEventListener("scroll", onScroll, true)
+    window.addEventListener("hashchange", hideHover)
+    return () => {
+      window.removeEventListener("keydown", onKey)
+      window.removeEventListener("scroll", onScroll, true)
+      window.removeEventListener("hashchange", hideHover)
+    }
+  }, [hover, hideHover])
+  useEffect(() => () => { window.clearTimeout(hoverTimers.current.show); window.clearTimeout(hoverTimers.current.hide) }, [])
 
   if (!index) return <><PageHeader eyebrow="Runas-Tome" title={name} /><Notice tone="warn" title="Nenhum cofre aberto">Abra um cofre para editar este capítulo.</Notice></>
   if (!note) return <><PageHeader eyebrow="Runas-Tome" title={name} /><Notice tone="warn" title="Capítulo não encontrado" actions={<a className="btn" href="#/tome">Ver os capítulos</a>}>“{path}” não está no cofre.</Notice></>
@@ -119,6 +210,19 @@ function TomeChapterView({ path, vault }: { path: string; vault: VaultState | nu
       {!readOnly && !tome && <Notice tone="warn" title="Sem gravação do Tome">Esta versão do app abre o capítulo, mas não grava a formatação dele. Atualize o app.</Notice>}
       {loaded.status === "carregando" && <p role="status">Abrindo o capítulo…</p>}
       {loaded.status === "erro" && <Notice tone="danger" title="Não deu para abrir o capítulo">{loaded.message}</Notice>}
+      {hover && vault && index && (
+        <LinkPreviewCard
+          path={hover.path}
+          subpath={hover.subpath}
+          rect={hover.rect}
+          index={index}
+          platform={vault.platform}
+          onClose={hideHover}
+          onOpen={(dest) => void openNote(dest)}
+          onMouseEnter={() => window.clearTimeout(hoverTimers.current.hide)}
+          onMouseLeave={scheduleHide}
+        />
+      )}
       {loaded.status === "pronto" && (
         <TomeApp
           key={path}
@@ -126,6 +230,13 @@ function TomeChapterView({ path, vault }: { path: string; vault: VaultState | nu
           documento={loaded.documento}
           aoSalvar={tome && !readOnly ? aoSalvar : undefined}
           idDeOutro={idDeOutro}
+          resolverImagem={resolverImagem}
+          guardarImagem={tome && !readOnly ? guardarImagem : undefined}
+          ref={control}
+          aoMudar={(sujo) => { dirty.current = sujo }}
+          linksAutomaticos={linksAutomaticos}
+          linksDoCofre={linksDoCofre}
+          aoApontarLink={aoApontarLink}
         />
       )}
     </>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react"
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type Ref, type RefObject } from "react"
 import { createPortal } from "react-dom"
 import { ExternalLink, X } from "lucide-react"
 import { previewText, splitLinkTarget } from "../../core/link-preview"
@@ -179,56 +179,90 @@ export function useLinkPreview(container: RefObject<HTMLElement | null>, { index
     }
   }, [shown])
 
-  const note = shown ? index.note(shown.path) : undefined
-  const preview = useMemo(() => (note ? previewText(note.text, shown?.subpath) : null), [note, shown?.subpath])
-  const set = useMemo(() => (shown ? vaultNoteSet(index, shown.path, {}, platform) : null), [index, shown?.path, platform])
-  if (!shown || !preview || !set) return null
+  if (!shown) return null
+  return (
+    <LinkPreviewCard
+      ref={popover}
+      path={shown.path}
+      subpath={shown.subpath}
+      rect={shown.rect}
+      index={index}
+      platform={platform}
+      onClose={hide}
+      onMouseEnter={() => window.clearTimeout(timers.current.hide)}
+      onMouseLeave={scheduleHide}
+    />
+  )
+}
+
+interface CardProps {
+  path: string
+  subpath?: string
+  /** O link na tela: a prévia fica embaixo dele se couber; senão, em cima. */
+  rect: Pick<DOMRect, "left" | "top" | "bottom">
+  index: VaultIndex
+  platform: Pick<Platform, "fileUrl" | "openFile">
+  onClose: () => void
+  /** Abre a nota; sem ele, vai para a rota da nota. */
+  onOpen?: (path: string, subpath?: string) => void
+  onMouseEnter?: () => void
+  onMouseLeave?: () => void
+  ref?: Ref<HTMLDivElement>
+}
+
+/** O cartão da prévia de uma nota (o texto, ou só a seção do `#título`), perto do link. Também usado pelo Runas-Tome. */
+export function LinkPreviewCard({ path, subpath, rect, index, platform, onClose, onOpen, onMouseEnter, onMouseLeave, ref }: CardProps) {
+  const note = index.note(path)
+  const preview = useMemo(() => (note ? previewText(note.text, subpath) : null), [note, subpath])
+  const set = useMemo(() => vaultNoteSet(index, path, {}, platform), [index, path, platform])
+  if (!preview) return null
 
   // Embaixo do link se couber; senão, em cima. No celular, como folha no pé da tela.
   const sheet = window.innerWidth < 560
   const width = Math.min(440, window.innerWidth - 24)
-  const below = window.innerHeight - shown.rect.bottom
+  const below = window.innerHeight - rect.bottom
   const style: CSSProperties = sheet
     ? {}
     : {
         width,
-        left: Math.min(Math.max(12, shown.rect.left), window.innerWidth - width - 12),
-        ...(below >= 280 || below >= shown.rect.top
-          ? { top: shown.rect.bottom + 8, maxHeight: Math.min(400, below - 20) }
-          : { bottom: window.innerHeight - shown.rect.top + 8, maxHeight: Math.min(400, shown.rect.top - 20) }),
+        left: Math.min(Math.max(12, rect.left), window.innerWidth - width - 12),
+        ...(below >= 280 || below >= rect.top
+          ? { top: rect.bottom + 8, maxHeight: Math.min(400, below - 20) }
+          : { bottom: window.innerHeight - rect.top + 8, maxHeight: Math.min(400, rect.top - 20) }),
       }
 
   return createPortal(
     <div
-      ref={popover}
+      ref={ref}
       className={`link-preview card ${sheet ? "sheet" : ""}`}
       style={style}
       role="dialog"
-      aria-label={`Prévia de ${noteName(shown.path)}`}
-      onMouseEnter={() => window.clearTimeout(timers.current.hide)}
-      onMouseLeave={scheduleHide}
+      aria-label={`Prévia de ${noteName(path)}`}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
     >
       <div className="link-preview-head">
-        <strong className="truncate" title={shown.path}>
-          {noteName(shown.path)}
-          {shown.subpath && <span className="muted"> {shown.subpath.replace(/^#/, "› ").replace(/#/g, " › ")}</span>}
+        <strong className="truncate" title={path}>
+          {noteName(path)}
+          {subpath && <span className="muted"> {subpath.replace(/^#/, "› ").replace(/#/g, " › ")}</span>}
         </strong>
         <button
           className="btn sm"
           onClick={() => {
-            hide()
-            navigate(noteRoute(shown.path))
+            onClose()
+            if (onOpen) onOpen(path, subpath)
+            else navigate(noteRoute(path))
           }}
         >
           <ExternalLink size={13} /> Abrir
         </button>
         {sheet && (
-          <button className="icon-btn sm" aria-label="Fechar a prévia" onClick={hide}>
+          <button className="icon-btn sm" aria-label="Fechar a prévia" onClick={onClose}>
             <X size={15} />
           </button>
         )}
       </div>
-      {preview.missingSection && <p className="tiny link-preview-warning">“{shown.subpath}” não existe nesta nota; aparece a nota inteira.</p>}
+      {preview.missingSection && <p className="tiny link-preview-warning">“{subpath}” não existe nesta nota; aparece a nota inteira.</p>}
       <div className="link-preview-body">
         <NoteSetContext.Provider value={set}>{preview.markdown ? <Markdown source={preview.markdown} /> : <p className="muted small">Nota vazia.</p>}</NoteSetContext.Provider>
         {preview.truncated && <p className="tiny muted">… a nota continua.</p>}

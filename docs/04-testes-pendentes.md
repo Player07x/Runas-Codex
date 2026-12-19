@@ -3225,6 +3225,50 @@ Enquanto a Cloudflare atrasa os endereços dos túneis novos (desde 15/12):
 - [ ] Conferir a seção “Link público: espera pelo endereço da Cloudflare (ADR 0042, adendo de 16/12)” acima, no PC e
   no celular.
 
+## Runas-Tome 0.9 (imagens, formas e caixas de texto)
+
+Num cofre de teste ou numa cópia, abrindo um capítulo em **Tome**:
+
+- [ ] **Inserir → Imagem** escolhe um arquivo; a imagem entra no cursor e vira anexo na pasta de anexos das notas
+  (Configurações › Cofre), com o link curto no `.md` (`![[Mapa.png]]`). Colar (Ctrl+V) uma imagem dá o nome
+  “Imagem colada …” e arrastar um arquivo para a página também insere.
+- [ ] Inserir a mesma imagem duas vezes não cria um segundo anexo.
+- [ ] Salvar, fechar e abrir o capítulo de novo: as imagens voltam, no mesmo tamanho; um capítulo com `![[…]]` de
+  imagens que já estavam no cofre abre com elas.
+- [ ] O capítulo abre em **Notas** e no Obsidian com a imagem no lugar.
+- [ ] Formas, separadores e caixas de texto (Inserir) funcionam e voltam ao abrir de novo.
+- [ ] Num cofre somente leitura, o botão Imagem fica desativado.
+- [ ] No Android, a mesma inserção de imagem e a reabertura do capítulo.
+
+## Runas-Tome 0.10 (links do cofre no editor)
+
+Num cofre de teste ou numa cópia, abrindo um capítulo em **Tome**:
+
+- [ ] Os nomes dos artigos da Wiki (e os apelidos deles) aparecem sublinhados de leve no texto; os `[[links]]`,
+  sublinhados.
+- [ ] Parar o mouse num nome ou num `[[link]]` mostra a prévia da nota, como em Notas; sair do link fecha.
+- [ ] Ctrl + clique (ou Alt+Enter com o cursor no link) abre a nota. Com o capítulo alterado, salva antes de sair.
+- [ ] Um `[[link]]` para uma nota que não existe avisa “não existe no cofre” e fica no capítulo.
+- [ ] Num cofre somente leitura, abrir um link sai do capítulo sem tentar salvar.
+
+## Mapas da Wiki e nota da Wiki no VTT (19/12)
+
+Mapas (Wiki › Mapas):
+
+- [ ] Com muitos mapas, a lista rola até o último; nada fica cortado embaixo.
+- [ ] Os cartões têm a mesma altura: um mapa alto (caverna, torre) é recortado na capa, como os cartões de artigo.
+
+Nota da Wiki dentro do VTT (mestre com o cofre aberto):
+
+- [ ] Toque duplo num token ligado a uma nota abre a aba **Nota** no painel da mesa, sem sair da cena.
+- [ ] Nas propriedades do token, **Ver nota** abre a mesma aba; **Token** volta para as propriedades.
+- [ ] A ficha, a imagem e o texto inteiro aparecem; os segredos ficam marcados como “Só o mestre”.
+- [ ] **Trechos do mestre** esconde e mostra os segredos (para compartilhar a tela).
+- [ ] Um link dentro da nota abre a outra nota no próprio painel; **Voltar** retorna.
+- [ ] **Abrir na Wiki** leva para o artigo, para editar.
+- [ ] No celular, a folha do painel sobe até perto do topo enquanto a nota está aberta, e rola.
+- [ ] No mestre remoto (sem o cofre), o botão **Ver nota** não aparece e o toque duplo não abre nada.
+
 ## Tailscale Funnel embutido (ADR 0042, adendo da noite de 16/12)
 
 Num PC **sem** o Tailscale instalado (ou com ele, tanto faz: o app não usa o do sistema):
