@@ -3284,3 +3284,10 @@ Num PC **sem** o Tailscale instalado (ou com ele, tanto faz: o app não usa o do
 - [ ] Fechar o app com o link do Funnel aberto: o link deixa de abrir e não fica nenhum `runas-funnel` rodando.
 - [ ] No painel do Tailscale (login.tailscale.com/admin/machines), o computador aparece como `runas-codex`.
 - [ ] Windows: o mesmo fluxo, sem pedido de administrador.
+
+## Versão 1.13.0
+
+- [ ] Atualizar da 1.12.1 para a 1.13.0 no desktop (Linux e Windows) e no Android, pelo aviso da barra lateral ou por
+  **Verificar atualizações**; Configurações mostra 1.13.0 depois de reiniciar.
+- [ ] Conferir as seções “Runas-Tome 0.9”, “Runas-Tome 0.10”, “Mapas da Wiki e nota da Wiki no VTT” e “Tailscale
+  Funnel embutido” acima, no PC e no celular.
