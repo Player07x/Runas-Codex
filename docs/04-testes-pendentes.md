@@ -3255,7 +3255,7 @@ Num cofre de teste ou numa cópia, abrindo um capítulo em **Tome**:
 
 Mapas (Wiki › Mapas):
 
-- [ ] Com muitos mapas, a lista rola até o último; nada fica cortado embaixo.
+- [ ] Com muitos mapas, a lista rola até o último; nada fica cortado embaixo. (No 1.13.0 não rolava: o leiaute de tela inteira ainda valia para /wiki/mapa; corrigido em 21/12.)
 - [ ] Os cartões têm a mesma altura: um mapa alto (caverna, torre) é recortado na capa, como os cartões de artigo.
 
 Nota da Wiki dentro do VTT (mestre com o cofre aberto):
