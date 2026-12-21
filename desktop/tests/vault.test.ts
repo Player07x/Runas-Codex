@@ -168,6 +168,18 @@ describe("createVault e backups", () => {
     expect(await listBackups(folder)).toHaveLength(2)
   })
 
+  it("o backup leva a formatação dos capítulos do Tome, sem as cópias de conflito nem o resto de .runas", async () => {
+    await mkdir(join(root, ".runas", "tome"), { recursive: true })
+    await writeFile(join(root, ".runas", "tome", "abc.json"), '{"formato":1}')
+    await writeFile(join(root, ".runas", "tome", "abc.sync-conflict-20261221-101010-ABCDEFG.json"), "{}")
+    await writeFile(join(root, ".runas", "config.json"), "{}")
+    const folder = join(base, "backups")
+    const info = await backupVault(root, folder, 2)
+    const zip = unzipSync(await readFile(join(folder, `${info.id}.zip`)))
+    expect(Object.keys(zip).sort()).toEqual([".obsidian/app.json", ".runas/tome/abc.json", "Início.md", "Wikis/Ordem x Caos/Aldren.md"])
+    expect(new TextDecoder().decode(zip[".runas/tome/abc.json"])).toBe('{"formato":1}')
+  })
+
   it("com anexos (1.11.1): imagens e PDFs entram com os bytes iguais, ocultos e lixeira continuam fora", async () => {
     const png = new Uint8Array(300_000).map((_, i) => (i * 37) % 256)
     await mkdir(join(root, "Anexos", "Imagens"), { recursive: true })
