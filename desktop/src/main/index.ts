@@ -2,6 +2,8 @@ import { checkTransfers } from "./transfer-smoke"
 import { checkTome } from "./tome-smoke"
 import { checkTomePdf } from "./tome-smoke"
 import { DesktopTray } from "./tray"
+import { trayStatusOf } from "./tray-menu"
+import { autostartStatus, refreshAutostart, setAutostart } from "./autostart"
 import { exportBookPdf } from "./books-pdf"
 import { mkdtemp, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -16,7 +18,7 @@ import { vaultFilePrivilege, vaultFileResponse } from "./vault-files"
 import { assetSchemePrivilege, VttHost } from "./vtt/vtt-host"
 import { checkForUpdate, downloadUpdate, installUpdate, updateTarget } from "./updates"
 import { attachContextMenu, configureSpellchecker, installDictionary, spellcheckPassed, spellcheckReport } from "./spellcheck"
-import { DeepLinks } from "./deep-links"
+import { DeepLinks, trayStartRequested } from "./deep-links"
 import { enableShortcutPortal, registerQuickCapture } from "./quick-capture"
 import { createSystemShortcut, removeSystemShortcut, systemShortcut } from "./system-shortcut"
 import type { UpdateInfo } from "../../../app/src/core/updates"
@@ -61,7 +63,11 @@ const networkGuard = smoke ? new NetworkGuard() : null
 let smokeUpdateChecks = 0
 const argValue = (name: string) => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3)
 
-const desktopTray=new DesktopTray()
+// “Sincronizar agora” no menu da bandeja: quem roda a rodada é a janela (o motor da sincronização fica nela).
+const desktopTray = new DesktopTray(() => mainWindow?.webContents.send(IPC.traySyncNow))
+// Abriu com o sistema (`--bandeja`): a janela começa escondida e a bandeja decide se ela aparece.
+const startInTray = !process.argv.includes("--smoke") && trayStartRequested(process.argv)
+const comoBandeja = process.argv.includes("--smoke") && process.argv.includes("--como-bandeja")
 let mainWindow: BrowserWindow | null = null
 const noteWindows = new NoteWindows(() => mainWindow)
 const vault = new VaultService(() => mainWindow, async () => { await noteWindows.flushAll(); noteWindows.closeAll(); vtt.closeWorld() })
@@ -230,6 +236,10 @@ function registerIpc(): void {
   handle(IPC.vaultCheckWrite, () => vault.checkWrite())
   // U91: endereço local do Windows (abre a Segurança do Windows, sem rede); nos outros sistemas não faz nada.
   handle(IPC.openSecuritySettings, async () => { if (process.platform === "win32") await shell.openExternal("windowsdefender://ransomwareprotection") })
+  // Só a janela principal roda a sincronização: o estado de uma janela extra de nota não vale para a bandeja.
+  handle(IPC.trayStatus, (event, status) => { if (event.sender === mainWindow?.webContents) desktopTray.setStatus(trayStatusOf(status)) })
+  handle(IPC.autostartStatus, () => autostartStatus())
+  handle(IPC.autostartSet, (_event, enabled) => setAutostart(enabled === true))
 }
 
 /** Versão que a interface leu (`null` = só criar; ausente = sem conferência). */
@@ -249,7 +259,7 @@ function createMainWindow(): BrowserWindow {
     minHeight: 560,
     backgroundColor: "#11131a",
     title: "Runas-Codex",
-    show: !smoke,
+    show: !smoke && !startInTray,
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
@@ -272,7 +282,8 @@ function createMainWindow(): BrowserWindow {
     if (url.split("#")[0] !== window.webContents.getURL().split("#")[0]) event.preventDefault()
   })
 
-  if(!smoke)desktopTray.attach(window)
+  if (!smoke) desktopTray.attach(window)
+  if (startInTray) desktopTray.startHidden()
 
   // Sugestões do corretor e recortar/copiar/colar no clique direito.
   attachContextMenu(window)
@@ -322,6 +333,13 @@ async function runSmoke(window: BrowserWindow): Promise<void> {
     ok = ok && (!result.sync || (result.sync as { ok?: boolean }).ok === true)
     ok = ok && (!result.tomeChapter || (result.tomeChapter as { ok?: boolean }).ok === true)
     ok = ok && (!result.tomePdf || (result.tomePdf as { ok?: boolean }).ok === true)
+    // `--como-bandeja` (teste da sincronização com a janela fechada): depois do resultado, a janela passa a ser tratada
+    // como a da bandeja: o Chromium segura os timers dela, e ela aparece e some (uma que nunca apareceu conta como visível).
+    if (comoBandeja) {
+      window.webContents.setBackgroundThrottling(true)
+      window.showInactive()
+      window.hide()
+    }
     // `--hold=<segundos>`: mantém a sala aberta para conferir a página dos jogadores num navegador.
     const hold = Number(argValue("hold") ?? 0)
     if (hold > 0) await new Promise((resolve) => setTimeout(resolve, Math.min(hold, 600) * 1000))
@@ -358,6 +376,7 @@ void app.whenReady().then(async () => {
   if (smoke) void runSmoke(mainWindow)
   else {
     deepLinks.register()
+    refreshAutostart()
     mainWindow.webContents.once("did-finish-load", () => deepLinks.windowReady())
     if (!registerQuickCapture(() => mainWindow)) console.warn("Atalho global de captura rápida indisponível neste sistema.")
   }

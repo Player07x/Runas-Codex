@@ -165,9 +165,6 @@ export function SettingsScreen({ theme, onTheme }: { theme: string; onTheme: (th
           <Row title="Lembretes" hint="Configure cada lembrete no evento da Agenda. O app precisa continuar aberto ou na bandeja.">
             <a className="btn sm" href="#/agenda">Abrir Agenda</a>
           </Row>
-          <Row title="Iniciar com o sistema (desktop)" hint="Necessário para lembrar com o app fechado">
-            <span className="small muted">Em preparação para o lançamento</span>
-          </Row>
           <DesktopTraySettings />
         </SettingsCard>
         <TasksSettingsCard />

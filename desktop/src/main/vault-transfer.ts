@@ -41,6 +41,12 @@ export async function listTransferFiles(root: string, includeWorlds = true): Pro
       if (managedWorldPath(path)) files.push({ ...entry, path })
     }
   }
+  // Os auxiliares do Tome (ADR 0041) vão sempre com as notas: o pacote e a importação os conhecem.
+  const tome = await managedTomeRoot(root, false)
+  if (tome) for (const entry of await listVault(tome)) {
+    const path = TOME_PREFIX + entry.path
+    if (isTomeAuxPath(path)) files.push({ ...entry, path })
+  }
   return files.sort((a, b) => a.path.localeCompare(b.path, "pt-BR"))
 }
 

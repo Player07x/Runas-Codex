@@ -91,6 +91,13 @@ export const IPC = {
   /** Runas-Tome (ADR 0041): ler e gravar o auxiliar de um capítulo (`.runas/tome/<id>.json`). */
   vaultTomeRead: "vault:tome-read",
   vaultTomeWrite: "vault:tome-write",
+  /** Sincronização em segundo plano no PC: o estado que a bandeja mostra (vem da janela) e o “Sincronizar agora” dela. */
+  trayStatus: "desktop:tray-status",
+  /** Do processo principal para a janela: clicaram em “Sincronizar agora” no menu da bandeja. */
+  traySyncNow: "desktop:tray-sync-now",
+  /** “Abrir com o sistema, já na bandeja” (`.desktop` em ~/.config/autostart no Linux; login do Windows). */
+  autostartStatus: "desktop:autostart-status",
+  autostartSet: "desktop:autostart-set",
 } as const
 
 export type { RunasCodexBridge } from "../../../app/src/platform/bridge"

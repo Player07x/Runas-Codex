@@ -3,6 +3,7 @@ import { campaignInfo, listCampaigns } from "../campaigns"
 import { listWikis } from "../wiki"
 import type { VaultIndex } from "../vault-index"
 import { selectTransferPaths, type TransferEntry } from "./plan"
+import { isTomeTransferPath } from "./archive"
 
 /**
  * Exportar por itens (U52, ADR 0037): o que cada wiki, livro, mesa ou campanha leva. Um item é uma lista de raízes
@@ -50,6 +51,8 @@ export function listTransferItems(index: VaultIndex, entries: readonly TransferE
   const loose = new Map<string, string[]>()
   for (const entry of entries) {
     if (items.some(item => item.roots.some(root => under(entry.path, root)))) continue
+    // A formatação de um capítulo do Tome não é um item: vai junto com o capítulo (selectTransferPaths).
+    if (isTomeTransferPath(entry.path)) continue
     const top = entry.path.includes("/") ? entry.path.split("/")[0]! : ""
     loose.set(top, [...loose.get(top) ?? [], entry.path])
   }
