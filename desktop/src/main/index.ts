@@ -1,5 +1,6 @@
 import { checkTransfers } from "./transfer-smoke"
 import { checkTome } from "./tome-smoke"
+import { checkTomePdf } from "./tome-smoke"
 import { DesktopTray } from "./tray"
 import { exportBookPdf } from "./books-pdf"
 import { mkdtemp, writeFile } from "node:fs/promises"
@@ -304,6 +305,8 @@ async function runSmoke(window: BrowserWindow): Promise<void> {
     if (result.vault && !(result.vault as { readOnly: boolean }).readOnly) result.transfers = await checkTransfers(window)
     // ADR 0041: abrir, editar e salvar um capítulo no Runas-Tome (o par .md + auxiliar).
     if (result.vault && !(result.vault as { readOnly: boolean }).readOnly) result.tomeChapter = await checkTome(window)
+    // ADR 0041, fase 5: o PDF de um capítulo do Tome com uma seção em paisagem sai com cada página no seu tamanho.
+    if (result.vault && !(result.vault as { readOnly: boolean }).readOnly) result.tomePdf = await checkTomePdf(window)
     if (result.vault) result.sync = await checkSync(window, desktopSync)
     const shot = argValue("shot")
     if (shot) await writeFile(shot, (await window.webContents.capturePage()).toPNG())
@@ -318,6 +321,7 @@ async function runSmoke(window: BrowserWindow): Promise<void> {
     ok = ok && result.pagePermissions === true
     ok = ok && (!result.sync || (result.sync as { ok?: boolean }).ok === true)
     ok = ok && (!result.tomeChapter || (result.tomeChapter as { ok?: boolean }).ok === true)
+    ok = ok && (!result.tomePdf || (result.tomePdf as { ok?: boolean }).ok === true)
     // `--hold=<segundos>`: mantém a sala aberta para conferir a página dos jogadores num navegador.
     const hold = Number(argValue("hold") ?? 0)
     if (hold > 0) await new Promise((resolve) => setTimeout(resolve, Math.min(hold, 600) * 1000))
