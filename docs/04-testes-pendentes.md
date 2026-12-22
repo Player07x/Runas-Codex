@@ -3291,3 +3291,16 @@ Num PC **sem** o Tailscale instalado (ou com ele, tanto faz: o app não usa o do
   **Verificar atualizações**; Configurações mostra 1.13.0 depois de reiniciar.
 - [ ] Conferir as seções “Runas-Tome 0.9”, “Runas-Tome 0.10”, “Mapas da Wiki e nota da Wiki no VTT” e “Tailscale
   Funnel embutido” acima, no PC e no celular.
+
+## Atualizar o Tome sozinho (ADR 0041, 22/12)
+
+Para ligar (depois da versão 1.14.0):
+
+- [ ] Criar o token em github.com → Settings → Developer settings → Personal access tokens → **Fine-grained
+  tokens**: dono Player07x, só o repositório **Runas-Codex**, permissões **Contents: Read and write** e **Pull
+  requests: Read and write**. Guardar como o secret `TOME_PR_TOKEN` em Runas-Codex → Settings → Secrets and variables
+  → Actions.
+- [ ] Em Actions → **Atualizar o Tome** → **Run workflow**: com a main já no Tome mais novo, o resumo diz que está em
+  dia e nenhum PR abre.
+- [ ] Na próxima Release do Tome, em até uma hora aparece o PR `tome-auto/<versão>`, com o CI rodando e as notas da
+  Release no texto.

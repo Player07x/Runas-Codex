@@ -1,0 +1,86 @@
+name: Atualizar o Tome
+
+# ADR 0041: o @runas/tome vem da Release do Player07x/Runas-Tome, e cada versão nova é um PR aqui trocando o endereço.
+# Este workflow abre esse PR sozinho: de hora em hora (e à mão) procura uma Release mais nova que a do app/package.json
+# da main e, se nenhum PR aberto já leva o Codex a ela, abre o `tome-auto/<versão>` só com o endereço e o hash
+# (.github/tome-atualizar.mjs). Não mescla nada: quem mescla segue o AGENTS.md, e se a API do Tome mudou, adapta o código
+# no próprio branch do PR.
+# O token TOME_PR_TOKEN existe porque um PR aberto pelo GITHUB_TOKEN não dispara o CI (nem o push no branch). É um
+# token fine-grained só deste repositório, com Contents e Pull requests de escrita. Sem ele, o workflow avisa e para.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tome-atualizar
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    if: github.repository == 'Player07x/Runas-Codex'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ secrets.TOME_PR_TOKEN }}
+    steps:
+      - name: Conferir o token
+        id: token
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice title=Atualizar o Tome desligado::Falta o secret TOME_PR_TOKEN (ADR 0041, seção Atualização automática)."
+            echo "Desligado: falta o secret TOME_PR_TOKEN." >> "$GITHUB_STEP_SUMMARY"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v5
+        if: steps.token.outputs.ok == 'true'
+        with:
+          # O push do branch sai com o token, para o PR disparar o CI como um PR feito à mão.
+          token: ${{ secrets.TOME_PR_TOKEN }}
+      - uses: actions/setup-node@v5
+        if: steps.token.outputs.ok == 'true'
+        with:
+          node-version: 24
+      - name: Procurar uma Release nova
+        id: procurar
+        if: steps.token.outputs.ok == 'true'
+        run: node .github/tome-atualizar.mjs procurar "$RUNNER_TEMP/tome.json" >> "$GITHUB_OUTPUT"
+      - name: Trocar o endereço e o hash
+        if: steps.procurar.outputs.versao != ''
+        run: node .github/tome-atualizar.mjs trocar "$RUNNER_TEMP/tome.json" "$RUNNER_TEMP/corpo.md"
+      - name: Abrir o PR
+        id: pr
+        if: steps.procurar.outputs.versao != ''
+        env:
+          VERSAO: ${{ steps.procurar.outputs.versao }}
+        run: |
+          branch="tome-auto/$VERSAO"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add app/package.json package-lock.json
+          git commit -m "Runas-Tome $VERSAO no Codex (automático)"
+          # Só chega aqui sem PR nenhum deste branch (o procurar confere): um branch que já exista é sobra de uma
+          # execução que falhou antes de abrir o PR, e é do robô.
+          git push --force origin "$branch"
+          url="$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
+            --title "Runas-Tome $VERSAO no Codex (automático)" --body-file "$RUNNER_TEMP/corpo.md")"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "PR aberto: $url" >> "$GITHUB_STEP_SUMMARY"
+      - name: Fechar os PRs do robô que perderam o sentido
+        if: steps.procurar.outputs.fechar != '' && steps.procurar.outputs.fechar != '[]'
+        env:
+          FECHAR: ${{ steps.procurar.outputs.fechar }}
+          NOVO: ${{ steps.pr.outputs.url }}
+        run: |
+          echo "$FECHAR" | jq -c '.[]' | while read -r item; do
+            numero="$(jq -r .numero <<< "$item")"
+            comentario="$(jq -r .comentario <<< "$item")"
+            gh pr close "$numero" --repo "$GITHUB_REPOSITORY" --delete-branch --comment "${comentario//\{novo\}/$NOVO}"
+            echo "Fechado o #$numero: ${comentario//\{novo\}/$NOVO}" >> "$GITHUB_STEP_SUMMARY"
+          done
