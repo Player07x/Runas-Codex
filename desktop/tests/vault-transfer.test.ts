@@ -16,6 +16,15 @@ describe("arquivos de mesas nos pacotes", () => {
     expect((await listTransferFiles(root)).map(file => file.path)).toEqual([".runas/mesas/porto/mesa.json", "Notas/a.md"])
     expect((await listTransferFiles(root, false)).map(file => file.path)).toEqual(["Notas/a.md"])
   })
+  it("lista a formatação dos capítulos do Tome sem as cópias de conflito, com ou sem as mesas", async () => {
+    await mkdir(join(root, "Livros"), { recursive: true }); await writeFile(join(root, "Livros/a.md"), "---\ntome: abc\n---\n")
+    await mkdir(join(root, ".runas/tome"), { recursive: true })
+    await writeFile(join(root, ".runas/tome/abc.json"), "{}")
+    await writeFile(join(root, ".runas/tome/abc.sync-conflict-20261221-101010-ABCDEFG.json"), "{}")
+    await writeFile(join(root, ".runas/tome/abc.json.tmp"), "incompleto")
+    expect((await listTransferFiles(root, false)).map(file => file.path)).toEqual([".runas/tome/abc.json", "Livros/a.md"])
+    expect((await listTransferFiles(root)).map(file => file.path)).toEqual([".runas/tome/abc.json", "Livros/a.md"])
+  })
   it("cria somente na área autorizada usando versão esperada e sem regravar bytes iguais", async () => {
     const path = ".runas/mesas/porto/mesa.json", bytes = new TextEncoder().encode("original")
     const first = await writeManagedTransfer(root, path, bytes, null)

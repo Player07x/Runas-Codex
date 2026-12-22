@@ -4,7 +4,7 @@ import { nameProblem } from "../names"
 import { basename, extname, foldName } from "../text"
 import { VaultIndex } from "../vault-index"
 import { parseWorldManifest, worldFolderName } from "../../vtt/shared/world"
-import { managedWorldPath, transferPath, transferSize, validateTransferPaths, type TransferArchive, type TransferFile } from "./archive"
+import { isTomeTransferPath, managedHiddenPath, managedWorldPath, transferPath, transferSize, validateTransferPaths, type TransferArchive, type TransferFile } from "./archive"
 
 export interface TransferEntry { path: string; size: number; mtime: number }
 export type ImportStrategy = "merge" | "replace" | "duplicate"
@@ -51,11 +51,29 @@ function freeFolder(base: string, existing: Iterable<string>): string {
   }
 }
 
+/** O auxiliar do Tome que a nota aponta pela propriedade `tome` (ADR 0041), ou `null`. */
+function tomeAuxOf(data: Record<string, unknown> | null | undefined): string | null {
+  const id = data?.tome
+  const path = typeof id === "string" ? `.runas/tome/${id}.json` : null
+  return path && isTomeTransferPath(path) ? path : null
+}
+/** A linha `tome:` do frontmatter de um capítulo copiado passa a apontar o auxiliar novo. */
+function renameTomeAux(text: string, ids: ReadonlyMap<string, string>): string {
+  const head = /^\ufeff?---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/.exec(text)
+  if (!head) return text
+  const front = head[0].replace(/^(tome:[ \t]*)(["']?)([A-Za-z0-9_-]{1,64})\2([ \t]*\r?)$/m, (line, key: string, quote: string, id: string, end: string) => {
+    const next = ids.get(id)
+    return next ? key + quote + next + quote + end : line
+  })
+  return front + text.slice(head[0].length)
+}
+
 /** Notas ligadas são opcionais; anexos de links resolvidos sempre acompanham a seleção. */
 export function selectTransferPaths(index: VaultIndex, entries: TransferEntry[], selected: string[], linkedNotes: boolean, includeWorlds: boolean, worldRoots: ReadonlyMap<string, string> = new Map()): string[] {
   const wanted = new Set<string>()
   const pending: string[] = []
-  const attachments = entries.filter(entry => !/\.md$/i.test(entry.path) && !managedWorldPath(entry.path))
+  const attachments = entries.filter(entry => !/\.md$/i.test(entry.path) && !managedHiddenPath(entry.path))
+  const present = new Set(entries.map(entry => entry.path))
   const include = (path: string) => { if (!wanted.has(path)) pending.push(path) }
   for (const entry of entries) if (selected.some(path => !path || entry.path === path || entry.path.startsWith(path + "/"))) include(entry.path)
   if (includeWorlds) for (const entry of entries) if (managedWorldPath(entry.path)) include(entry.path)
@@ -65,6 +83,9 @@ export function selectTransferPaths(index: VaultIndex, entries: TransferEntry[],
     wanted.add(path)
     const note = index.note(path)
     if (!note) continue
+    // A formatação do capítulo no Tome (ADR 0041) vai sempre junto com a nota.
+    const aux = tomeAuxOf(note.meta.frontmatter?.data)
+    if (aux && present.has(aux)) include(aux)
     if (linkedNotes && path.startsWith("Campanhas/")) {
       // Eventos podem apontar à sessão sem a sessão ter ainda um link de volta.
       for (const backlink of index.backlinks(path)) if (backlink.from.startsWith("Agenda/")) include(backlink.from)
@@ -115,12 +136,19 @@ function folderNote(path: string, group: string, target: string): string {
 }
 
 function duplicateFiles(archive: TransferArchive, existing: TransferEntry[], newId: () => string, copy?: CopyName): { files: TransferFile[]; copies: Record<string, string> } {
-  const taken = existing.map(entry => entry.path), groups = new Map<string, string>(), paths = new Map<string, string>(), ids = new Map<string, string>(), titles = new Map<string, string>()
+  const taken = existing.map(entry => entry.path), groups = new Map<string, string>(), paths = new Map<string, string>(), ids = new Map<string, string>(), titles = new Map<string, string>(), tomeIds = new Map<string, string>()
   if (copy) {
     const problem = nameProblem(copy.name)
     if (problem) throw new Error(`Nome da cópia: ${problem}`)
   }
   for (const file of archive.files) {
+    // O auxiliar do Tome ganha outro id: a cópia do capítulo não divide a formatação com o original.
+    if (isTomeTransferPath(file.path)) {
+      const id = newId(), path = `.runas/tome/${id}.json`
+      tomeIds.set(file.path.slice(".runas/tome/".length, -".json".length), id)
+      paths.set(file.path, transferPath(path)); taken.push(path)
+      continue
+    }
     if (isLibrary(file.path)) {
       const path = freeLibraryFile(file.path, taken)
       paths.set(file.path, path); taken.push(path)
@@ -162,6 +190,7 @@ function duplicateFiles(archive: TransferArchive, existing: TransferEntry[], new
       const replacement = link.kind === "wiki" ? `${link.embed ? "!" : ""}[[${target}${link.alias ? `|${link.alias}` : ""}]]` : `${link.embed ? "!" : ""}[${link.alias ?? ""}](<${target}>)`
       text = text.slice(0, link.start) + replacement + text.slice(link.end)
     }
+    text = renameTomeAux(text, tomeIds)
     for (const [before, after] of ids) text = text.split(before).join(after)
     return text
   }
