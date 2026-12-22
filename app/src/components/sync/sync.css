@@ -15,8 +15,27 @@
 .sync-line.warn { --tone: var(--gold); }
 .sync-line.err { --tone: var(--red); }
 .sync-line.warn, .sync-line.err { border-color: color-mix(in srgb, var(--tone) 45%, var(--line)); background: color-mix(in srgb, var(--tone) 8%, transparent); }
-.shell.collapsed .sync-line { grid-template-columns: auto; justify-content: center; padding: 6px 0; }
-.shell.collapsed .sync-line-title, .shell.collapsed .sync-line-detail { display: none; }
+/* Botão de dispensar: dentro da linha, à direita, sem cobrir o texto (a linha reserva o espaço dele). */
+.sync-line-wrap { position: relative; }
+.sync-line-wrap.can-dismiss .sync-line { padding-right: 38px; }
+.sync-line-dismiss {
+  position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
+  display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
+  border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer;
+}
+.sync-line-dismiss:hover { background: var(--panel-2); color: var(--text); }
+.sync-line-dismiss:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+/* Barra recolhida (trilho): só o ícone, centrado no quadrado de 44 px; o “dispensar” vira um selo no canto que aparece
+   ao passar o mouse ou com o foco. Antes a regra usava `.shell.collapsed`, que não existe mais, e o texto vazava. */
+.sidebar[data-panel-collapsed=true] .sync-line { grid-template-columns: auto; justify-content: center; gap: 0; min-height: 44px; padding: 0; }
+.sidebar[data-panel-collapsed=true] .sync-line-wrap.can-dismiss .sync-line { padding-right: 0; }
+.sidebar[data-panel-collapsed=true] :is(.sync-line-title, .sync-line-detail) { display: none; }
+.sidebar[data-panel-collapsed=true] .sync-line > svg { grid-row: auto; }
+.sidebar[data-panel-collapsed=true] .sync-line-dismiss {
+  top: -6px; right: -2px; transform: none; width: 24px; height: 24px; border-radius: 50%;
+  border: 1px solid var(--line-strong); background: var(--panel); opacity: 0;
+}
+.sidebar[data-panel-collapsed=true] .sync-line-wrap:is(:hover, :focus-within) .sync-line-dismiss { opacity: 1; }
 .more-sheet .sync-line { margin-bottom: 6px; min-height: 52px; }
 .sync-dot { position: absolute; top: 6px; left: calc(50% - 17px); width: 9px; height: 9px; border: 2px solid var(--bg-deep); border-radius: 50%; background: var(--gold); }
 @media (prefers-reduced-motion: no-preference) {
@@ -96,4 +115,8 @@
 .sync-own-addresses { font-family: var(--font-mono); overflow-wrap: anywhere; }
 @media (pointer: coarse) {
   .sync-address-line .btn, .sync-address-input .btn, .sync-addresses-head .btn { min-height: 44px; }
+}
+/* Toque (tablet com a barra recolhida): sem mouse para revelar, o selo de dispensar fica sempre à vista. */
+@media (hover: none) {
+  .sidebar[data-panel-collapsed=true] .sync-line-dismiss { opacity: 1; }
 }
