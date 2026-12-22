@@ -46,9 +46,13 @@ export function BookEditor({ book }: { book: IndexedNote }) {
   const chapterEditor = useRef<TomeChapterHandle>(null)
   const locked = Boolean(vault.info?.readOnly || busy || structure.error)
   const current = selected ? index.note(selected) : undefined
-  // Um capítulo que saiu do cofre deixa de estar aberto: abre o primeiro do livro.
+  // O capítulo aberto mudou de nome ou saiu do cofre: abre o que ficou no mesmo lugar do sumário (o mesmo capítulo,
+  // com o nome novo, porque renomear atualiza o link no livro) ou, se não houver, o primeiro.
+  const openAt = useRef(0)
+  const at = selected ? chapters.indexOf(selected) : -1
+  if (at >= 0) openAt.current = at
   const selectedGone = Boolean(selected && !current)
-  useEffect(() => { if (selectedGone) setSelected(chapters[0]) }, [selectedGone]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (selectedGone) setSelected(chapters[Math.min(openAt.current, chapters.length - 1)] ?? chapters[0]) }, [selectedGone]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Ao entrar num livro, a navegação do app recolhe para o trilho de ícones e a página ganha largura; ao sair, volta
   // como estava (se a pessoa a abriu de novo no meio do caminho, fica aberta).

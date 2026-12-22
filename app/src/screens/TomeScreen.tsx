@@ -131,8 +131,12 @@ export function TomeChapterEditor({ path, vault, shell, livro = false, ref: hand
     return () => { current = false; images?.dispose() }
   }, [path, index, eligible])
 
+  // Enquanto o próprio Codex grava o capítulo (salvar, mudar uma propriedade), o `.md` muda no índice antes de o par
+  // novo chegar: não é uma mudança de fora.
+  const writing = useRef(0)
   const aoSalvar = useCallback(async (saved: DocumentoSalvo) => {
     const writer = tomeRef.current, chapter = chapterRef.current
+    writing.current++
     // O par vai para as props já agora, igual ao que o Tome entregou: gravar o `.md` atualiza o índice e desenha a tela
     // de novo no meio do salvamento, e o par antigo nas props faria o Tome reabrir o editor (perdendo cursor,
     // histórico e o que foi digitado). Se a gravação falhar, o par aberto volta, como o Tome também faz.
@@ -145,6 +149,8 @@ export function TomeChapterEditor({ path, vault, shell, livro = false, ref: hand
       // O Tome só diz “não foi possível salvar”; o motivo vem no aviso do Codex.
       toast.error(error)
       throw error
+    } finally {
+      writing.current--
     }
   }, [toast])
 
@@ -249,13 +255,34 @@ export function TomeChapterEditor({ path, vault, shell, livro = false, ref: hand
   const setChapterProperty = useCallback(async (key: string, value: PropertyValue | undefined) => {
     if (!vault || !index) return
     if (dirty.current && control.current && !(await control.current.salvar())) throw new Error("Salve o capítulo antes de mudar as propriedades.")
-    await vault.setProperty(path, key, value)
-    const reader = tomeRef.current
-    if (!reader) return
-    const chapter = await openTomeChapter(reader, path)
-    chapterRef.current = chapter
-    setLoaded((old) => ({ status: "pronto", documento: editorPair(chapter), imagens: old.status === "pronto" ? old.imagens : undefined }))
+    writing.current++
+    try {
+      await vault.setProperty(path, key, value)
+      const reader = tomeRef.current
+      if (!reader) return
+      const chapter = await openTomeChapter(reader, path)
+      chapterRef.current = chapter
+      setLoaded((old) => ({ status: "pronto", documento: editorPair(chapter), imagens: old.status === "pronto" ? old.imagens : undefined }))
+    } finally {
+      writing.current--
+    }
   }, [vault, index, path])
+
+  // O `.md` mudou fora do Tome (renomear uma nota reescreveu um link dele, a sincronização trouxe outra versão): sem
+  // mudanças por salvar, o par é reaberto com o texto novo. Com mudanças, fica como está, e salvar avisa do conflito.
+  const diskText = note?.text
+  const ready = loaded.status === "pronto"
+  useEffect(() => {
+    const chapter = chapterRef.current, reader = tomeRef.current
+    if (!ready || !chapter || !reader || writing.current > 0 || diskText === undefined || diskText === chapter.md || dirty.current) return
+    let current = true
+    openTomeChapter(reader, path).then((fresh) => {
+      if (!current || writing.current > 0 || dirty.current) return
+      chapterRef.current = fresh
+      setLoaded((old) => ({ status: "pronto", documento: editorPair(fresh), imagens: old.status === "pronto" ? old.imagens : undefined }))
+    }).catch((error: unknown) => { if (current) toastRef.current.error(error) })
+    return () => { current = false }
+  }, [diskText, ready, path])
   const createNote = useCallback((target: string) => toast(`“${target}” não existe no cofre. Crie a nota em Notas.`), [toast])
 
   // A prévia da nota ao parar o mouse num link, no mesmo cartão de Notas.
