@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { PeerStatus, SyncStatus } from "./service"
-import { deletionFolder, pauseOutcome, pauseText, syncAt, syncSummary, syncWhen } from "./summary"
+import { deletionFolder, pauseOutcome, pauseText, syncAt, syncErrorKey, syncSummary, syncWhen } from "./summary"
 import type { DeviceId } from "./types"
 
 // Horas locais: o texto sai no fuso de quem usa, então o teste monta as datas no fuso da máquina.
@@ -83,13 +83,26 @@ describe("linha de estado da sincronização (U128)", () => {
     const syncing = peer("Tablet", { syncing: true })
     const fresh = peer("Novo", { lastSync: null })
     expect(syncSummary(status([fresh, syncing, failing, paused]), NOW)).toEqual({ tone: "warn", title: "Pausado", detail: "Notebook mandaria 1 arquivo para a lixeira", attention: true })
-    expect(syncSummary(status([fresh, syncing, failing]), NOW)).toEqual({ tone: "err", title: "Não sincronizou com Celular", detail: "Conexão recusada", attention: true })
+    expect(syncSummary(status([fresh, syncing, failing]), NOW)).toMatchObject({ tone: "err", title: "Não sincronizou com Celular", detail: "Conexão recusada", attention: true })
     expect(syncSummary(status([fresh, syncing]), NOW)?.title).toBe("Sincronizando")
     expect(syncSummary(status([peer("Notebook", { paused: ["a.md", "b.md", "c.md"] })]), NOW)?.detail).toBe("Notebook mandaria 3 arquivos para a lixeira")
   })
 
   it("um erro antigo não esconde a rodada que está tentando de novo", () => {
     expect(syncSummary(status([peer("Celular", { error: "Conexão recusada", syncing: true })]), NOW)?.tone).toBe("run")
+  })
+
+  it("erro dispensado: o par conta como fora da rede e a linha fica calma até o erro mudar", () => {
+    const celular = peer("Celular", { error: "Celular não respondeu." })
+    const aviso = syncSummary(status([celular]), NOW)
+    expect(aviso).toMatchObject({ tone: "err", attention: true, dismissKey: syncErrorKey(celular) })
+    const calmo = syncSummary(status([celular]), NOW, null, new Set([aviso!.dismissKey!]))
+    expect(calmo).toMatchObject({ tone: "off", title: "Nenhum aparelho por perto", attention: false })
+    expect(calmo?.dismissKey).toBeUndefined()
+    // Outro erro do mesmo par avisa de novo.
+    expect(syncSummary(status([{ ...celular, error: "Celular está com outro cofre aberto." }]), NOW, null, new Set([aviso!.dismissKey!]))?.tone).toBe("err")
+    // A pausa não se dispensa.
+    expect(syncSummary(status([{ ...celular, paused: ["a.md"] }]), NOW, null, new Set([aviso!.dismissKey!]))?.title).toBe("Pausado")
   })
 
   it("mesa aberta com mudanças esperando: diz qual mesa recebe ao fechar", () => {

@@ -34,6 +34,8 @@ A linha no fim da barra lateral (no celular, no topo de **Mais**) diz como está
 - **Nenhum aparelho por perto**: os outros estão desligados ou em outra rede;
 - **Pausado** ou **Não sincronizou**: precisam de você. No celular, um ponto aparece em **Mais**.
 
+Um aparelho desligado, com o app fechado ou em outra rede não é erro: nas rodadas automáticas ele só aparece como fora da rede. **Não sincronizou** fica para o que precisa de você, como outro cofre aberto lá ou um certificado diferente, e para quando você clica em **Sincronizar agora** e o outro aparelho não responde. O aviso de erro tem um **X** para dispensar; ele volta se o erro mudar ou se acontecer de novo depois de uma rodada que deu certo.
+
 ### O que viaja
 
 Notas, anexos e as mesas do VTT. Para deixar as mesas de fora num aparelho, desligue **Incluir as mesas do VTT** nele.
