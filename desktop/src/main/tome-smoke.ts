@@ -89,6 +89,11 @@ export async function checkTomePdf(window: BrowserWindow): Promise<Record<string
     })()`)
   }
   const checks: Record<string, boolean> = {}
+  // A janela do smoke fica escondida, e escondida ela não pinta: o Tome não compõe as folhas, e depois do comando a
+  // seleção volta ao começo do documento (o painel Página abre sem "Vale para"). Aqui ela aparece, sem foco, e volta a
+  // se esconder no fim.
+  const shown = window.isVisible()
+  if (!shown) window.showInactive()
   try {
     checks.opened = await run<boolean>(`(async () => {${helpers}
       location.hash = ${JSON.stringify("/livros/" + encodeURIComponent(book))}
@@ -156,5 +161,7 @@ export async function checkTomePdf(window: BrowserWindow): Promise<Record<string
     // Para ver onde parou: os botões do Tome na tela (o cofre do smoke é o de exemplo, sem texto privado).
     const buttons = await run<string[]>(`[...document.querySelectorAll(".book-tome button")].map(b => (b.getAttribute("aria-label") || b.textContent).trim()).filter(Boolean).slice(0, 40)`).catch(() => [])
     return { ok: false, checks, error: error instanceof Error ? error.message : String(error), buttons }
+  } finally {
+    if (!shown) window.hide()
   }
 }
