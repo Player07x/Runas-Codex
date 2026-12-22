@@ -43,7 +43,9 @@ describe("Runas-Tome no Codex", () => {
 
   it("abre o capítulo pela rota e recusa a nota que não é capítulo", () => {
     const capitulo = comCofre("Livros/Exemplo/Capitulo 1.md")
-    expect(capitulo).toContain("Capitulo 1</h1>")
+    // Sem o cabeçalho “Prévia”: enquanto abre, a tela diz o quê; o nome vai para a trilha da barra do livro do Tome.
+    expect(capitulo).not.toContain("Prévia")
+    expect(capitulo).not.toContain("prévia")
     expect(capitulo).toContain("Abrindo o capítulo…")
     // A plataforma deste teste não grava o auxiliar: a tela avisa em vez de oferecer Salvar.
     expect(capitulo).toContain("Sem gravação do Tome")

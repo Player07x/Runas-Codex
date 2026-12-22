@@ -145,3 +145,22 @@ retornou **0 altos, 0 críticos e 12 moderados**. No Electron 44.10.1, os smokes
 (99,4 s) passaram com perfis novos e cofre de exemplo, confirmando as quatro permissões negadas e a escrita de
 texto na área de transferência permitida. Não houve violações de rede; temporários dos testes foram removidos.
 O CI de código/auditoria e os smokes Windows/Linux também passaram no commit de implementação.
+
+Em 21/12 a auditoria acusou dois avisos altos novos, publicados no mesmo dia:
+- [GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84): parse5 7.3.0, negação de serviço com par
+  de surrogates. Entra no app, pelo HTML dentro do Markdown (`rehype-raw`, `hast-util-from-html`). Corrigido pelo
+  lockfile e por uma versão exata:
+  - `hast-util-from-html` 2.0.3 → 2.1.0 (06/11);
+  - `hast-util-raw` 9.1.0 → 9.2.2 (05/12);
+  - com eles, `parse5` 7.3.0 → 8.1.1 (07/11) e `entities` 6.0.1 → 9.0.0 (29/10).
+  Todas têm mais de duas semanas e nenhuma tem script de instalação.
+- [GHSA-rwwr-mcmf-whxp](https://github.com/advisories/GHSA-rwwr-mcmf-whxp): plist 3.1, recursão sem limite no leitor
+  binário. Virou exceção até 12/01, aprovada pelo João em 22/12. Ele só entra nas ferramentas de build de macOS e iOS, que o Codex não gera, e não
+  vai no app instalado. A correção é a linha 5, só ESM. O override na raiz só entra no lockfile com um `npm dedupe`,
+  que traz 13 pacotes com menos de duas semanas.
+
+Em 22/12 a auditoria do PR da 1.14.0 acusou outro aviso alto, publicado no mesmo dia:
+- [GHSA-mc5p-3gj7-h877](https://github.com/advisories/GHSA-mc5p-3gj7-h877): es-toolkit 1.52.0, injeção de código pelas
+  opções do `template` de `es-toolkit/compat`. Entra no app pelo `mermaid` 11.17.2 (`^1.45.1`). Corrigido só pelo
+  lockfile: `es-toolkit` 1.52.0 → 1.53.2 (06/11). A 1.54.0 (11/12) ainda não tem duas semanas. O pacote não tem
+  dependências nem script de instalação.

@@ -271,7 +271,12 @@ describe("rodadas pela rede", () => {
     network.setOffline("192.168.0.40", true)
     notebook.vault.write("Notas/Sessão 2.md", "escrita com o celular longe")
     await settle(notebook, phone)
+    // Rodada automática: o notebook só está longe, sem aviso vermelho (21/12).
     await phone.service.syncNow()
+    expect(peerOf(phone, NOTEBOOK)?.error).toBeNull()
+    expect(peerOf(phone, NOTEBOOK)?.online).toBe(false)
+    // “Sincronizar agora”, pedido pela pessoa: aí o motivo aparece.
+    await phone.service.syncNow({ manual: true })
     expect(peerOf(phone, NOTEBOOK)?.error).toMatch(/não respondeu/)
     network.setOffline("192.168.0.40", false) // o celular volta e ouve o farol do notebook
     await settle(notebook, phone)
@@ -429,7 +434,7 @@ describe("rodadas pela rede", () => {
     await phone.service.firstSync(NOTEBOOK)
     await notebook.service.forget(PHONE)
     expect(notebook.service.status()).toMatchObject({ peers: [], listening: false })
-    await phone.service.syncNow()
+    await phone.service.syncNow({ manual: true })
     expect(peerOf(phone, NOTEBOOK)?.error).toMatch(/não respondeu/)
   })
 })

@@ -1,4 +1,4 @@
-import { managedWorldPath, transferPath } from "../transfer/archive"
+import { isTomeTransferPath, managedWorldPath, transferPath } from "../transfer/archive"
 import type { DeviceId } from "./types"
 
 /** Pasta interna das mesas (ADR 0020): uma das duas áreas ocultas que viajam. */
@@ -13,8 +13,8 @@ export const TOME_PREFIX = ".runas/tome/"
 /** Um auxiliar (as mesmas regras de `idDoCaminho` do Tome) ou a cópia de conflito dele, que a sincronização funde. */
 const TOME_FILE = /^\.runas\/tome\/[A-Za-z0-9_-]{1,64}(\.sync-conflict-\d{8}-\d{6}-[A-Za-z0-9]{1,7})?\.json$/
 
-/** Um auxiliar do Tome (sem as cópias de conflito). */
-export const isTomeAuxPath = (path: string): boolean => TOME_FILE.test(path) && !path.includes(".sync-conflict-")
+/** Um auxiliar do Tome (sem as cópias de conflito): o mesmo que o pacote `.runas` leva. */
+export const isTomeAuxPath = isTomeTransferPath
 
 /** O id do auxiliar ou da cópia de conflito dele. */
 export function tomeAuxId(path: string): string | null {

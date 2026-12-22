@@ -58,15 +58,19 @@ export function VaultPanels(props: Props) {
   )
 }
 
-/** Links da nota: quem cita, para onde ela aponta e menções sem link (também a aba Links do artigo da Wiki). */
-export function LinksPanel({ index, path, onCreate, readOnly, onSaveNote }: Pick<Props, "index" | "path" | "onCreate" | "readOnly" | "onSaveNote">) {
+/**
+ * Links da nota: quem cita, para onde ela aponta e menções sem link (também a aba Links do artigo da Wiki e a aba Wiki
+ * do Tome). `onOpen` abre a nota (o Tome salva o capítulo antes); `aliases={false}` tira os apelidos, que no Tome ficam
+ * nas propriedades.
+ */
+export function LinksPanel({ index, path, onCreate, readOnly, onSaveNote, onOpen = (dest) => navigate(vaultRoute(dest)), aliases = true }: Pick<Props, "index" | "path" | "onCreate" | "readOnly" | "onSaveNote"> & { onOpen?(path: string): void; aliases?: boolean }) {
   const backs = index.backlinks(path)
   const same = backs.filter((b) => !b.crossScope)
   const other = backs.filter((b) => b.crossScope)
   const seen = new Set<string>()
   const outgoing = index.outgoing(path).filter((r) => r.link.target && !seen.has(r.link.target + (r.link.subpath ?? "")) && seen.add(r.link.target + (r.link.subpath ?? "")))
   const card = (b: (typeof backs)[number]) => (
-    <button key={b.from} className="card tight link" data-backlink={b.from} onClick={() => navigate(vaultRoute(b.from))}>
+    <button key={b.from} className="card tight link" data-backlink={b.from} onClick={() => onOpen(b.from)}>
       <span className="row" style={{ gap: 6 }}>
         <strong className="small grow truncate">{noteName(b.from)}</strong>
         {b.crossScope && <span className="chip violet">{scopeOf(b.from).space ?? "raiz"}</span>}
@@ -80,7 +84,7 @@ export function LinksPanel({ index, path, onCreate, readOnly, onSaveNote }: Pick
   )
   return (
     <>
-      <NoteAliases key={path} index={index} path={path} readOnly={readOnly} />
+      {aliases && <NoteAliases key={path} index={index} path={path} readOnly={readOnly} />}
       <div className="stack">
         <span className="eyebrow">Ligam para esta nota · {same.length}</span>
         {same.length === 0 && <span className="muted small">Nenhuma nota deste espaço aponta para cá.</span>}
@@ -92,7 +96,7 @@ export function LinksPanel({ index, path, onCreate, readOnly, onSaveNote }: Pick
           {other.map(card)}
         </div>
       )}
-      <MentionsList index={index} path={path} canLink={!readOnly && Boolean(onSaveNote)} onLink={async (m) => {
+      <MentionsList index={index} path={path} onOpen={onOpen} canLink={!readOnly && Boolean(onSaveNote)} onLink={async (m) => {
         const text = index.note(m.path)?.text
         const next = text === undefined ? null : linkMention(text, m, index.linkTarget(path, m.path))
         if (next === null) throw new Error("A nota mudou nesse ponto; abra o painel de novo.")
@@ -105,7 +109,7 @@ export function LinksPanel({ index, path, onCreate, readOnly, onSaveNote }: Pick
           <button
             key={r.link.start}
             className="list-item"
-            onClick={() => (r.dest ? navigate(vaultRoute(r.dest)) : onCreate(r.link.target))}
+            onClick={() => (r.dest ? onOpen(r.dest) : onCreate(r.link.target))}
             title={r.dest ? r.dest : `“${r.link.target}” não existe — clique para criar`}
           >
             {r.dest ? <ArrowUpRight size={15} /> : <Unlink size={15} color="var(--red)" />}
@@ -129,7 +133,8 @@ const asText = (value: unknown) => (Array.isArray(value) ? value.join(", ") : va
 
 const KIND_ICON: Record<PropertyKind, typeof Type> = { texto: Type, lista: List, numero: Hash, caixa: CheckSquare, data: Calendar, "data-hora": Clock, link: Link2 }
 
-function PropertiesPanel({ index, path, readOnly, onSetProperty, onCreate }: Props) {
+/** Propriedades da nota (também na aba Wiki do Tome). `hidden` tira chaves da lista: no Tome, a `tome`, que liga o par. */
+export function PropertiesPanel({ index, path, readOnly, onSetProperty, onCreate, hidden = [] }: Pick<Props, "index" | "path" | "readOnly" | "onSetProperty" | "onCreate"> & { hidden?: readonly string[] }) {
   const toast = useToast()
   const { config } = useVault()
   const note = index.note(path)
@@ -140,7 +145,7 @@ function PropertiesPanel({ index, path, readOnly, onSetProperty, onCreate }: Pro
   const fm = note?.meta.frontmatter
   if (!note) return null
   if (fm?.error) return <p className="small" style={{ color: "var(--red)" }}>O frontmatter desta nota tem erro e o app não vai alterá-lo: {fm.error}</p>
-  const data = fm?.data ?? {}
+  const data = Object.fromEntries(Object.entries(fm?.data ?? {}).filter(([key]) => !hidden.includes(key)))
   const save = (key: string, value: PropertyValue | undefined) => onSetProperty(key, value).catch((error: unknown) => toast.error(error))
   return (
     <div className="stack">
@@ -173,6 +178,7 @@ function PropertiesPanel({ index, path, readOnly, onSetProperty, onCreate }: Pro
             const key = newKey.trim()
             if (!key) return
             if (key in data) return toast(`A nota já tem a propriedade “${key}”.`)
+            if (hidden.includes(key)) return toast(`“${key}” é usada pelo app e não pode ser mudada aqui.`)
             onSetProperty(key, emptyValue(newKind)).then(
               () => {
                 setChosen((current) => ({ ...current, [key]: newKind }))
@@ -342,7 +348,7 @@ export function VaultGraph({ index, path, onCreate }: { index: VaultIndex; path:
 const LOCAL_FORCES = { ...DEFAULT_FORCES, repulsion: 220, distance: 55, arrows: true }
 
 /** Notas que citam o nome ou um apelido desta nota sem link, com "Linkar" em cada citação. */
-function MentionsList({ index, path, canLink, onLink }: { index: VaultIndex; path: string; canLink: boolean; onLink(m: Mention): Promise<void> }) {
+function MentionsList({ index, path, canLink, onLink, onOpen }: { index: VaultIndex; path: string; canLink: boolean; onLink(m: Mention): Promise<void>; onOpen(path: string): void }) {
   const toast = useToast()
   const { version } = useVault()
   const [busy, setBusy] = useState(false)
@@ -358,7 +364,7 @@ function MentionsList({ index, path, canLink, onLink }: { index: VaultIndex; pat
       {mentions?.map((m) => (
         <div key={`${m.path}:${m.start}`} className="card tight mention-card" data-mention={m.path}>
           <span className="row" style={{ gap: 6 }}>
-            <button className="link-button small grow truncate" onClick={() => navigate(vaultRoute(m.path))} title={m.path}>
+            <button className="link-button small grow truncate" onClick={() => onOpen(m.path)} title={m.path}>
               <strong>{noteName(m.path)}</strong>
             </button>
             {canLink && (

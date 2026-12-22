@@ -102,6 +102,89 @@ app sem mudar o texto.
   - as referências cruzadas são links `[[#Título]]` e `[[#^id]]` sem apelido.
 - Dependência nova do pacote: `prosemirror-tables` 1.8.5 (MIT), que o Codex não usa direto.
 
+## Fase 5: Livros vira a tela do Tome (2026-12-21)
+
+- O dono escolheu a **opção A** em 21/12/2026: Livros passa a ser a tela do Tome. O Codex instala o Tome **0.12.0**,
+  que tem o visual novo (depois, a **0.12.1**, com a correção da sugestão de ortografia em palavra com hífen, e a
+  **0.12.2**, com a quebra no fim do parágrafo e correções visuais).
+- Cada capítulo de um livro abre no Tome, com:
+  - a trilha Livros › livro › capítulo na barra do livro do Tome (`barraDoLivro`);
+  - o sumário em árvore (`BookBinder`), Novo capítulo e Fora do livro no painel de capítulos do Tome (`capitulos`);
+  - Diagramar e o menu do livro nas ações (`acoes`);
+  - "Capítulo X de Y" na barra de status (`capitulo`).
+- Abre no Tome qualquer nota da estrutura de um livro, mesmo fora de `Livros/` e sem a propriedade `tome`.
+- **Nenhum livro é convertido.** O `.md` fica como está, e o auxiliar só nasce quando o capítulo é salvo no Tome.
+- Antes de trocar de capítulo, de modo ou de criar um capítulo, o que mudou é salvo. Se não der para salvar, o
+  capítulo fica aberto e o Tome mostra o motivo.
+- **Saíram** o editor de Markdown dos livros e tudo o que dependia dele:
+  - a prévia ao lado e a página do cursor no celular (`BookSidePreview`, `books-follow`);
+  - o Apoio (`BookSupport`) e os comentários de revisão (`books-review`);
+  - a máquina de escrever, o Foco, Converter em ficha e Citar da Wiki.
+  Os links do cofre e o painel Wiki voltam pelo Tome, nas próximas partes da fase 5.
+- **Diagramar fica**, com a prévia paginada (Paged.js), o Estilo do livro e a Capa e créditos. É de onde saem o PDF,
+  o EPUB, o DOCX e os outros formatos, até o Tome exportar sozinho (fase 6). Até lá, o Estilo do livro vale para a
+  exportação. Ele passa a definir as fontes, as cores e a página do Tome quando o pacote tiver como receber isso.
+- A rota `/tome` continua, sem o cabeçalho "Prévia": lista os capítulos e abre os que não estão num livro.
+
+## Fase 5: a aba Wiki e o salvamento sozinho (2026-12-21)
+
+- **A aba Wiki** fica no painel da direita do Tome, ao lado do Inspetor (`paineis` do Tome 0.12). Tem três abas:
+  - **Links**: quem menciona o capítulo, os links de saída e as menções sem link, do índice do cofre (o capítulo
+    como foi salvo). Os apelidos ficam em Propriedades.
+  - **Propriedades**: as do `.md`, menos a `tome`, que liga o par. Mudar uma propriedade salva o capítulo, grava a
+    propriedade no `.md` e reabre o par, porque o Tome guarda o frontmatter de quando abriu.
+  - **Segredos**: os callouts `> [!segredo]` do texto aberto, mesmo antes de salvar, com **Ir para** a seção.
+- **O capítulo salva sozinho**, como as notas. O Tome não grava sem o botão Salvar, e com ele o texto se perdia ao
+  sair da tela. Agora o capítulo é salvo:
+  - 3 s depois da primeira mudança não salva;
+  - quando a árvore vai mover ou renomear notas (`flushOpenNotes`);
+  - ao sair do capítulo. A gravação lê o texto num efeito de layout, antes de o editor do Tome sair da tela, e
+    quem hospeda usa `key={path}`.
+  Fechar o app com mudanças não salvas pergunta antes.
+- **As cores do papel** vêm do próprio Tome. O papel do Tome 0.12 lê `--panel-2`, `--line`, `--line-strong` e
+  `--highlight`, que no Codex são as cores do tema, e no tema escuro as caixas ficavam escuras com texto escuro.
+  `tome-host.css` dá a essas variáveis as cores padrão do Tome dentro do papel, até o pacote ter nomes próprios.
+
+## Fase 5: renomear uma nota atualiza o livro (2026-12-22)
+
+- Renomear uma nota já reescrevia os `[[links]]` de todas as notas, inclusive o sumário do livro e os capítulos. O que
+  faltava era o Tome aberto acompanhar.
+- **Renomear salva o que está aberto antes** (`flushOpenNotes` no começo de `rename`, como já fazia a remoção). Um
+  capítulo com mudanças por salvar é salvo antes de os links serem reescritos.
+- **O Tome reabre o par quando o `.md` muda fora dele**: um link reescrito ao renomear, ou outra versão trazida pela
+  sincronização. Isso só acontece quando não há mudanças por salvar; com mudanças, o salvamento avisa do conflito,
+  como antes. As gravações do próprio Codex (salvar, mudar uma propriedade) não contam como mudança de fora.
+- **Livros segue o capítulo aberto pela posição no sumário** quando o nome dele muda (antes voltava ao primeiro
+  capítulo).
+- O auxiliar não muda ao renomear: ele é achado pelo id na propriedade `tome`, que vai junto com o `.md`.
+
+## Fase 5: a conferência do livro (2026-12-22)
+
+- **Revisar o livro** passa a começar pela conferência: itens do sumário que não acham a nota e, em cada capítulo,
+  links para notas que não existem, imagens e anexos que não estão no cofre, inclusões (`![[nota]]`) e títulos ou
+  blocos (`#título`, `#^bloco`) que não existem e nomes que valem para mais de uma nota. Cada lugar tem o botão
+  **Abrir o capítulo** (ou **Abrir os metadados do livro**, para o sumário).
+- Só lê: nada é trocado sozinho, porque o certo (criar a nota, trocar o nome, apagar o link) depende do livro.
+- Usa os mesmos links resolvidos do índice do cofre (`core/book-check.ts`), então vale para o que o Tome grava e para
+  o que foi escrito no Obsidian. As propriedades do capítulo ficam de fora, porque não vão para a página.
+- As trocas das gambiarras (U43, G2) continuam embaixo, como antes.
+
+## Fase 5: o PDF de um capítulo com folhas de tamanhos diferentes (2026-12-22)
+
+- O Diagramar (Paged.js) pagina o `.md` com o Estilo do livro: não lê o auxiliar. Um capítulo com uma seção em
+  paisagem, ou com folhas de outro tamanho, saía no PDF todo no tamanho do livro, e sem a formatação do Tome. Isso
+  fica assim até a fase 6, que troca o Diagramar.
+- Novo em **Ações do livro › PDF do capítulo, como no Tome…**: o capítulo aberto é salvo, as folhas que o Tome
+  compõe (`CapitulosPintados`, só leitura) são pintadas fora da tela e cada tamanho de folha vira uma página nomeada
+  do CSS (`@page tome-<largura>x<altura>`, `core/tome-print.ts`). O PDF sai com cada página no tamanho da sua folha.
+- No PC, o PDF sai pelo mesmo `exportPdf` do Diagramar (`printToPDF` com `preferCSSPageSize`), que agora também
+  aceita a superfície do Tome. O Chromium só põe cada folha na página nomeada quando ela está no fluxo normal da
+  página: a superfície vai direto no `<body>` e, na impressão, o resto do app sai com `display: none`.
+- No Android e no navegador, abre o diálogo de impressão do sistema. O Chrome do Android imprime numa folha só, do
+  tamanho escolhido no diálogo (fase 0, prova 4); o PDF fiel no Android fica para a fase 7.
+- O smoke com gravação (`checkTomePdf`) faz o caminho pela tela: põe "Seção na próxima página" num capítulo,
+  deixa só a seção em paisagem, salva, exporta e confere no PDF uma página A4 em pé e uma deitada.
+
 ## Atualização automática (2026-12-22)
 
 - O workflow **Atualizar o Tome** (`.github/workflows/tome-atualizar.yml`, com o script `.github/tome-atualizar.mjs`)

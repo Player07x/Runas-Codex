@@ -1,0 +1,11 @@
+/* Runas-Tome no Codex (ADR 0041). O papel do Tome 0.12 tem fundo próprio, mas as caixas, os fios, as faixas das
+   tabelas e o destaque ainda leem variáveis com o nome das do Codex (`--panel-2`, `--line`…). No tema escuro do Codex
+   a caixa ficava escura, com o texto escuro por cima. Dentro do papel, essas variáveis voltam às cores padrão do Tome,
+   até o pacote ter nomes próprios para elas. */
+.runas-tome .tome-papel {
+  --panel: #fffdf8;
+  --panel-2: #f0e5cc;
+  --line: #bea56f;
+  --line-strong: #99814e;
+  --highlight: #f3d37e;
+}

@@ -16,7 +16,7 @@ import { VaultIndex, type IndexedNote } from "../core/vault-index"
 import { platform } from "./index"
 import type { Platform, VaultChange, VaultEntry, VaultInfo } from "./platform"
 import { decodeTransferText, sameTransferVersion, type TransferWrite } from "../core/transfer/plan"
-import { managedWorldPath, transferBytes, transferPath, transferSize } from "../core/transfer/archive"
+import { isTomeTransferPath, managedWorldPath, transferBytes, transferPath, transferSize } from "../core/transfer/archive"
 
 import { recordIndexDuration } from "../lib/performance-profile"
 import { CAPACITOR_READ_BATCH } from "./read-batch"
@@ -260,6 +260,9 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 
   const rename = useCallback(
     async (from: string, to: string) => {
+      // O que está aberto sem gravar (uma nota, um capítulo no Tome) é gravado antes: a troca dos links reescreve as
+      // notas, e o editor aberto perderia o que mudou ou daria conflito ao gravar.
+      await flushOpenNotes()
       const current = requireIndex()
       const isFolder = !current.hasFile(from)
       const canvasPaths = current.allFiles().filter((f) => extname(f.path) === ".canvas").map((f) => f.path)
@@ -405,7 +408,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           onProgress?.(completed, writes.length, bytes, totalBytes)
           if ((await platform.vault())?.path !== identity) throw new Error("O cofre mudou durante a importação.")
           // U109 (Android): o binário vai do pacote para a ponte em pedaços, sem ficar inteiro na memória da tela.
-          if (write.stream && platform.writeBinaryStream && !/\.(md|canvas|base)$/i.test(write.path)) {
+          if (write.stream && platform.writeBinaryStream && !/\.(md|canvas|base)$/i.test(write.path) && !isTomeTransferPath(write.path)) {
             const size = transferSize(write)
             await platform.writeBinaryStream(write.path, size, write.expected, write.stream, Boolean(managedWorldPath(write.path)))
             completed++; bytes += size
@@ -413,7 +416,11 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           }
           // Sob demanda (C2): só este arquivo fica na memória enquanto é gravado.
           const data = await transferBytes(write)
-          if (managedWorldPath(write.path)) {
+          if (isTomeTransferPath(write.path)) {
+            // A formatação de um capítulo do Tome (ADR 0041) grava pela área confinada `.runas/tome`, como na tela do Tome.
+            if (!platform.writeTomeAux) throw new Error("Esta versão do app não grava a formatação dos capítulos do Tome.")
+            await platform.writeTomeAux(write.path, decodeTransferText(data), write.expected)
+          } else if (managedWorldPath(write.path)) {
             if (!platform.writeManagedTransfer) throw new Error("Esta versão do app não oferece importação dos dados internos das mesas.")
             await platform.writeManagedTransfer(write.path, data, write.expected)
           } else if (/\.(md|canvas|base)$/i.test(write.path)) {

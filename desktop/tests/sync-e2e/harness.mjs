@@ -130,9 +130,9 @@ export function driver(page, name) {
  * Abre um desktop: o app de verdade no `--smoke` de leitura com perfil e cofre próprios, aberto depois por `--hold`.
  * Devolve quando o smoke terminou (e conferiu a casca da sincronização) e o DevTools está ligado.
  */
-export async function launchDesktop({ name, vault, profile, log: logFile, hold = 600, env = {} }) {
+export async function launchDesktop({ name, vault, profile, log: logFile, hold = 600, env = {}, args: extra = [] }) {
   const port = await freePort()
-  const args = [".", "--smoke", `--vault=${vault}`, `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, `--hold=${hold}`, ...(ciNoSandbox ? ["--no-sandbox"] : [])]
+  const args = [".", "--smoke", `--vault=${vault}`, `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, `--hold=${hold}`, ...extra, ...(ciNoSandbox ? ["--no-sandbox"] : [])]
   const child = spawn(electron, args, { cwd: desktopDir, env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"] })
   let log = ""
   const collect = data => { log += data }

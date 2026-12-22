@@ -3255,7 +3255,7 @@ Num cofre de teste ou numa cópia, abrindo um capítulo em **Tome**:
 
 Mapas (Wiki › Mapas):
 
-- [ ] Com muitos mapas, a lista rola até o último; nada fica cortado embaixo.
+- [ ] Com muitos mapas, a lista rola até o último; nada fica cortado embaixo. (No 1.13.0 não rolava: o leiaute de tela inteira ainda valia para /wiki/mapa; corrigido em 21/12.)
 - [ ] Os cartões têm a mesma altura: um mapa alto (caverna, torre) é recortado na capa, como os cartões de artigo.
 
 Nota da Wiki dentro do VTT (mestre com o cofre aberto):
@@ -3271,19 +3271,21 @@ Nota da Wiki dentro do VTT (mestre com o cofre aberto):
 
 ## Tailscale Funnel embutido (ADR 0042, adendo da noite de 16/12)
 
+Conferido pelo dono em aparelhos de verdade, menos o Android (relato de 21/12/2026).
+
 Num PC **sem** o Tailscale instalado (ou com ele, tanto faz: o app não usa o do sistema):
 
-- [ ] Em “Saída do link público”, **Tailscale Funnel** aparece habilitado, sem “(não instalado)”.
-- [ ] **Gerar link público** pelo Tailscale na primeira vez: o painel mostra “entre numa conta Tailscale”, o endereço
+- [x] Em “Saída do link público”, **Tailscale Funnel** aparece habilitado, sem “(não instalado)”.
+- [x] **Gerar link público** pelo Tailscale na primeira vez: o painel mostra “entre numa conta Tailscale”, o endereço
   num campo, **Copiar** e **Entrar no Tailscale**, que abre o navegador. Entrar (Google, Microsoft ou GitHub) e voltar:
   sem clicar em nada, o painel passa para **Ligar o Funnel** (se a rede ainda não tiver o Funnel) e, depois de ligar,
   o link `https://runas-codex.<rede>.ts.net/?k=…` e o QR aparecem sozinhos. Abre no celular em dados móveis.
-- [ ] Desligar e ligar a sala e gerar de novo: não pede login nem Funnel, e o endereço é o mesmo (só a chave muda).
-- [ ] Com o link da Cloudflare sendo gerado (ou aberto), trocar a saída para **Tailscale Funnel** pergunta se gera
+- [x] Desligar e ligar a sala e gerar de novo: não pede login nem Funnel, e o endereço é o mesmo (só a chave muda).
+- [x] Com o link da Cloudflare sendo gerado (ou aberto), trocar a saída para **Tailscale Funnel** pergunta se gera
   já pelo Funnel; confirmando, a espera da Cloudflare some e o link sai pelo Funnel, sem mensagem de erro.
-- [ ] Fechar o app com o link do Funnel aberto: o link deixa de abrir e não fica nenhum `runas-funnel` rodando.
-- [ ] No painel do Tailscale (login.tailscale.com/admin/machines), o computador aparece como `runas-codex`.
-- [ ] Windows: o mesmo fluxo, sem pedido de administrador.
+- [x] Fechar o app com o link do Funnel aberto: o link deixa de abrir e não fica nenhum `runas-funnel` rodando.
+- [x] No painel do Tailscale (login.tailscale.com/admin/machines), o computador aparece como `runas-codex`.
+- [x] Windows: o mesmo fluxo, sem pedido de administrador.
 
 ## Versão 1.13.0
 
@@ -3292,14 +3294,118 @@ Num PC **sem** o Tailscale instalado (ou com ele, tanto faz: o app não usa o do
 - [ ] Conferir as seções “Runas-Tome 0.9”, “Runas-Tome 0.10”, “Mapas da Wiki e nota da Wiki no VTT” e “Tailscale
   Funnel embutido” acima, no PC e no celular.
 
+## Sincronização com a janela fechada no PC (vai na 1.14.0)
+
+Precisa do PC (Linux e Windows) e do celular pareados, com o mesmo cofre.
+
+- [ ] Em **Configurações › Sincronização**, o cartão **Em segundo plano** mostra **Continuar na bandeja ao fechar a
+  janela** e **Abrir com o sistema, já na bandeja**. Ligar ou desligar a bandeja ali muda também a de **Agenda e
+  tarefas**, e vice-versa.
+- [ ] Num PC sem par e com a bandeja desligada, parear o celular: a bandeja liga sozinha, com um aviso. Desligar e
+  parear outro aparelho não liga de novo.
+- [ ] Com a bandeja ligada, fechar a janela: o ícone fica na bandeja. Passar algum tempo (mais de 10 min) e editar uma
+  nota no celular: ela chega ao PC sem abrir a janela. Editar uma nota no PC por fora (outro editor) e conferir que
+  chega ao celular.
+- [ ] O menu do ícone mostra o estado (“Sincronizado · há N min · <celular>”; com o celular desligado, “Nenhum aparelho
+  por perto”) e **Sincronizar agora** faz uma rodada. No Windows, a mesma frase aparece ao passar o mouse no ícone.
+- [ ] Com a janela escondida, abrir o Runas-Codex de novo pelo menu de aplicativos (Linux) ou pelo atalho (Windows): a
+  janela volta.
+- [ ] **Abrir com o sistema**: ligar, sair do app e entrar de novo na sessão (ou reiniciar). O app abre só na bandeja,
+  sem janela, e sincroniza. Conferir no AppImage, no .deb e no Windows. No Linux, o arquivo é
+  `~/.config/autostart/runas-codex.desktop`; no Windows, o app aparece em Configurações › Aplicativos › Inicialização.
+- [ ] Desligar a bandeja com **Abrir com o sistema** ligado: as duas desligam, e o arquivo de autostart some.
+- [ ] No GNOME sem a extensão AppIndicator (Fedora, por exemplo): com a bandeja ligada, fechar a janela e abrir o app
+  pelo menu de aplicativos traz a janela de volta.
+
+## Livros no Runas-Tome (ADR 0041, fase 5, opção A)
+
+No PC (Linux e Windows) e no celular, com um livro que já existia antes desta versão:
+
+- [ ] Abrir o livro em **Livros**: o primeiro capítulo abre no Tome, com a trilha Livros › livro › capítulo na barra
+  do livro. O sumário em árvore fica no painel de capítulos, à esquerda. "Capítulo X de Y" aparece embaixo.
+- [ ] Trocar de capítulo pelo sumário depois de escrever: o texto fica salvo, e a contagem de palavras do sumário muda.
+  Fechar o app e abrir de novo: o texto continua lá.
+- [ ] O `.md` do capítulo continua abrindo no Obsidian como antes. A pasta `.runas/tome` só ganha um arquivo depois de
+  salvar o capítulo no Tome.
+- [ ] Um capítulo guardado fora de `Livros/` (em Notas, por exemplo) também abre no Tome, sem "Esta nota não é um
+  capítulo".
+- [ ] **Novo capítulo** no fim do sumário cria o capítulo, liga no livro e abre ele no Tome.
+- [ ] **Diagramar** abre a prévia paginada com o Estilo do livro e a Capa. Exportar PDF, EPUB e DOCX funciona.
+  **Escrever** volta ao mesmo capítulo.
+- [ ] O menu **⋯** do livro (ou **Ações**, na janela estreita) tem Metadados, Exportar pacote, Revisar e Excluir livro.
+- [ ] No celular: o painel de capítulos abre pelo botão da faixa, por cima da página, e escolher um capítulo troca o
+  texto.
+
+## Aba Wiki do Tome e capítulo que salva sozinho (ADR 0041, fase 5)
+
+No PC e no celular, com um capítulo de livro aberto em **Livros**:
+
+- [ ] Digitar e esperar uns segundos sem clicar em Salvar: a barra mostra **Salvo**. Digitar e ir logo para outra
+  tela (Início, Notas): ao voltar, o texto está lá.
+- [ ] Digitar e fechar o app em seguida: o app pergunta antes de fechar. Escolhendo continuar, o texto fica salvo.
+- [ ] No tema escuro, as caixas do capítulo ("Leia em voz alta", "Para o mestre") aparecem claras, com o texto legível.
+- [ ] Abrir o painel da direita › **Wiki** › **Links**: aparecem as notas que citam o capítulo e os links dele. Clicar
+  numa nota abre ela, e o capítulo fica salvo.
+- [ ] **Propriedades**: mudar o status ou o resumo grava no `.md` sem perder o texto, e a propriedade `tome` não
+  aparece.
+- [ ] **Segredos**: um callout `> [!segredo]` do capítulo aparece, e **Ir para** leva à seção dele. Diagramar com
+  **Versão dos jogadores** deixa o segredo de fora.
+
+## Renomear com o livro aberto no Tome (ADR 0041, fase 5)
+
+- [ ] Com um capítulo aberto em **Livros** que tem um `[[link]]` para outra nota, renomear a outra nota (pelo menu
+  do sumário ou pela árvore de Notas): o link no capítulo aberto muda para o nome novo, sem aviso de conflito, e
+  salvar depois funciona.
+- [ ] Renomear o próprio capítulo aberto: ele continua aberto, com o nome novo na trilha, e com o que estava escrito.
+- [ ] Digitar no capítulo e renomear outra nota logo em seguida, antes de a barra mostrar **Salvo**: o texto
+  digitado fica salvo.
+
+## Conferência do livro (ADR 0041, fase 5)
+
+- [ ] Num livro com um link para uma nota que não existe e uma imagem que não está no cofre, **Ações do livro ›
+  Revisar o livro…** mostra os dois em **Conferência**, com a linha de cada um.
+- [ ] **Abrir o capítulo** fecha o diálogo e abre o capítulo no Tome; corrigir o link e abrir Revisar de novo tira o
+  item da lista.
+- [ ] Um item do sumário que aponta para uma nota apagada aparece como **Item do sumário sem nota**, com **Abrir os
+  metadados do livro**.
+- [ ] No celular (ou a 375 px), o diálogo cabe sem rolar de lado e os botões têm 44 px.
+
+## PDF de um capítulo com folhas de tamanhos diferentes (ADR 0041, fase 5)
+
+- [ ] No PC, num capítulo aberto em **Livros**, pôr **Layout › Quebras › Seção na próxima página** no meio do texto
+  e, com o cursor depois da quebra, **Layout › Página › Vale para: Esta seção › Paisagem › Aplicar**.
+- [ ] **Ações do livro › PDF do capítulo, como no Tome…**: o PDF salvo tem as páginas de antes da quebra em pé e as
+  de depois deitadas, com o mesmo texto e a mesma formatação da tela.
+- [ ] Com o tema escuro do Codex, o papel do PDF continua claro.
+- [ ] No Android: o mesmo menu abre o diálogo de impressão (as folhas saem todas no papel escolhido ali; o PDF fiel
+  no celular é da fase 7).
+
+## Versão 1.14.0
+
+- [ ] Atualizar da 1.13.0 para a 1.14.0 no desktop (Linux e Windows) e no Android, pelo aviso da barra lateral ou por
+  **Verificar atualizações**; Configurações mostra 1.14.0 depois de reiniciar.
+- [ ] Conferir as seções “Sincronização com a janela fechada no PC”, “Livros no Runas-Tome”, “Aba Wiki do Tome e
+  capítulo que salva sozinho”, “Renomear com o livro aberto no Tome”, “Conferência do livro” e “PDF de um capítulo com
+  folhas de tamanhos diferentes” acima, no PC e no celular.
+- [ ] Tome 0.12.2: com o cursor no fim de um parágrafo de um capítulo, **Layout › Quebras › Seção na próxima página**;
+  a seção nova começa no parágrafo seguinte. Salvar, trocar de capítulo e voltar: a quebra e a página da seção
+  continuam lá.
+- [ ] Pacote e backup: salvar um capítulo no Tome com alguma formatação (colunas, uma seção em paisagem), exportar o
+  livro em **Transferir** e importar como cópia noutro cofre: a cópia abre com a mesma formatação, e mudar a cópia não
+  muda o original. Fazer um backup e abrir o ZIP: `.runas/tome/` está lá.
+- [ ] Aviso de sincronização: com um aparelho pareado e desligado, esperar uma rodada automática (10 min): nenhum aviso
+  vermelho. **Sincronizar agora** mostra o motivo; o **X** dispensa o aviso, e com a barra recolhida o aviso fica só
+  com o ícone, alinhado aos botões da navegação.
+- [ ] Mapas da Wiki: com mais mapas do que cabem na tela, a lista rola até o último, no PC e no celular.
+
 ## Atualizar o Tome sozinho (ADR 0041, 22/12)
 
 Para ligar (depois da versão 1.14.0):
 
-- [ ] Criar o token em github.com → Settings → Developer settings → Personal access tokens → **Fine-grained
+- [x] Criar o token em github.com → Settings → Developer settings → Personal access tokens → **Fine-grained
   tokens**: dono Player07x, só o repositório **Runas-Codex**, permissões **Contents: Read and write** e **Pull
   requests: Read and write**. Guardar como o secret `TOME_PR_TOKEN` em Runas-Codex → Settings → Secrets and variables
-  → Actions.
+  → Actions. Feito em 22/12: o secret aparece no repositório (as permissões não foram conferidas).
 - [ ] Em Actions → **Atualizar o Tome** → **Run workflow**: com a main já no Tome mais novo, o resumo diz que está em
   dia e nenhum PR abre.
 - [ ] Na próxima Release do Tome, em até uma hora aparece o PR `tome-auto/<versão>`, com o CI rodando e as notas da

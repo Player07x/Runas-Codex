@@ -520,7 +520,9 @@ public final class VaultStore implements VaultFs {
                     for (String part : e.path.split("/")) if (part.startsWith(".")) hidden = true;
                     boolean obsidianConfig = e.path.startsWith(".obsidian/") && e.path.endsWith(".json") && !e.path.contains("workspace");
                     boolean text = BACKUP_TEXT.matcher(e.path).find();
-                    if ((!hidden && (text || attachments)) || obsidianConfig) {
+                    // A formatação dos capítulos do Tome (ADR 0041) entra no backup junto com as notas.
+                    boolean tome = VaultTransfer.acceptsTome(e.path) && !e.path.contains(".sync-conflict-");
+                    if ((!hidden && (text || attachments)) || obsidianConfig || tome) {
                         out.setLevel(text || e.path.endsWith(".json") ? Deflater.DEFAULT_COMPRESSION : Deflater.NO_COMPRESSION);
                         out.putNextEntry(new ZipEntry(e.path));
                         try (InputStream in = new FileInputStream(join(Arrays.asList(e.path.split("/"))))) {
