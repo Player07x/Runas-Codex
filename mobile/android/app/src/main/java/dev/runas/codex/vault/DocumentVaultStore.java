@@ -412,7 +412,9 @@ final class DocumentVaultStore implements VaultFs {
                     boolean hidden = Arrays.stream(e.path.split("/")).anyMatch(p -> p.startsWith("."));
                     boolean config = e.path.startsWith(".obsidian/") && e.path.endsWith(".json") && !e.path.contains("workspace");
                     boolean text = e.path.toLowerCase(Locale.ROOT).matches(".*\\.(md|canvas|base)$");
-                    if ((!hidden && (text || attachments)) || config) {
+                    // A formatação dos capítulos do Tome (ADR 0041) entra no backup junto com as notas.
+                    boolean tome = VaultTransfer.acceptsTome(e.path) && !e.path.contains(".sync-conflict-");
+                    if ((!hidden && (text || attachments)) || config || tome) {
                         out.setLevel(text || e.path.endsWith(".json") ? Deflater.DEFAULT_COMPRESSION : Deflater.NO_COMPRESSION);
                         out.putNextEntry(new ZipEntry(e.path));
                         try (InputStream in = tree.read(find(e.path, false))) {

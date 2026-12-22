@@ -6,7 +6,7 @@ import type { PeerStatus, SyncStatus } from "./service"
  */
 export type SyncTone = "ok" | "run" | "off" | "warn" | "err"
 /** `icon: "mesa"`: a linha mostra o dado da mesa em vez do ícone do tom (maquete, “Mesa aberta”). */
-export interface SyncSummary { tone: SyncTone; title: string; detail: string; attention: boolean; icon?: "mesa" }
+export interface SyncSummary { tone: SyncTone; title: string; detail: string; attention: boolean; icon?: "mesa"; dismissKey?: string }
 
 /** Mesa do VTT aberta neste aparelho, ou com a sala ligada (U129): `folder` é `.runas/mesas/<pasta>/`. */
 export interface OpenWorld { title: string; folder: string }
@@ -42,13 +42,21 @@ export function worldWaiting(status: SyncStatus | null, world: OpenWorld | null)
   return !!status && !!world && status.peers.some(peer => peer.last?.postponed.some(path => path.startsWith(world.folder)))
 }
 
-export function syncSummary(status: SyncStatus | null, now: number, world: OpenWorld | null = null): SyncSummary | null {
+/** A chave de um erro dispensado: o par e a mensagem. Outro erro, ou o mesmo par voltando a errar depois de dar certo, avisa de novo. */
+export const syncErrorKey = (peer: Pick<PeerStatus, "device" | "error">): string => `${peer.device}|${peer.error ?? ""}`
+
+/**
+ * `dismissed`: chaves de erros que a pessoa dispensou na barra lateral (21/12). O par com erro dispensado conta como
+ * fora da rede, e a linha diz o estado calmo de verdade (“Nenhum aparelho por perto”, “Sincronizado”…). A pausa por
+ * exclusão em massa não se dispensa: ela espera uma decisão.
+ */
+export function syncSummary(status: SyncStatus | null, now: number, world: OpenWorld | null = null, dismissed: ReadonlySet<string> = new Set()): SyncSummary | null {
   if (!status || !status.peers.length) return null
-  const peers = status.peers
+  const peers = status.peers.map(peer => peer.error && !peer.syncing && dismissed.has(syncErrorKey(peer)) ? { ...peer, error: null, online: false } : peer)
   const paused = peers.find(peer => peer.paused)
   if (paused) return { tone: "warn", title: "Pausado", detail: `${paused.name} mandaria ${paused.paused!.length === 1 ? "1 arquivo" : `${paused.paused!.length} arquivos`} para a lixeira`, attention: true }
   const failing = peers.find(peer => peer.error && !peer.syncing)
-  if (failing) return { tone: "err", title: `Não sincronizou com ${failing.name}`, detail: failing.error!, attention: true }
+  if (failing) return { tone: "err", title: `Não sincronizou com ${failing.name}`, detail: failing.error!, attention: true, dismissKey: syncErrorKey(failing) }
   const syncing = peers.filter(peer => peer.syncing)
   if (syncing.length) return { tone: "run", title: "Sincronizando", detail: `com ${names(syncing)}`, attention: false }
   const waiting = peers.find(peer => peer.lastSync === null)
