@@ -149,7 +149,7 @@ describe("endereços extras de um par", () => {
     const shell = network.shell({ device: DESKTOP, name: "Desktop", platform: "windows" }, "100.101.102.103", desktop.vault)
     for (const [scope, name] of [["device", "aparelhos"], ["vault", "pasta"], ["vault", "indice"]] as const) await shell.saveState(scope, name, desktop.shell.stored(scope, name)!)
     opened.push(await SyncService.open(shell, { app: "1.10.0", includeWorlds: true, auto: false, vpn: true, timers: fast }))
-    await notebook.service.syncNow()
+    await notebook.service.syncNow({ manual: true })
     expect(peerOf(notebook, DESKTOP)?.error).toMatch(/não respondeu/)
     network.setName("desktop.tail1234.ts.net", ["100.101.102.103"])
     await notebook.service.addAddress(DESKTOP, "desktop.tail1234.ts.net")
@@ -160,7 +160,7 @@ describe("endereços extras de um par", () => {
     expect(peerOf(notebook, DESKTOP)).toMatchObject({ addresses: ["100.101.102.103:30210", "192.168.0.12:30210"], manual: ["192.168.0.12:30210", "desktop.tail1234.ts.net:30210"] })
     // Com a opção da VPN desligada, o nome que aponta para ela não é tentado.
     notebook.service.setOptions({ vpn: false })
-    await notebook.service.syncNow()
+    await notebook.service.syncNow({ manual: true })
     expect(peerOf(notebook, DESKTOP)?.error).toMatch(/não foi achado|não respondeu/)
   })
 })

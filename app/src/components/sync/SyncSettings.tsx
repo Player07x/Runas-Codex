@@ -102,7 +102,7 @@ export function SyncSettings() {
       <section className="card">
         <div className="settings-card-head row" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
           <span className="section-title row"><Laptop size={16} /> Este aparelho</span>
-          <button className="btn primary" disabled={!ready || readOnly || busy} onClick={() => run(() => service.syncNow())} title={ready ? undefined : "Pareie um aparelho e faça a primeira sincronização antes"}>
+          <button className="btn primary" disabled={!ready || readOnly || busy} onClick={() => run(() => service.syncNow({ manual: true }))} title={ready ? undefined : "Pareie um aparelho e faça a primeira sincronização antes"}>
             <RefreshCw size={16} /> Sincronizar agora
           </button>
         </div>
