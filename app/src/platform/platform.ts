@@ -170,6 +170,23 @@ export interface Platform {
   readTomeAux?(path: string): Promise<{ text: string; entry: VaultEntry } | null>
   /** Grava o auxiliar com a versão lida (`null` só cria; se mudou desde a leitura, recusa), como o `writeText`. */
   writeTomeAux?(path: string, content: string, expected: VaultEntry | null): Promise<VaultEntry>
+  /** Sincronização em segundo plano no PC (bandeja e abrir com o sistema); ausente fora do desktop. */
+  desktopBackground?: DesktopBackground
+}
+
+/** O estado da sincronização no ícone da bandeja: o da linha de estado, e se o “Sincronizar agora” vale. */
+export interface TrayStatus { title: string; detail: string; syncNow: boolean }
+
+/** “Abrir com o sistema”: `reason` diz por que não dá (app em desenvolvimento, arquivo de outra pessoa na pasta). */
+export interface AutostartStatus { supported: boolean; enabled: boolean; reason?: string }
+
+export interface DesktopBackground {
+  /** `null`: a bandeja deixa de mostrar a sincronização (sem par, sem cofre). */
+  setTrayStatus(status: TrayStatus | null): Promise<void>
+  /** “Sincronizar agora” no menu da bandeja. */
+  onTraySyncNow(listener: () => void): () => void
+  autostart(): Promise<AutostartStatus>
+  setAutostart(enabled: boolean): Promise<AutostartStatus>
 }
 
 /** Destino de uma exportação em pedaços. `abort` apaga o que já foi escrito. */

@@ -269,4 +269,18 @@ bridge.sync.listPaths = (session, paths) => invoke(IPC.syncListPaths, session, p
 bridge.sync.readTexts = (session, paths) => invoke(IPC.syncReadTexts, session, paths)
 bridge.sync.writeText = (session, path, text, expected) => invoke(IPC.syncWriteText, session, path, text, expected)
 
+// Sincronização em segundo plano no PC: o estado na bandeja, o “Sincronizar agora” dela e abrir com o sistema.
+bridge.background = {
+  setTrayStatus: (status) => invoke(IPC.trayStatus, status),
+  onTraySyncNow: (listener) => {
+    const handler = () => listener()
+    ipcRenderer.on(IPC.traySyncNow, handler)
+    return () => {
+      ipcRenderer.removeListener(IPC.traySyncNow, handler)
+    }
+  },
+  autostart: () => invoke(IPC.autostartStatus),
+  setAutostart: (enabled) => invoke(IPC.autostartSet, enabled),
+}
+
 contextBridge.exposeInMainWorld("runasCodex", bridge)
