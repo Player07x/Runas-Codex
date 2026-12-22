@@ -183,7 +183,7 @@ export function BookEditor({ book }: { book: IndexedNote }) {
         </div>
       </div>}
     </>}
-    {reviewing && <BookReviewDialog book={book} items={structure.items} locked={locked} onClose={() => setReviewing(false)} />}
+    {reviewing && <BookReviewDialog book={book} items={structure.items} locked={locked} onClose={() => setReviewing(false)} onOpenChapter={(path) => { setReviewing(false); setView("escrever"); open(path) }} onOpenBook={() => navigate(vaultRoute(book.path))} />}
     {deleting && <ConfirmDialog title="Excluir livro" confirmLabel="Mandar para a lixeira" danger onClose={() => setDeleting(false)} onConfirm={async () => {
       await flushOpenNotes()
       // Capítulos antes; a nota do livro por último (sem ela a tela do livro fecha).

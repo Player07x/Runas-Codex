@@ -8,3 +8,12 @@
 .book-review-diff .depois { border-left: 3px solid var(--green); }
 @media (max-width: 600px) { .book-review-diff { grid-template-columns: 1fr; } }
 @media (pointer: coarse) { .book-review .check { min-height: 44px; } }
+/* Conferência do livro (ADR 0041, fase 5): o que está quebrado, por capítulo, com o botão que abre o capítulo. */
+.book-check { display: grid; gap: 8px; }
+.book-check h3, .book-review-title { margin: 4px 0 0; font-size: 15px; }
+.book-check p { margin: 0; }
+.book-check-chapter { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); }
+.book-check-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.book-check-chapter ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
+.book-check-chapter code { font-size: .9em; overflow-wrap: anywhere; }
+@media (pointer: coarse) { .book-check-head .btn { min-height: 44px; } }
