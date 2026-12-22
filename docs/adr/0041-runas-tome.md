@@ -105,7 +105,7 @@ app sem mudar o texto.
 ## Fase 5: Livros vira a tela do Tome (2026-12-21)
 
 - O dono escolheu a **opção A** em 21/12/2026: Livros passa a ser a tela do Tome. O Codex instala o Tome **0.12.0**,
-  que tem o visual novo.
+  que tem o visual novo (depois, a **0.12.1**, com a correção da sugestão de ortografia em palavra com hífen).
 - Cada capítulo de um livro abre no Tome, com:
   - a trilha Livros › livro › capítulo na barra do livro do Tome (`barraDoLivro`);
   - o sumário em árvore (`BookBinder`), Novo capítulo e Fora do livro no painel de capítulos do Tome (`capitulos`);
