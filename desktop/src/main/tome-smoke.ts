@@ -107,7 +107,7 @@ export async function checkTomePdf(window: BrowserWindow): Promise<Record<string
       return true
     })()`)
     // Um clique de verdade no meio do primeiro parágrafo depois do título põe o cursor lá.
-    const at = await run<{ x: number; y: number; text: string } | { miss: string } | null>(`(async () => {${helpers}
+    const at = await run<{ x: number; y: number; text: string; middle: number } | { miss: string } | null>(`(async () => {${helpers}
       // A janela do smoke é estreita: o painel de capítulos fica por cima da página. Fecha antes de clicar.
       const panel = () => [...document.querySelectorAll(".book-tree-name")].some(n => n.getBoundingClientRect().width > 0)
       for (let i = 0; i < 3 && panel(); i++) {
@@ -128,11 +128,29 @@ export async function checkTomePdf(window: BrowserWindow): Promise<Record<string
       if (!r) return null
       const point = { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }
       const hit = document.elementFromPoint(point.x, point.y)
-      return editor().contains(hit) ? { ...point, text: block.textContent.slice(0, 30) } : { miss: [point.x, point.y, innerWidth, innerHeight, Math.round(r.width), hit?.tagName + "." + hit?.className, block.textContent.slice(0, 30)].join(" | ") }
+      // O meio do parágrafo para a quebra: o começo da segunda frase, ou a metade do texto.
+      const sentence = block.textContent.indexOf(". ")
+      const middle = sentence > 0 && sentence + 2 < block.textContent.length ? sentence + 2 : Math.floor(block.textContent.length / 2)
+      return editor().contains(hit) ? { ...point, text: block.textContent.slice(0, 30), middle } : { miss: [point.x, point.y, innerWidth, innerHeight, Math.round(r.width), hit?.tagName + "." + hit?.className, block.textContent.slice(0, 30)].join(" | ") }
     })()`)
     if (!at || "miss" in at) throw new Error("Sem parágrafo visível no editor para pôr a quebra de seção: " + (at && "miss" in at ? at.miss : "nenhum"))
-    // O texto do parágrafo onde o cursor está (o Tome põe a seleção do navegador no lugar do cursor).
-    const caret = () => run<string>(`(() => { const n = getSelection()?.anchorNode; const p = (n instanceof Element ? n : n?.parentElement)?.closest("p, h1, h2, h3, li"); return p ? p.textContent.slice(0, 30) + "@" + getSelection().anchorOffset : "" })()`)
+    // O texto do parágrafo onde o cursor está e a posição dele no parágrafo (o Tome põe a seleção do navegador no lugar
+    // do cursor).
+    const caret = () => run<string>(`(() => {
+      const s = getSelection(), n = s?.anchorNode
+      const p = (n instanceof Element ? n : n?.parentElement)?.closest("p, h1, h2, h3, li")
+      if (!p) return ""
+      const r = document.createRange()
+      r.setStart(p, 0)
+      r.setEnd(n, s.anchorOffset)
+      return p.textContent.slice(0, 30) + "@" + r.toString().length
+    })()`)
+    const offsetOf = (where: string) => Number(where.slice(where.lastIndexOf("@") + 1))
+    const key = async (keyCode: string) => {
+      window.webContents.sendInputEvent({ type: "keyDown", keyCode })
+      window.webContents.sendInputEvent({ type: "keyUp", keyCode })
+      await pause(40)
+    }
     // Com o CI lento, o primeiro clique pode chegar antes de o Tome ter composto as folhas: confere e clica de novo.
     let where = ""
     for (let i = 0; i < 4 && !where.startsWith(at.text); i++) {
@@ -143,6 +161,16 @@ export async function checkTomePdf(window: BrowserWindow): Promise<Record<string
       where = await caret()
     }
     const trail: Record<string, string> = { click: where }
+    // O clique acha o parágrafo, mas no CI cai no fim dele, e a quebra no fim abriria a seção num parágrafo vazio (que
+    // o Markdown não guarda). As setas levam o cursor ao começo da segunda frase, no meio do parágrafo.
+    if (where.startsWith(at.text)) {
+      const goal = at.middle
+      for (let i = 0, now = offsetOf(where); i < 3 && now !== goal; i++, now = offsetOf(where = await caret())) {
+        for (let k = 0; k < Math.abs(now - goal); k++) await key(now > goal ? "Left" : "Right")
+        await pause(200)
+      }
+      trail.arrows = where
+    }
     await command("Seção na próxima página")
     trail.break = await caret()
     await command("Configurar página")
