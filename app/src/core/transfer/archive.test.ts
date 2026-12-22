@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { strToU8, unzipSync, zipSync } from "fflate"
-import { createTransferArchive, managedWorldPath, PACKAGE_MANIFEST, readTransferArchive, transferPath, TRANSFER_LIMITS } from "./archive"
+import { createTransferArchive, isTomeTransferPath, managedWorldPath, PACKAGE_MANIFEST, readTransferArchive, transferPath, TRANSFER_LIMITS } from "./archive"
 
 const text = (path: string, body = "# Olá\r\n") => ({ path, bytes: strToU8(body) })
 describe("pacotes e ZIP Markdown", () => {
@@ -54,6 +54,19 @@ describe("pacotes e ZIP Markdown", () => {
     expect(managedWorldPath(".runas/senhas.json")).toBeNull()
     const files = [text(".runas/mesas/porto-123/mesa.json", "{}")]
     expect((await readTransferArchive(await createTransferArchive("Mesa", files))).files).toEqual(files)
+  })
+  it("leva a formatação dos capítulos do Tome (.runas/tome) e deixa as cópias de conflito e o resto de .runas", async () => {
+    expect(isTomeTransferPath(".runas/tome/abcDEF123456.json")).toBe(true)
+    expect(isTomeTransferPath(".runas/tome/abc.sync-conflict-20261221-101010-ABCDEFG.json")).toBe(false)
+    expect(isTomeTransferPath(".runas/tome/sub/abc.json")).toBe(false)
+    expect(isTomeTransferPath(".runas/tome/../senhas.json")).toBe(false)
+    expect(transferPath(".runas/tome/abc.json")).toBe(".runas/tome/abc.json")
+    const files = [text("Livros/Valdris/Capítulo 1.md", "---\ntome: abc\n---\n# Início\n"), text(".runas/tome/abc.json", "{}")]
+    expect((await readTransferArchive(await createTransferArchive("Livro", files))).files).toEqual(files)
+    // Um ZIP comum (sem manifesto) também traz o auxiliar; o resto de .runas fica de fora.
+    const solto = await readTransferArchive(zipSync({ "Livros/a.md": strToU8("# A"), ".runas/tome/abc.json": strToU8("{}"), ".runas/config.json": strToU8("{}") }))
+    expect(solto.files.map(f => f.path).sort()).toEqual([".runas/tome/abc.json", "Livros/a.md"])
+    expect(solto.ignored).toEqual([".runas/config.json"])
   })
   it("limita a expansão antes de reservar memória para arquivos enormes", async () => {
     const zip = zipSync({ "a.md": new Uint8Array(1024) })

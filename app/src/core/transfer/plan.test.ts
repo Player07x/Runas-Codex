@@ -54,6 +54,28 @@ describe("planejamento das transferências", () => {
     expect(JSON.parse(decodeTransferText(plan.writes.at(-1)!.bytes)).id).toBe("novo1234")
     expect(decodeTransferText(plan.writes.find(write => write.path.endsWith("Mesa.md"))!.bytes)).toContain("mesa: novo1234")
   })
+  it("leva a formatação do capítulo do Tome junto com a nota, sem levar a de outro capítulo", () => {
+    const texts = { "Livros/Valdris/Capítulo 1.md": "---\ntome: abc123\n---\n# Início\n", "Livros/Valdris/Capítulo 2.md": "---\ntome: \"def456\"\n---\n# Fim\n", "Notas/solta.md": "---\ntome: ../x\n---\n" }
+    const entries = [...Object.keys(texts).map(path => entry(path)), entry(".runas/tome/abc123.json"), entry(".runas/tome/def456.json")]
+    const index = new VaultIndex(entries, texts)
+    expect(selectTransferPaths(index, entries, ["Livros/Valdris/Capítulo 1.md"], false, false)).toEqual([".runas/tome/abc123.json", "Livros/Valdris/Capítulo 1.md"])
+    expect(selectTransferPaths(index, entries, ["Livros/Valdris"], false, false)).toHaveLength(4)
+    // Sem o auxiliar no cofre (capítulo ainda não salvo no Tome) ou com um id inválido, vai só a nota.
+    expect(selectTransferPaths(index, entries.filter(e => e.path !== ".runas/tome/def456.json"), ["Livros/Valdris/Capítulo 2.md"], false, false)).toEqual(["Livros/Valdris/Capítulo 2.md"])
+    expect(selectTransferPaths(index, entries, ["Notas/solta.md"], false, false)).toEqual(["Notas/solta.md"])
+  })
+  it("ao duplicar um livro, cada capítulo ganha um auxiliar do Tome novo e a propriedade tome aponta para ele", () => {
+    const input = archive(file("Livros/Valdris/Capítulo 1.md", "---\r\ntome: \"abc123\"\r\nstatus: rascunho\r\n---\r\n# Início abc123\r\n"), file(".runas/tome/abc123.json", "{\"formato\":1}"))
+    let n = 0
+    const plan = buildImportPlan(input, [entry("Livros/Valdris/Capítulo 1.md"), entry(".runas/tome/abc123.json")], "duplicate", () => "novo" + ++n)
+    expect(plan.writes.map(w => w.path).sort()).toEqual([".runas/tome/novo1.json", "Livros/Valdris (importado)/Capítulo 1.md"])
+    const md = decodeTransferText(plan.writes.find(w => w.path.endsWith(".md"))!.bytes)
+    expect(md).toContain("tome: \"novo1\"\r\n")
+    // Só a propriedade muda: o texto do capítulo fica como estava.
+    expect(md).toContain("# Início abc123")
+    // Mesclar não sobrescreve o auxiliar que já existe.
+    expect(buildImportPlan(input, [entry(".runas/tome/abc123.json")], "merge").skipped).toEqual([".runas/tome/abc123.json"])
+  })
   it("não mescla pedaços de uma mesa já existente nem aceita mesa sem manifesto", () => {
     const input = archive(file(".runas/mesas/porto-velho/mesa.json", JSON.stringify({ formatVersion: 1, id: "velho", title: "Porto" })), file(".runas/mesas/porto-velho/cenas/nova.json", "[]"))
     expect(buildImportPlan(input, [entry(input.files[0]!.path)], "merge").writes).toEqual([])
