@@ -11,6 +11,7 @@ import { Switch, useToast } from "../ui"
 import { AddDeviceDialog } from "./AddDeviceDialog"
 import { FirstSyncDialog } from "./FirstSyncDialog"
 import { PeerAddresses } from "./SyncAddresses"
+import { SyncBackground } from "./SyncBackground"
 import { SyncPauseNotice } from "./SyncPause"
 import { useSync } from "./SyncProvider"
 import "./sync.css"
@@ -185,7 +186,7 @@ export function SyncSettings() {
         <div className="setting-row">
           <div>
             <span className="small" style={{ fontWeight: 650 }}>Sincronizar sozinho</span>
-            <span className="tiny faint">Com o app aberto, troca as mudanças logo que acontecem e confere a cada 10 minutos. Desligado, só com “Sincronizar agora”.</span>
+            <span className="tiny faint">Com o app aberto (ou na bandeja, no computador), troca as mudanças logo que acontecem e confere a cada 10 minutos. Desligado, só com “Sincronizar agora”.</span>
           </div>
           <Switch on={sync.prefs.auto} label="Sincronizar sozinho" onChange={(value) => sync.setPref("auto", value)} />
         </div>
@@ -210,6 +211,8 @@ export function SyncSettings() {
           </div>
         </div>
       </section>
+
+      <SyncBackground />
 
       {status.problems.length > 0 && (
         <section className="card">

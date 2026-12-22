@@ -24,7 +24,7 @@ Logo depois de parear, nada é trocado ainda. **Ver a prévia** mostra o que vai
 
 ### Depois da primeira vez
 
-Com **Sincronizar sozinho** ligado (o padrão), o app sincroniza sempre que algo muda e de tempos em tempos, enquanto estiver aberto. No computador, isso continua com a janela escondida na bandeja. Desligado, a troca acontece só em **Sincronizar agora**. No celular, durante a troca aparece a notificação **Sincronizando o cofre**; trocar de app no meio não interrompe, mas com o app fechado não há sincronização.
+Com **Sincronizar sozinho** ligado (o padrão), o app sincroniza sempre que algo muda e de tempos em tempos, enquanto estiver aberto. No computador, isso continua com a janela fechada, se o app ficar na bandeja (veja **Com a janela fechada**, abaixo). Desligado, a troca acontece só em **Sincronizar agora**. No celular, durante a troca aparece a notificação **Sincronizando o cofre**; trocar de app no meio não interrompe, mas com o app fechado não há sincronização.
 
 A linha no fim da barra lateral (no celular, no topo de **Mais**) diz como está:
 
@@ -39,6 +39,17 @@ A linha no fim da barra lateral (no celular, no topo de **Mais**) diz como está
 Notas, anexos e as mesas do VTT. Para deixar as mesas de fora num aparelho, desligue **Incluir as mesas do VTT** nele.
 
 Não viajam as pastas ocultas (`.obsidian`, `.git`, `.trash`), as configurações deste aparelho, os backups e as preferências (tema, atalhos, abas abertas). Um arquivo cujo nome não vale no outro sistema, como um caractere proibido no Windows ou duas notas que só diferem por maiúsculas, fica só no aparelho onde está, e a lista aparece em **Configurações › Sincronização** (“arquivos ficam só neste aparelho”).
+
+### Com a janela fechada (computador)
+
+Os dois aparelhos precisam estar com o app aberto ao mesmo tempo para trocar arquivos. No computador, o app pode ficar aberto sem janela, no ícone da bandeja (perto do relógio), sincronizando sozinho e respondendo ao celular:
+
+- **Continuar na bandeja ao fechar a janela**, em **Configurações › Sincronização › Em segundo plano** (é a mesma opção de **Configurações › Agenda e tarefas**, que também mantém os lembretes). Ela liga sozinha uma vez, quando você pareia o primeiro aparelho neste computador; depois vale o que você escolher. Com ela ligada, fechar a janela só a esconde.
+- **Abrir com o sistema, já na bandeja**: ao entrar no computador, o app abre escondido na bandeja. Só dá para ligar com a bandeja ligada, e desligar a bandeja desliga esta também. No Linux, o app cria o arquivo `runas-codex.desktop` em `~/.config/autostart` e só mexe nesse arquivo se foi ele que o criou; no Windows, ele entra na lista de apps que abrem no login (**Configurações do Windows › Aplicativos › Inicialização**).
+
+O menu do ícone da bandeja mostra como está a sincronização (como a linha de estado: **Sincronizado há 5 min**, **Nenhum aparelho por perto**…) e tem **Sincronizar agora**, **Abrir Runas-Codex** e **Sair do Runas-Codex**, que encerra de verdade.
+
+Abrir o Runas-Codex de novo pelo menu de aplicativos ou pelo atalho também traz a janela de volta. No GNOME (Ubuntu e Fedora), o ícone da bandeja só aparece com a extensão **AppIndicator** (no Ubuntu ela já vem ligada); sem ela o app continua sincronizando, e é por esse caminho que a janela volta.
 
 ### Quando os dois lados mudaram a mesma nota
 
