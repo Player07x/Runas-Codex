@@ -9,6 +9,14 @@
 .tome-print .tome-inteiro-cabecalho { display: none; }
 .tome-print .tome-pagina { margin: 0 0 16px; box-shadow: none; }
 
+/* No Android, enquanto o diálogo de impressão do sistema está aberto (TomeChapterPdf). */
+.tome-print-waiting {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 1000;
+  display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px);
+  padding: 10px 12px 10px 16px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--panel); color: var(--text); box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+}
+
 @media print {
   /* A superfície fica direto no <body>: o resto do app sai do fluxo, e as folhas ficam no fluxo normal, que é onde o
      Chromium respeita as páginas nomeadas (@page com o tamanho de cada folha). */

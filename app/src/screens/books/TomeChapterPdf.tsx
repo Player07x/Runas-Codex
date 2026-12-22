@@ -22,6 +22,9 @@ export function TomeChapterPdf({ path, name, fileName, onDone }: { path: string;
   const surface = useRef<HTMLDivElement>(null)
   const [chapter, setChapter] = useState<{ capitulo: CapituloInteiro; images?: TomeImages } | null>(null)
   const [busy, setBusy] = useState(true)
+  // No Android, o diálogo de impressão abre e a chamada volta na hora, mas o sistema só desenha as páginas depois, com
+  // o diálogo aberto: as folhas ficam montadas até a pessoa dizer que terminou.
+  const [waiting, setWaiting] = useState(false)
   const doneRef = useRef(onDone)
   doneRef.current = onDone
   // Uma função nova a cada desenho faria o Tome compor e pintar as folhas de novo, sem as marcas de tamanho.
@@ -76,7 +79,9 @@ export function TomeChapterPdf({ path, name, fileName, onDone }: { path: string;
           doneRef.current(saved ? `PDF salvo: ${saved}` : "Exportação cancelada.", Boolean(saved))
         } else if (platform.printDocument) {
           await platform.printDocument(fileName)
-          doneRef.current("Escolha Salvar como PDF no diálogo de impressão.", true)
+          if (cancelled) return
+          if (platform.kind === "capacitor") setWaiting(true)
+          else doneRef.current("Escolha Salvar como PDF no diálogo de impressão.", true)
         } else throw new Error("A impressão não está disponível nesta plataforma.")
       } catch (error) {
         if (!cancelled) doneRef.current(error instanceof Error ? error.message : String(error), false)
@@ -87,7 +92,14 @@ export function TomeChapterPdf({ path, name, fileName, onDone }: { path: string;
 
   // Direto no <body>, fora do app: o Chromium só põe cada folha na página nomeada do seu tamanho quando ela está no
   // fluxo normal da página, e na impressão o resto do app sai com display: none (tome-print.css).
-  return createPortal(<div ref={surface} className="tome-print" aria-hidden="true" aria-busy={busy}>
-    {chapter && <CapitulosPintados capitulos={[chapter.capitulo]} aoClicar={() => {}} resolverImagem={resolverImagem} />}
-  </div>, document.body)
+  // O aviso de espera fica dentro do app, não no <body>: na impressão, ele some junto com o resto do app.
+  return <>
+    {createPortal(<div ref={surface} className="tome-print" aria-hidden="true" aria-busy={busy}>
+      {chapter && <CapitulosPintados capitulos={[chapter.capitulo]} aoClicar={() => {}} resolverImagem={resolverImagem} />}
+    </div>, document.body)}
+    {waiting && <div className="tome-print-waiting" role="status">
+      <span>No diálogo de impressão, escolha Salvar como PDF. Quando terminar, volte aqui.</span>
+      <button type="button" className="btn sm primary" onClick={() => doneRef.current("", true)}>Concluir</button>
+    </div>}
+  </>
 }

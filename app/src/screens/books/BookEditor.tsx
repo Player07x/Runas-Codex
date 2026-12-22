@@ -197,7 +197,8 @@ export function BookEditor({ book }: { book: IndexedNote }) {
     </>}
     {printing && <TomeChapterPdf path={printing} name={index.note(printing)?.name ?? ""} fileName={chapterPdfName(book.name, index.note(printing)?.name ?? "")} onDone={(message, ok) => {
       setPrinting(null)
-      if (ok) toast(message); else toast.error(message)
+      if (!ok) toast.error(message)
+      else if (message) toast(message)
     }} />}
     {reviewing && <BookReviewDialog book={book} items={structure.items} locked={locked} onClose={() => setReviewing(false)} onOpenChapter={(path) => { setReviewing(false); setView("escrever"); open(path) }} onOpenBook={() => navigate(vaultRoute(book.path))} />}
     {deleting && <ConfirmDialog title="Excluir livro" confirmLabel="Mandar para a lixeira" danger onClose={() => setDeleting(false)} onConfirm={async () => {
