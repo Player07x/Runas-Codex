@@ -230,12 +230,16 @@ async function trocar(caminhoEstado, caminhoCorpo) {
     ),
     secao("O que ficou sem verificar", "O robô não abre o app nem roda testes: o que vale é o CI deste PR."),
     ...(outros.length > 0 ? [secao("Outros PRs com o Tome", ...outros)] : []),
-    secao(
-      "Notas da Release",
-      ...estado.releases.map((release) => `<details${release.versao === alvo ? " open" : ""}><summary>Runas-Tome ${release.versao}</summary>\n\n${notas(release.notas)}\n\n</details>`),
-    ),
   ]
-  writeFileSync(caminhoCorpo, `${corpo.join("\n\n")}\n`)
+  // O GitHub recusa corpo de PR com mais de 65.536 caracteres: com muitas versões puladas, as notas mais velhas viram
+  // só o link da Release, da mais velha para a mais nova, até caber.
+  const detalhes = estado.releases.map((release) => `<details${release.versao === alvo ? " open" : ""}><summary>Runas-Tome ${release.versao}</summary>\n\n${notas(release.notas)}\n\n</details>`)
+  const montar = () => `${[...corpo, secao("Notas da Release", ...detalhes)].join("\n\n")}\n`
+  for (let i = 0; i < estado.releases.length - 1 && montar().length > 60_000; i++) {
+    detalhes[i] = `- [Runas-Tome ${estado.releases[i].versao}](${estado.releases[i].url})`
+  }
+  if (montar().length > 60_000) detalhes[detalhes.length - 1] = `- [Runas-Tome ${alvo}](${ultima.url}) (notas longas demais para o PR)`
+  writeFileSync(caminhoCorpo, montar())
   console.error(`Tome ${estado.atual} → ${alvo} no app/package.json e no lock; corpo do PR em ${caminhoCorpo}.`)
 }
 
