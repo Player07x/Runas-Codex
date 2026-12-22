@@ -45,7 +45,7 @@
     "d3-force": "3.0.0",
     "docx": "9.7.1",
     "fflate": "0.8.3",
-    "hast-util-from-html": "2.0.3",
+    "hast-util-from-html": "2.1.0",
     "hast-util-sanitize": "5.0.2",
     "hast-util-to-html": "9.0.5",
     "hyphen": "1.14.1",
