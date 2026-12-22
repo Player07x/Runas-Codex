@@ -3,6 +3,16 @@ import { DEEP_LINK_SCHEME, notePathFromArgv, notePathFromUrl } from "../../../ap
 
 export function quickCaptureRequested(argv: readonly string[]): boolean { return argv.some((arg) => arg === "--captura") }
 
+/** `--bandeja` (abrir com o sistema): o app abre sem mostrar a janela, só no ícone da bandeja. */
+export function trayStartRequested(argv: readonly string[]): boolean { return argv.some((arg) => arg === "--bandeja") }
+
+/** Traz a janela para a frente, inclusive escondida na bandeja (`hide`), onde `focus` sozinho não a mostra. */
+export function bringToFront(window: Pick<BrowserWindow, "isMinimized" | "restore" | "show" | "focus">): void {
+  if (window.isMinimized()) window.restore()
+  window.show()
+  window.focus()
+}
+
 /** 1.10 (U126): o primeiro `runas://parear?…` (o QR da sincronização) numa linha de comando ou numa lista de endereços. */
 export function pairingLinkFrom(values: readonly string[]): string | null {
   for (const value of values) {
@@ -39,11 +49,10 @@ export class DeepLinks {
   claim(): boolean {
     if (!app.requestSingleInstanceLock()) return false
     app.on("second-instance", (_event, argv) => {
+      // Abrir o app de novo (menu de aplicativos, atalho) traz a janela de volta, mesmo escondida na bandeja: no GNOME sem a
+      // extensão AppIndicator o ícone nem aparece, e esse é o caminho de volta. Outro `--bandeja` (login) não mostra nada.
       const window = this.window()
-      if (window) {
-        if (window.isMinimized()) window.restore()
-        window.focus()
-      }
+      if (window && !window.isDestroyed() && !trayStartRequested(argv)) bringToFront(window)
       const path = notePathFromArgv(argv)
       if (path) this.deliver(path)
       if (quickCaptureRequested(argv)) this.deliverCapture()
@@ -106,9 +115,7 @@ export class DeepLinks {
       this.pendingCapture = true
       return
     }
-    if (window.isMinimized()) window.restore()
-    window.show()
-    window.focus()
+    bringToFront(window)
     this.capture()
   }
 }

@@ -8,7 +8,7 @@ const texts: Record<string, string> = {
   "Wikis/Cronos/Lugares/Aldeia.md": "# Aldeia\n\n![[Brasão.png]]\n",
   "Wikis/Valknut/Valknut.md": "# Valknut\n\n![[Brasão.png]]\n",
   "Livros/Guia/Guia.md": '---\ntipo: livro\ncapa: "[[Capa.png]]"\nestrutura:\n  - "[[Prólogo]]"\n  - "[[Capítulo solto]]"\n---\n# Guia\n',
-  "Livros/Guia/Prólogo.md": "# Prólogo\n",
+  "Livros/Guia/Prólogo.md": "---\ntome: prologo1\n---\n# Prólogo\n",
   "Notas/Capítulo solto.md": "# Capítulo solto\n",
   "Notas/Ideias.md": "# Ideias\n",
   "Campanhas/Porto/Porto.md": "---\nmesa: porto-1234\n---\n# Porto\n",
@@ -18,7 +18,7 @@ const texts: Record<string, string> = {
   "LEIA-ME.md": "# Leia\n",
 }
 const binaries = ["Anexos/Imagens/Mapa.png", "Anexos/Imagens/Brasão.png", "Anexos/Capa.png", "Anexos/Galeria/Pintura.kra", "Anexos/Mesa capa.png"]
-const managed = [".runas/mesas/porto-1234/mesa.json", ".runas/mesas/porto-1234/cenas/1.json", ".runas/mesas/biblioteca/token.json"]
+const managed = [".runas/mesas/porto-1234/mesa.json", ".runas/mesas/porto-1234/cenas/1.json", ".runas/mesas/biblioteca/token.json", ".runas/tome/prologo1.json"]
 const entries = [...Object.keys(texts), ...binaries, ...managed].map((path, i) => ({ path, mtime: 1, size: 100 + i }))
 const index = new VaultIndex(entries.filter(entry => !entry.path.startsWith(".runas/")), texts)
 const worlds = [{ root: ".runas/mesas/porto-1234", id: "porto-1234", title: "Porto Sombrio", cover: "Anexos/Mesa capa.png" }]
@@ -47,8 +47,8 @@ describe("exportar por itens (U52)", () => {
     expect(expand([item("wiki:Cronos")], true)).toContain("Wikis/Valknut/Valknut.md")
   })
 
-  it("o livro leva a pasta, o capítulo de fora da pasta e a capa", () => {
-    expect(expand([item("livro:Livros/Guia/Guia.md")])).toEqual(["Anexos/Capa.png", "Livros/Guia/Guia.md", "Livros/Guia/Prólogo.md", "Notas/Capítulo solto.md"])
+  it("o livro leva a pasta, o capítulo de fora da pasta, a capa e a formatação dos capítulos no Tome (que não é um item)", () => {
+    expect(expand([item("livro:Livros/Guia/Guia.md")])).toEqual([".runas/tome/prologo1.json", "Anexos/Capa.png", "Livros/Guia/Guia.md", "Livros/Guia/Prólogo.md", "Notas/Capítulo solto.md"])
   })
 
   it("a mesa leva a pasta dela e a capa, sem a campanha; a biblioteca é um item à parte", () => {

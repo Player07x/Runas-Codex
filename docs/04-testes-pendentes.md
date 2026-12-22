@@ -3255,7 +3255,7 @@ Num cofre de teste ou numa cópia, abrindo um capítulo em **Tome**:
 
 Mapas (Wiki › Mapas):
 
-- [ ] Com muitos mapas, a lista rola até o último; nada fica cortado embaixo.
+- [ ] Com muitos mapas, a lista rola até o último; nada fica cortado embaixo. (No 1.13.0 não rolava: o leiaute de tela inteira ainda valia para /wiki/mapa; corrigido em 21/12.)
 - [ ] Os cartões têm a mesma altura: um mapa alto (caverna, torre) é recortado na capa, como os cartões de artigo.
 
 Nota da Wiki dentro do VTT (mestre com o cofre aberto):
@@ -3271,19 +3271,21 @@ Nota da Wiki dentro do VTT (mestre com o cofre aberto):
 
 ## Tailscale Funnel embutido (ADR 0042, adendo da noite de 16/12)
 
+Conferido pelo dono em aparelhos de verdade, menos o Android (relato de 21/12/2026).
+
 Num PC **sem** o Tailscale instalado (ou com ele, tanto faz: o app não usa o do sistema):
 
-- [ ] Em “Saída do link público”, **Tailscale Funnel** aparece habilitado, sem “(não instalado)”.
-- [ ] **Gerar link público** pelo Tailscale na primeira vez: o painel mostra “entre numa conta Tailscale”, o endereço
+- [x] Em “Saída do link público”, **Tailscale Funnel** aparece habilitado, sem “(não instalado)”.
+- [x] **Gerar link público** pelo Tailscale na primeira vez: o painel mostra “entre numa conta Tailscale”, o endereço
   num campo, **Copiar** e **Entrar no Tailscale**, que abre o navegador. Entrar (Google, Microsoft ou GitHub) e voltar:
   sem clicar em nada, o painel passa para **Ligar o Funnel** (se a rede ainda não tiver o Funnel) e, depois de ligar,
   o link `https://runas-codex.<rede>.ts.net/?k=…` e o QR aparecem sozinhos. Abre no celular em dados móveis.
-- [ ] Desligar e ligar a sala e gerar de novo: não pede login nem Funnel, e o endereço é o mesmo (só a chave muda).
-- [ ] Com o link da Cloudflare sendo gerado (ou aberto), trocar a saída para **Tailscale Funnel** pergunta se gera
+- [x] Desligar e ligar a sala e gerar de novo: não pede login nem Funnel, e o endereço é o mesmo (só a chave muda).
+- [x] Com o link da Cloudflare sendo gerado (ou aberto), trocar a saída para **Tailscale Funnel** pergunta se gera
   já pelo Funnel; confirmando, a espera da Cloudflare some e o link sai pelo Funnel, sem mensagem de erro.
-- [ ] Fechar o app com o link do Funnel aberto: o link deixa de abrir e não fica nenhum `runas-funnel` rodando.
-- [ ] No painel do Tailscale (login.tailscale.com/admin/machines), o computador aparece como `runas-codex`.
-- [ ] Windows: o mesmo fluxo, sem pedido de administrador.
+- [x] Fechar o app com o link do Funnel aberto: o link deixa de abrir e não fica nenhum `runas-funnel` rodando.
+- [x] No painel do Tailscale (login.tailscale.com/admin/machines), o computador aparece como `runas-codex`.
+- [x] Windows: o mesmo fluxo, sem pedido de administrador.
 
 ## Versão 1.13.0
 
@@ -3291,6 +3293,29 @@ Num PC **sem** o Tailscale instalado (ou com ele, tanto faz: o app não usa o do
   **Verificar atualizações**; Configurações mostra 1.13.0 depois de reiniciar.
 - [ ] Conferir as seções “Runas-Tome 0.9”, “Runas-Tome 0.10”, “Mapas da Wiki e nota da Wiki no VTT” e “Tailscale
   Funnel embutido” acima, no PC e no celular.
+
+## Sincronização com a janela fechada no PC (vai na 1.14.0)
+
+Precisa do PC (Linux e Windows) e do celular pareados, com o mesmo cofre.
+
+- [ ] Em **Configurações › Sincronização**, o cartão **Em segundo plano** mostra **Continuar na bandeja ao fechar a
+  janela** e **Abrir com o sistema, já na bandeja**. Ligar ou desligar a bandeja ali muda também a de **Agenda e
+  tarefas**, e vice-versa.
+- [ ] Num PC sem par e com a bandeja desligada, parear o celular: a bandeja liga sozinha, com um aviso. Desligar e
+  parear outro aparelho não liga de novo.
+- [ ] Com a bandeja ligada, fechar a janela: o ícone fica na bandeja. Passar algum tempo (mais de 10 min) e editar uma
+  nota no celular: ela chega ao PC sem abrir a janela. Editar uma nota no PC por fora (outro editor) e conferir que
+  chega ao celular.
+- [ ] O menu do ícone mostra o estado (“Sincronizado · há N min · <celular>”; com o celular desligado, “Nenhum aparelho
+  por perto”) e **Sincronizar agora** faz uma rodada. No Windows, a mesma frase aparece ao passar o mouse no ícone.
+- [ ] Com a janela escondida, abrir o Runas-Codex de novo pelo menu de aplicativos (Linux) ou pelo atalho (Windows): a
+  janela volta.
+- [ ] **Abrir com o sistema**: ligar, sair do app e entrar de novo na sessão (ou reiniciar). O app abre só na bandeja,
+  sem janela, e sincroniza. Conferir no AppImage, no .deb e no Windows. No Linux, o arquivo é
+  `~/.config/autostart/runas-codex.desktop`; no Windows, o app aparece em Configurações › Aplicativos › Inicialização.
+- [ ] Desligar a bandeja com **Abrir com o sistema** ligado: as duas desligam, e o arquivo de autostart some.
+- [ ] No GNOME sem a extensão AppIndicator (Fedora, por exemplo): com a bandeja ligada, fechar a janela e abrir o app
+  pelo menu de aplicativos traz a janela de volta.
 
 ## Livros no Runas-Tome (ADR 0041, fase 5, opção A)
 

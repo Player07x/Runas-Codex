@@ -1,6 +1,7 @@
 import type { UpdateInfo, UpdateInstallResult } from "../core/updates"
 import type { VttApi } from "../vtt/shared/ipc"
 import type { BackupInfo, SystemShortcutStatus, VaultChange, VaultEntry, VaultInfo, WriteCheck } from "./platform"
+import type { DesktopBackground } from "./platform"
 import type { BackupSchedule } from "../core/backup-schedule"
 import type { SyncConflict } from "../core/sync-conflicts"
 import type { IncomingRequest, SyncIdentity, SyncReply, SyncRequest, SyncResponse } from "../core/sync/protocol"
@@ -96,6 +97,8 @@ export interface RunasCodexBridge {
   openSecuritySettings?(): Promise<void>
   /** 1.10 (U126, ADR 0040): a sincronização com os aparelhos pareados, feita no processo principal. */
   sync?: SyncBridge
+  /** Sincronização em segundo plano no PC: estado e menu da bandeja, abrir com o sistema. */
+  background?: DesktopBackground
 }
 
 /**
