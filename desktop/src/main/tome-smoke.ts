@@ -119,9 +119,12 @@ export async function checkTomePdf(window: BrowserWindow): Promise<Record<string
       if (!block) return null
       block.scrollIntoView({ block: "center" })
       await wait(300)
-      // O meio da primeira linha, e só se o ponto cair no editor (numa janela pequena, o painel de capítulos cobre a
-      // borda da página).
-      const r = block.getClientRects()[0]
+      // O meio da primeira linha do texto (não da caixa do parágrafo: numa folha larga, o meio da caixa fica depois do
+      // fim do texto, e a quebra no fim do parágrafo abre a seção num parágrafo vazio), e só se o ponto cair no editor
+      // (numa janela pequena, o painel de capítulos cobre a borda da página).
+      const range = document.createRange()
+      range.selectNodeContents(block)
+      const r = range.getClientRects()[0]
       if (!r) return null
       const point = { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }
       const hit = document.elementFromPoint(point.x, point.y)
