@@ -1,6 +1,6 @@
 {
   "name": "@runas-codex/app",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -40,7 +40,7 @@
     "@lezer/highlight": "1.2.5",
     "@lezer/markdown": "1.8.0",
     "@noble/hashes": "1.8.0",
-    "@runas/tome": "https://github.com/Player07x/Runas-Tome/releases/download/v0.12.1/runas-tome-0.12.1.tgz",
+    "@runas/tome": "https://github.com/Player07x/Runas-Tome/releases/download/v0.12.2/runas-tome-0.12.2.tgz",
     "chrono-node": "2.3.9",
     "d3-force": "3.0.0",
     "docx": "9.7.1",

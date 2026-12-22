@@ -3379,3 +3379,21 @@ No PC e no celular, com um capítulo de livro aberto em **Livros**:
 - [ ] Com o tema escuro do Codex, o papel do PDF continua claro.
 - [ ] No Android: o mesmo menu abre o diálogo de impressão (as folhas saem todas no papel escolhido ali; o PDF fiel
   no celular é da fase 7).
+
+## Versão 1.14.0
+
+- [ ] Atualizar da 1.13.0 para a 1.14.0 no desktop (Linux e Windows) e no Android, pelo aviso da barra lateral ou por
+  **Verificar atualizações**; Configurações mostra 1.14.0 depois de reiniciar.
+- [ ] Conferir as seções “Sincronização com a janela fechada no PC”, “Livros no Runas-Tome”, “Aba Wiki do Tome e
+  capítulo que salva sozinho”, “Renomear com o livro aberto no Tome”, “Conferência do livro” e “PDF de um capítulo com
+  folhas de tamanhos diferentes” acima, no PC e no celular.
+- [ ] Tome 0.12.2: com o cursor no fim de um parágrafo de um capítulo, **Layout › Quebras › Seção na próxima página**;
+  a seção nova começa no parágrafo seguinte. Salvar, trocar de capítulo e voltar: a quebra e a página da seção
+  continuam lá.
+- [ ] Pacote e backup: salvar um capítulo no Tome com alguma formatação (colunas, uma seção em paisagem), exportar o
+  livro em **Transferir** e importar como cópia noutro cofre: a cópia abre com a mesma formatação, e mudar a cópia não
+  muda o original. Fazer um backup e abrir o ZIP: `.runas/tome/` está lá.
+- [ ] Aviso de sincronização: com um aparelho pareado e desligado, esperar uma rodada automática (10 min): nenhum aviso
+  vermelho. **Sincronizar agora** mostra o motivo; o **X** dispensa o aviso, e com a barra recolhida o aviso fica só
+  com o ícone, alinhado aos botões da navegação.
+- [ ] Mapas da Wiki: com mais mapas do que cabem na tela, a lista rola até o último, no PC e no celular.
