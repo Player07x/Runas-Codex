@@ -95,7 +95,14 @@ export interface SyncStatus {
 
 interface PeerRuntime { syncing: boolean; error: string | null; paused: string[] | null; last: PeerStatus["last"] }
 /** `first`: a primeira rodada com o par; o resto é a decisão da pessoa sobre a exclusão em massa (engine.ts). */
-type RoundOptions = { first?: boolean } & PullOptions
+/** `manual`: a pessoa pediu (“Sincronizar agora”). Só então um par fora de alcance vira erro na tela. */
+type RoundOptions = { first?: boolean; manual?: boolean } & PullOptions
+
+/**
+ * O par não foi achado ou não respondeu (21/12): quase sempre está desligado, com o app fechado ou em outra rede. Numa
+ * rodada automática isso não é erro, só “fora da rede”; o aviso vermelho fica para o que a pessoa precisa resolver.
+ */
+export class SyncUnreachable extends Error {}
 
 interface HostSession {
   guest: SyncIdentity
@@ -344,9 +351,12 @@ export class SyncService {
 
   // ── Rodadas ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-  /** “Sincronizar agora”: uma rodada com cada par que já fez a primeira. */
-  async syncNow(): Promise<void> {
-    await Promise.all([...this.devices.values()].filter(device => device.lastSync !== null).map(device => this.syncWith(device.device)))
+  /**
+   * Uma rodada com cada par que já fez a primeira. `manual` = o botão “Sincronizar agora”: aí um par fora de alcance
+   * aparece como erro, porque a pessoa quer saber por que não foi. As rodadas automáticas passam sem `manual`.
+   */
+  async syncNow(options: { manual?: boolean } = {}): Promise<void> {
+    await Promise.all([...this.devices.values()].filter(device => device.lastSync !== null).map(device => this.syncWith(device.device, options.manual ? { manual: true } : {})))
   }
 
   /** A primeira rodada com um par recém-pareado, depois da prévia e do backup (a tela do PR E manda). */
@@ -428,7 +438,10 @@ export class SyncService {
       }
       await this.notify(id, target)
     } catch (error) {
-      runtime.error = message(error)
+      // Fora de alcance numa rodada que ninguém pediu: o par fica “fora da rede” (o farol e o `live` dizem isso), sem
+      // aviso. Um erro antigo sai junto, porque já não diz como o par está. Pedidos da pessoa mostram o motivo.
+      const asked = options.manual || options.first || options.allowMassDeletion !== undefined || options.keep !== undefined
+      runtime.error = error instanceof SyncUnreachable && !asked ? null : message(error)
     } finally {
       this.rounds.delete(id)
       runtime.syncing = false
@@ -466,9 +479,9 @@ export class SyncService {
         return target
       }
     }
-    if (!tried.size) throw new Error(`${device.name} não foi achado na rede.`)
+    if (!tried.size) throw new SyncUnreachable(`${device.name} não foi achado na rede.`)
     this.live.delete(id)
-    throw new Error(`${device.name} não respondeu. Ele está com o app aberto e na mesma rede?`)
+    throw new SyncUnreachable(`${device.name} não respondeu. Ele está com o app aberto e na mesma rede?`)
   }
 
   /** O par respondeu ao `hello` neste endereço: ele vai para a frente da lista e o par conta como na rede. */

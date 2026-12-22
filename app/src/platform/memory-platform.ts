@@ -55,6 +55,10 @@ export function createMemoryPlatform(onNotify?: (title: string, body: string) =>
     async listVault(prefix = "") {
       return [...files.keys()].filter((p) => p.startsWith(prefix) && !hidden(p)).sort().map(entry)
     },
+    // O pacote `.runas` leva os auxiliares do Tome junto com as notas (ADR 0041).
+    async listTransferFiles() {
+      return [...files.keys()].filter((p) => !hidden(p) || isTomeAuxPath(p)).sort().map(entry)
+    },
     async readTexts(paths) {
       return Object.fromEntries(paths.filter((p) => files.has(p)).map((p) => [p, files.get(p)!.content]))
     },

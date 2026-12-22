@@ -81,5 +81,7 @@ export function createElectronPlatform(bridge: RunasCodexBridge): Platform {
     // Runas-Tome (ADR 0041): sem o preload novo, a tela do Tome abre só o `.md` e não grava.
     readTomeAux: vault.readTomeAux ? (path) => vault.readTomeAux!(path) : undefined,
     writeTomeAux: vault.writeTomeAux ? (path, content, expected) => vault.writeTomeAux!(path, content, expected) : undefined,
+    // Sem o preload novo, a bandeja fica como antes (só lembretes) e “Abrir com o sistema” não aparece.
+    desktopBackground: bridge.background,
   }
 }

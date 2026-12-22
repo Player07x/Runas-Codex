@@ -63,12 +63,20 @@ export function managedWorldPath(path: string): string | null {
   return null
 }
 
+/**
+ * Um auxiliar do Runas-Tome (ADR 0041): a formatação de um capítulo, em `.runas/tome/<id>.json`, que viaja com a nota.
+ * As cópias de conflito ficam: a sincronização as funde no lugar.
+ */
+export const isTomeTransferPath = (path: string): boolean => /^\.runas\/tome\/[A-Za-z0-9_-]{1,64}\.json$/.test(path)
+/** As áreas ocultas que o pacote leva: os dados das mesas e os auxiliares do Tome. */
+export const managedHiddenPath = (path: string): boolean => managedWorldPath(path) !== null || isTomeTransferPath(path)
+
 /** Recusa escapes antes de normalizar; o mesmo pacote precisa ter caminhos válidos nos três sistemas. */
 export function transferPath(raw: string): string {
   if (!raw || raw.startsWith("/") || raw.startsWith("\\") || /^[a-z]:/i.test(raw) || raw.includes("\\") || raw.includes("\0")) throw new Error(`Caminho inválido no pacote: ${raw}`)
   const path = raw.normalize("NFC"), parts = path.split("/")
   if (parts.some(part => !part || part === "." || part === "..")) throw new Error(`Caminho fora do cofre no pacote: ${raw}`)
-  if (managedWorldPath(path)) return path
+  if (managedHiddenPath(path)) return path
   for (const part of parts) {
     const problem = nameProblem(part)
     if (problem) throw new Error(`${raw}: ${problem}`)
@@ -227,7 +235,7 @@ async function archiveFromZip(zip: Map<string, ZipItem>, title: string, limits: 
       if (!path || path.startsWith("/") || path.includes("\\") || path.split("/").some(part => part === ".." || part === ".") || /^[a-z]:/i.test(path)) throw new Error(`Caminho fora do cofre no ZIP: ${raw}`)
       if (raw.endsWith("/")) continue
       if (wrapper) path = path.slice(wrapper.length)
-      if ((path.split("/").some(part => part.startsWith(".")) && !managedWorldPath(path)) || path.startsWith("__MACOSX/") || path === "Thumbs.db") { ignored.push(raw); continue }
+      if ((path.split("/").some(part => part.startsWith(".")) && !managedHiddenPath(path)) || path.startsWith("__MACOSX/") || path === "Thumbs.db") { ignored.push(raw); continue }
       // Sem manifesto não há SHA para conferir agora: o binário é lido (e o CRC conferido) só na hora de gravar.
       if (keep(path)) { onProgress?.(done++, total); files.push({ path: transferPath(path), bytes: await item.read() }) }
       else files.push({ path: transferPath(path), bytes: EMPTY, size: item.size, load: item.read, ...(item.stream ? { stream: item.stream } : {}) })

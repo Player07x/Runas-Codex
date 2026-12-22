@@ -5,6 +5,7 @@ import { Zip, ZipDeflate, ZipPassThrough } from "fflate"
 import { createWriteStream } from "node:fs"
 import type { BackupInfo, VaultEntry } from "../shared/ipc"
 import { replaceFile } from "./replace-file"
+import { isTomeAuxPath } from "../../../app/src/core/sync/paths"
 import { copyFile } from "node:fs/promises"
 
 /** Erro com mensagem para o usuário (chega à interface sem o prefixo do Electron). */
@@ -304,7 +305,8 @@ export async function backupVault(vaultRoot: string, folder: string, keep = 15, 
   for (const entry of await listVault(vaultRoot, "", true)) {
     const hidden = entry.path.split("/").some((part) => part.startsWith("."))
     const obsidianConfig = entry.path.startsWith(".obsidian/") && entry.path.endsWith(".json") && !/workspace/.test(entry.path)
-    if ((!hidden && (attachments || BACKUP_TEXT.test(entry.path))) || obsidianConfig) chosen.push(entry.path)
+    // A formatação dos capítulos do Tome (ADR 0041) entra no backup junto com as notas.
+    if ((!hidden && (attachments || BACKUP_TEXT.test(entry.path))) || obsidianConfig || isTomeAuxPath(entry.path)) chosen.push(entry.path)
   }
   await mkdir(folder, { recursive: true })
   const createdAt = Date.now()
