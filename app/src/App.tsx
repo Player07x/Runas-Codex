@@ -33,7 +33,8 @@ function isFill(route: string[]): boolean {
   const [first, second] = route
   return (
     first === "notas" ||
-    (first === "wiki" && (second === "artigo" || second === "mapa" || second === "grafico")) ||
+    // A lista de mapas (/wiki/mapa) rola como as outras páginas; só o editor de um mapa ocupa a altura toda.
+    (first === "wiki" && (second === "artigo" || (second === "mapa" && Boolean(route[2])) || second === "grafico")) ||
     (first === "livros" && Boolean(second)) ||
     (first === "vtt" && (second === "mesa" || second === "jogador")) ||
     (first === "campanhas" && (route[2] === "quadro" || (route[2] === "sessoes" && Boolean(route[3])))) ||

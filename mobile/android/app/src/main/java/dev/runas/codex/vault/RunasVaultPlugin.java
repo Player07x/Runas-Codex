@@ -454,6 +454,12 @@ public class RunasVaultPlugin extends Plugin {
                     if (VaultTransfer.accepts(path)) entries.put(entryJson(new VaultStore.Entry(path, entry.size, entry.mtime, entry.uri)));
                 }
             }
+            // Os auxiliares do Tome (ADR 0041) vão sempre com as notas: o pacote e a importação os conhecem.
+            VaultFs tome = VaultTransfer.tome(source, new File(getContext().getFilesDir(), "vault-transactions"), false);
+            if (tome != null) for (VaultStore.Entry entry : tome.list("", false)) {
+                String path = VaultTransfer.TOME_PREFIX + entry.path;
+                if (VaultTransfer.acceptsTome(path) && !path.contains(".sync-conflict-")) entries.put(entryJson(new VaultStore.Entry(path, entry.size, entry.mtime, entry.uri)));
+            }
             JSObject result = new JSObject(); result.put("entries", entries); call.resolve(result);
         } catch (IOException e) { fail(call, e); }
     }
