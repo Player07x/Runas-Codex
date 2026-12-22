@@ -124,3 +124,22 @@ app sem mudar o texto.
   o EPUB, o DOCX e os outros formatos, até o Tome exportar sozinho (fase 6). Até lá, o Estilo do livro vale para a
   exportação. Ele passa a definir as fontes, as cores e a página do Tome quando o pacote tiver como receber isso.
 - A rota `/tome` continua, sem o cabeçalho "Prévia": lista os capítulos e abre os que não estão num livro.
+
+## Fase 5: a aba Wiki e o salvamento sozinho (2026-12-21)
+
+- **A aba Wiki** fica no painel da direita do Tome, ao lado do Inspetor (`paineis` do Tome 0.12). Tem três abas:
+  - **Links**: quem menciona o capítulo, os links de saída e as menções sem link, do índice do cofre (o capítulo
+    como foi salvo). Os apelidos ficam em Propriedades.
+  - **Propriedades**: as do `.md`, menos a `tome`, que liga o par. Mudar uma propriedade salva o capítulo, grava a
+    propriedade no `.md` e reabre o par, porque o Tome guarda o frontmatter de quando abriu.
+  - **Segredos**: os callouts `> [!segredo]` do texto aberto, mesmo antes de salvar, com **Ir para** a seção.
+- **O capítulo salva sozinho**, como as notas. O Tome não grava sem o botão Salvar, e com ele o texto se perdia ao
+  sair da tela. Agora o capítulo é salvo:
+  - 3 s depois da primeira mudança não salva;
+  - quando a árvore vai mover ou renomear notas (`flushOpenNotes`);
+  - ao sair do capítulo. A gravação lê o texto num efeito de layout, antes de o editor do Tome sair da tela, e
+    quem hospeda usa `key={path}`.
+  Fechar o app com mudanças não salvas pergunta antes.
+- **As cores do papel** vêm do próprio Tome. O papel do Tome 0.12 lê `--panel-2`, `--line`, `--line-strong` e
+  `--highlight`, que no Codex são as cores do tema, e no tema escuro as caixas ficavam escuras com texto escuro.
+  `tome-host.css` dá a essas variáveis as cores padrão do Tome dentro do papel, até o pacote ter nomes próprios.

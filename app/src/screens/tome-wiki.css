@@ -1,0 +1,16 @@
+/* A aba Wiki do Tome (ADR 0041, fase 5): o painel de links, propriedades e segredos do Codex dentro do painel da
+   direita do Tome. Cores só pelos tokens. */
+.tome-wiki { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+.tome-wiki .kit-tabs { flex: none; padding: 0 4px; }
+/* O painel do Tome é estreito: as três abas cabem sem os ícones (o nome e a contagem ficam). */
+.tome-wiki .kit-tab { flex: 1 1 auto; justify-content: center; gap: 4px; padding: 0 4px; font-size: calc(13px * var(--font-scale, 1)); }
+.tome-wiki .kit-tab > svg { display: none; }
+.tome-wiki .pane-body { display: grid; align-content: start; gap: 14px; padding: 12px; overflow: auto; }
+/* Os botões do Tome centram o conteúdo; os cartões e as linhas da lista do Codex são alinhados à esquerda. */
+.tome-wiki :is(.card, .list-item, .link-button) { justify-content: flex-start; text-align: left; }
+/* O cartão de quem menciona é nome e, embaixo, o trecho; o botão do Tome o deixava numa linha só. */
+.tome-wiki .card.link { display: grid; gap: 2px; width: 100%; }
+.tome-wiki-secrets { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.tome-wiki-secrets li { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--line); border-left: 3px solid var(--violet); border-radius: var(--radius-sm, 6px); background: var(--panel); }
+.tome-wiki-secrets p { margin: 0; }
+.tome-wiki-secrets .link-button { justify-self: start; }

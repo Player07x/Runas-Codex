@@ -3335,3 +3335,18 @@ No PC (Linux e Windows) e no celular, com um livro que já existia antes desta v
 - [ ] O menu **⋯** do livro (ou **Ações**, na janela estreita) tem Metadados, Exportar pacote, Revisar e Excluir livro.
 - [ ] No celular: o painel de capítulos abre pelo botão da faixa, por cima da página, e escolher um capítulo troca o
   texto.
+
+## Aba Wiki do Tome e capítulo que salva sozinho (ADR 0041, fase 5)
+
+No PC e no celular, com um capítulo de livro aberto em **Livros**:
+
+- [ ] Digitar e esperar uns segundos sem clicar em Salvar: a barra mostra **Salvo**. Digitar e ir logo para outra
+  tela (Início, Notas): ao voltar, o texto está lá.
+- [ ] Digitar e fechar o app em seguida: o app pergunta antes de fechar. Escolhendo continuar, o texto fica salvo.
+- [ ] No tema escuro, as caixas do capítulo ("Leia em voz alta", "Para o mestre") aparecem claras, com o texto legível.
+- [ ] Abrir o painel da direita › **Wiki** › **Links**: aparecem as notas que citam o capítulo e os links dele. Clicar
+  numa nota abre ela, e o capítulo fica salvo.
+- [ ] **Propriedades**: mudar o status ou o resumo grava no `.md` sem perder o texto, e a propriedade `tome` não
+  aparece.
+- [ ] **Segredos**: um callout `> [!segredo]` do capítulo aparece, e **Ir para** leva à seção dele. Diagramar com
+  **Versão dos jogadores** deixa o segredo de fora.

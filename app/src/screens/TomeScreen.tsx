@@ -6,7 +6,9 @@ import "./tome-host.css"
 import { ListRow, Notice, PageHeader } from "../components/kit/Layout"
 import { useToast } from "../components/ui"
 import { LinkPreviewCard } from "../components/vault/LinkPreview"
+import type { PropertyValue } from "../core/properties"
 import { noteName } from "../core/text"
+import { chapterSecrets, type ChapterSecret } from "../core/tome-secrets"
 import { resolveTomeLink, tomeLinkNames } from "../core/tome-links"
 import { loadTomeImages, tomeImageFileName, type TomeImages } from "../core/tome-images"
 import { editorPair, isTomeChapter, openTomeChapter, saveTomeChapter, tomeIdUsedByOther, type TomeChapter, type TomeChapterVault } from "../core/tome-chapters"
@@ -14,6 +16,10 @@ import { isNotesLocked } from "../lib/notes-lock"
 import { navigate } from "../lib/router"
 import { noteRoute, onFlushRequest, tomeRoute, vaultRoute } from "../lib/vault-notes"
 import { useOptionalVault, type VaultState } from "../platform/VaultProvider"
+import { TomeWikiPanel } from "./TomeWikiPanel"
+
+/** O Tome não grava sozinho: no Codex, o capítulo é salvo este tempo depois da primeira mudança não salva. */
+export const TOME_AUTOSAVE_MS = 3000
 
 /** O cofre do `useVault()` como o capítulo usa: a nota pelo índice e as gravações que avisam a sincronização. */
 export function tomeVaultOf(vault: VaultState): TomeChapterVault | null {
@@ -179,11 +185,17 @@ export function TomeChapterEditor({ path, vault, shell, livro = false, ref: hand
       return control.current.salvar()
     },
   }), [])
-  // O que mudou no Tome não se perde ao sair por outro caminho (a trilha, a barra lateral, fechar o app): grava quando o
-  // app pede (`flushOpenNotes`, antes de mover ou renomear notas), quando o capítulo sai da tela e, ao fechar o app com
-  // mudanças, pergunta antes.
+  // O Tome tem o botão Salvar, mas no Codex tudo grava sozinho, como as notas: o capítulo é salvo pouco depois da
+  // primeira mudança (o Tome avisa de novo a cada mudança depois de salvar), quando a árvore vai mover ou renomear
+  // notas, e ao sair do capítulo. Fechar o app com mudanças não salvas pergunta antes.
+  const autosave = useRef<number | undefined>(undefined)
   const toastRef = useRef(toast)
   toastRef.current = toast
+  const aoMudar = useCallback((sujo: boolean) => {
+    dirty.current = sujo
+    window.clearTimeout(autosave.current)
+    if (sujo && canSaveRef.current) autosave.current = window.setTimeout(() => { if (dirty.current) void control.current?.salvar() }, TOME_AUTOSAVE_MS)
+  }, [])
   useEffect(() => onFlushRequest(async () => {
     if (dirty.current && canSaveRef.current && control.current && !(await control.current.salvar())) throw new Error(`O capítulo “${noteName(path)}” não foi salvo.`)
   }), [path])
@@ -201,6 +213,7 @@ export function TomeChapterEditor({ path, vault, shell, livro = false, ref: hand
   // o deixou. É efeito de layout porque a limpeza dele roda antes de o editor do Tome sair, quando o `documento()`
   // ainda tem o texto (depois, ele devolve null).
   useLayoutEffect(() => () => {
+    window.clearTimeout(autosave.current)
     const writer = tomeRef.current, chapter = chapterRef.current
     const saved = dirty.current && canSaveRef.current ? control.current?.documento() : null
     dirty.current = false
@@ -223,6 +236,27 @@ export function TomeChapterEditor({ path, vault, shell, livro = false, ref: hand
       else toast(`“${alvo}” não existe no cofre.`)
     },
   }), [index, path, openNote, toast])
+
+  // A aba Wiki: os segredos vêm do texto aberto (relido ao chegar no painel); mudar uma propriedade salva o capítulo,
+  // grava a propriedade no `.md` e reabre o par, porque o Tome guarda o frontmatter de quando abriu.
+  const [secrets, setSecrets] = useState<ChapterSecret[]>([])
+  const openMd = loaded.status === "pronto" ? loaded.documento.md : null
+  useEffect(() => { setSecrets(openMd === null ? [] : chapterSecrets(openMd)) }, [openMd])
+  const refreshSecrets = useCallback(() => {
+    const md = control.current?.documento()?.md
+    if (md !== undefined) setSecrets((old) => { const next = chapterSecrets(md); return JSON.stringify(next) === JSON.stringify(old) ? old : next })
+  }, [])
+  const setChapterProperty = useCallback(async (key: string, value: PropertyValue | undefined) => {
+    if (!vault || !index) return
+    if (dirty.current && control.current && !(await control.current.salvar())) throw new Error("Salve o capítulo antes de mudar as propriedades.")
+    await vault.setProperty(path, key, value)
+    const reader = tomeRef.current
+    if (!reader) return
+    const chapter = await openTomeChapter(reader, path)
+    chapterRef.current = chapter
+    setLoaded((old) => ({ status: "pronto", documento: editorPair(chapter), imagens: old.status === "pronto" ? old.imagens : undefined }))
+  }, [vault, index, path])
+  const createNote = useCallback((target: string) => toast(`“${target}” não existe no cofre. Crie a nota em Notas.`), [toast])
 
   // A prévia da nota ao parar o mouse num link, no mesmo cartão de Notas.
   const [hover, setHover] = useState<{ path: string; subpath?: string; rect: LinkApontado["retangulo"] } | null>(null)
@@ -289,7 +323,7 @@ export function TomeChapterEditor({ path, vault, shell, livro = false, ref: hand
           resolverImagem={resolverImagem}
           guardarImagem={tome && !readOnly ? guardarImagem : undefined}
           ref={control}
-          aoMudar={(sujo) => { dirty.current = sujo }}
+          aoMudar={aoMudar}
           linksAutomaticos={linksAutomaticos}
           linksDoCofre={linksDoCofre}
           aoApontarLink={aoApontarLink}
@@ -297,6 +331,20 @@ export function TomeChapterEditor({ path, vault, shell, livro = false, ref: hand
           acoes={shell.acoes}
           capitulos={shell.capitulos}
           capitulo={shell.capitulo}
+          paineis={[{ id: "wiki", nome: "Wiki", conteudo: (
+            <TomeWikiPanel
+              index={index}
+              path={path}
+              readOnly={readOnly}
+              secrets={secrets}
+              onRefresh={refreshSecrets}
+              onOpen={(dest) => void openNote(dest)}
+              onCreate={createNote}
+              onSetProperty={setChapterProperty}
+              onSaveNote={readOnly ? undefined : vault?.save}
+              onGoTo={(heading) => control.current?.irPara(heading) ?? false}
+            />
+          ) }]}
         />
       )}
     </>
