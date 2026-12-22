@@ -101,3 +101,26 @@ app sem mudar o texto.
   - o sumário é o bloco `table-of-contents` do plugin do Obsidian;
   - as referências cruzadas são links `[[#Título]]` e `[[#^id]]` sem apelido.
 - Dependência nova do pacote: `prosemirror-tables` 1.8.5 (MIT), que o Codex não usa direto.
+
+## Fase 5: Livros vira a tela do Tome (2026-12-21)
+
+- O dono escolheu a **opção A** em 21/12/2026: Livros passa a ser a tela do Tome. O Codex instala o Tome **0.12.0**,
+  que tem o visual novo (depois, a **0.12.1**, com a correção da sugestão de ortografia em palavra com hífen).
+- Cada capítulo de um livro abre no Tome, com:
+  - a trilha Livros › livro › capítulo na barra do livro do Tome (`barraDoLivro`);
+  - o sumário em árvore (`BookBinder`), Novo capítulo e Fora do livro no painel de capítulos do Tome (`capitulos`);
+  - Diagramar e o menu do livro nas ações (`acoes`);
+  - "Capítulo X de Y" na barra de status (`capitulo`).
+- Abre no Tome qualquer nota da estrutura de um livro, mesmo fora de `Livros/` e sem a propriedade `tome`.
+- **Nenhum livro é convertido.** O `.md` fica como está, e o auxiliar só nasce quando o capítulo é salvo no Tome.
+- Antes de trocar de capítulo, de modo ou de criar um capítulo, o que mudou é salvo. Se não der para salvar, o
+  capítulo fica aberto e o Tome mostra o motivo.
+- **Saíram** o editor de Markdown dos livros e tudo o que dependia dele:
+  - a prévia ao lado e a página do cursor no celular (`BookSidePreview`, `books-follow`);
+  - o Apoio (`BookSupport`) e os comentários de revisão (`books-review`);
+  - a máquina de escrever, o Foco, Converter em ficha e Citar da Wiki.
+  Os links do cofre e o painel Wiki voltam pelo Tome, nas próximas partes da fase 5.
+- **Diagramar fica**, com a prévia paginada (Paged.js), o Estilo do livro e a Capa e créditos. É de onde saem o PDF,
+  o EPUB, o DOCX e os outros formatos, até o Tome exportar sozinho (fase 6). Até lá, o Estilo do livro vale para a
+  exportação. Ele passa a definir as fontes, as cores e a página do Tome quando o pacote tiver como receber isso.
+- A rota `/tome` continua, sem o cabeçalho "Prévia": lista os capítulos e abre os que não estão num livro.

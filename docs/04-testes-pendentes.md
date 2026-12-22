@@ -3316,3 +3316,22 @@ Precisa do PC (Linux e Windows) e do celular pareados, com o mesmo cofre.
 - [ ] Desligar a bandeja com **Abrir com o sistema** ligado: as duas desligam, e o arquivo de autostart some.
 - [ ] No GNOME sem a extensão AppIndicator (Fedora, por exemplo): com a bandeja ligada, fechar a janela e abrir o app
   pelo menu de aplicativos traz a janela de volta.
+
+## Livros no Runas-Tome (ADR 0041, fase 5, opção A)
+
+No PC (Linux e Windows) e no celular, com um livro que já existia antes desta versão:
+
+- [ ] Abrir o livro em **Livros**: o primeiro capítulo abre no Tome, com a trilha Livros › livro › capítulo na barra
+  do livro. O sumário em árvore fica no painel de capítulos, à esquerda. "Capítulo X de Y" aparece embaixo.
+- [ ] Trocar de capítulo pelo sumário depois de escrever: o texto fica salvo, e a contagem de palavras do sumário muda.
+  Fechar o app e abrir de novo: o texto continua lá.
+- [ ] O `.md` do capítulo continua abrindo no Obsidian como antes. A pasta `.runas/tome` só ganha um arquivo depois de
+  salvar o capítulo no Tome.
+- [ ] Um capítulo guardado fora de `Livros/` (em Notas, por exemplo) também abre no Tome, sem "Esta nota não é um
+  capítulo".
+- [ ] **Novo capítulo** no fim do sumário cria o capítulo, liga no livro e abre ele no Tome.
+- [ ] **Diagramar** abre a prévia paginada com o Estilo do livro e a Capa. Exportar PDF, EPUB e DOCX funciona.
+  **Escrever** volta ao mesmo capítulo.
+- [ ] O menu **⋯** do livro (ou **Ações**, na janela estreita) tem Metadados, Exportar pacote, Revisar e Excluir livro.
+- [ ] No celular: o painel de capítulos abre pelo botão da faixa, por cima da página, e escolher um capítulo troca o
+  texto.

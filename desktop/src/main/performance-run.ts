@@ -36,7 +36,8 @@ export async function runPerformance(window: BrowserWindow, vaultPath: string | 
     ["Notas", "/notas", ".notes-head"],
     ["Wiki", "/wiki", ".wiki-header"],
     ["Categoria com 420 artigos", "/wiki/categoria/" + encodeURIComponent("Wikis/Desempenho/Personagens"), ".wiki-category-article"],
-    ["Livro", "/livros/" + encodeURIComponent("Livros/Guia de Valdris/Guia de Valdris.md"), ".book-bar"],
+    // Fase 5 do Runas-Tome: o livro abre o primeiro capítulo no Tome (a barra própria só existe em Diagramar).
+    ["Livro", "/livros/" + encodeURIComponent("Livros/Guia de Valdris/Guia de Valdris.md"), ".book-tome .runas-tome, .book-empty"],
     ["Mesa", "/vtt/mesa/benchmark-mesa", ".vtt-root canvas"],
     ["Agenda", "/agenda", ".agenda"],
     ["Campanhas", "/campanhas", ".page"],
