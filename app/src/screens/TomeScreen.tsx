@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react"
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react"
 import { BookOpen } from "lucide-react"
 import { TomeApp, VERSAO, type ControleTome, type DocumentoSalvo, type ImagemParaGuardar, type LinkApontado } from "@runas/tome"
 import "@runas/tome/estilo.css"
@@ -12,7 +12,7 @@ import { loadTomeImages, tomeImageFileName, type TomeImages } from "../core/tome
 import { editorPair, isTomeChapter, openTomeChapter, saveTomeChapter, tomeIdUsedByOther, type TomeChapter, type TomeChapterVault } from "../core/tome-chapters"
 import { isNotesLocked } from "../lib/notes-lock"
 import { navigate } from "../lib/router"
-import { noteRoute, tomeRoute, vaultRoute } from "../lib/vault-notes"
+import { noteRoute, onFlushRequest, tomeRoute, vaultRoute } from "../lib/vault-notes"
 import { useOptionalVault, type VaultState } from "../platform/VaultProvider"
 
 /** O cofre do `useVault()` como o capítulo usa: a nota pelo índice e as gravações que avisam a sincronização. */
@@ -33,7 +33,7 @@ export function TomeScreen({ path }: { path?: string }) {
   const name = noteName(path)
   const folder = folderOf(path)
   return <div className="page tome-page">
-    <TomeChapterEditor path={path} vault={vault} shell={{
+    <TomeChapterEditor key={path} path={path} vault={vault} shell={{
       titulo: <><a href="#/tome">Capítulos</a><span aria-hidden="true">›</span><span>{folder}</span><span aria-hidden="true">›</span><b>{name}</b></>,
       acoes: <a className="btn sm ghost" href={`#${vaultRoute(path)}`}>Abrir em Notas</a>,
     }} />
@@ -179,6 +179,34 @@ export function TomeChapterEditor({ path, vault, shell, livro = false, ref: hand
       return control.current.salvar()
     },
   }), [])
+  // O que mudou no Tome não se perde ao sair por outro caminho (a trilha, a barra lateral, fechar o app): grava quando o
+  // app pede (`flushOpenNotes`, antes de mover ou renomear notas), quando o capítulo sai da tela e, ao fechar o app com
+  // mudanças, pergunta antes.
+  const toastRef = useRef(toast)
+  toastRef.current = toast
+  useEffect(() => onFlushRequest(async () => {
+    if (dirty.current && canSaveRef.current && control.current && !(await control.current.salvar())) throw new Error(`O capítulo “${noteName(path)}” não foi salvo.`)
+  }), [path])
+  useEffect(() => {
+    const hold = (event: BeforeUnloadEvent) => {
+      if (!dirty.current || !canSaveRef.current) return
+      void control.current?.salvar()
+      event.preventDefault()
+      event.returnValue = ""
+    }
+    window.addEventListener("beforeunload", hold)
+    return () => window.removeEventListener("beforeunload", hold)
+  }, [])
+  // Saiu do capítulo (outra tela, outro capítulo: quem hospeda usa `key={path}`) com mudanças: grava o par como o Tome
+  // o deixou. É efeito de layout porque a limpeza dele roda antes de o editor do Tome sair, quando o `documento()`
+  // ainda tem o texto (depois, ele devolve null).
+  useLayoutEffect(() => () => {
+    const writer = tomeRef.current, chapter = chapterRef.current
+    const saved = dirty.current && canSaveRef.current ? control.current?.documento() : null
+    dirty.current = false
+    if (!saved || !writer || !chapter) return
+    saveTomeChapter(writer, chapter, saved).catch((error: unknown) => toastRef.current.error(error))
+  }, [])
   const linkNames = useMemo(() => tomeLinkNames(index?.allNotes() ?? [], path), [index, version, path])
   const openNote = useCallback(async (dest: string) => {
     if (dirty.current && canSaveRef.current && control.current && !(await control.current.salvar())) return
