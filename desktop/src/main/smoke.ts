@@ -109,13 +109,14 @@ export const SMOKE_SCRIPT = `(async () => {
   window.print = originalPrint
   result.bookPreview.printShortcut = printRequested
 
-  // L1: a prévia ao lado do texto pagina em Escrever e marca a página do capítulo aberto. Fecha no fim, como estava.
-  ;[...document.querySelectorAll(".segmented button")].find((b) => b.textContent === "Escrever")?.click()
-  ;(await until(() => document.querySelector("[data-panel-control='book-preview'] button")))?.click()
-  await until(() => Number(document.querySelector(".book-side .book-preview-output[aria-busy=false]")?.dataset.pages) > 1, 200)
-  const sidePages = document.querySelector(".book-side .book-preview-output")
-  result.bookSidePreview = { pages: Number(sidePages?.dataset.pages ?? 0), marked: Boolean(await until(() => sidePages?.querySelector(".pagedjs_page[data-cursor-page]"), 50)), decorative: sidePages?.getAttribute("aria-hidden") === "true" }
-  document.querySelector("[data-panel-control='book-preview'] button")?.click()
+  // Fase 5 do Runas-Tome: de volta a Escrever, o capítulo abre no Tome, com a trilha Livros › livro › capítulo e o
+  // sumário do livro no painel de capítulos dele (a prévia ao lado e o editor de Markdown saíram).
+  document.querySelector("[aria-label='Voltar a escrever']")?.click()
+  const bookTrail = await until(() => document.querySelector(".book-tome .tome-barra-titulo")?.textContent, 200)
+  // Em janela pequena o Tome começa com o painel de capítulos fechado: abre pelo trilho.
+  document.querySelector(".book-tome .tome-trilho button[aria-label='Abrir painel de capítulos']")?.click()
+  await until(() => document.querySelector(".book-tome .tome-painel [aria-label='Sumário do livro']"), 50)
+  result.bookTome = { trail: bookTrail ?? "", binder: Boolean(document.querySelector(".book-tome .tome-painel [aria-label='Sumário do livro']")), markdown: Boolean(document.querySelector(".books-main .cm-content")) }
 
   // Campanhas (etapa 7): o painel lê sessões, missões, pistas e relógios das notas; o quadro .canvas é desenhado.
   const campaignRoute = "/campanhas/" + encodeURIComponent("Cinzas de Valdris")
@@ -369,6 +370,9 @@ export const SMOKE_SCRIPT = `(async () => {
   const bookPath = "Livros/Guia de Valdris/Guia de Valdris.md"
   location.hash = "/livros/" + encodeURIComponent(bookPath)
   // O sumário do livro (rework F3b) tem “Novo capítulo” no fim da lista.
+  // Fase 5: o sumário mora no painel de capítulos do Tome, que começa fechado em janela pequena.
+  ;(await until(() => document.querySelector(".book-tome .tome-trilho button[aria-label='Abrir painel de capítulos']") || document.querySelector(".book-toc-new"), 200))
+  document.querySelector(".book-tome .tome-trilho button[aria-label='Abrir painel de capítulos']")?.click()
   ;(await until(() => [...document.querySelectorAll(".book-toc-new")].find((b) => b.textContent.trim() === "Novo capítulo")))?.click()
   const chapterTitle = await until(() => document.querySelector("[aria-label='Título do capítulo']"))
   if (chapterTitle) {
@@ -380,14 +384,8 @@ export const SMOKE_SCRIPT = `(async () => {
     const chapterPath = "Livros/Guia de Valdris/Capítulo do smoke.md"
     const bookTexts = await bridge.vault.read([bookPath, chapterPath])
     result.books = Boolean(bookTexts[chapterPath]?.includes("tipo: capitulo") && bookTexts[bookPath]?.includes("[[Capítulo do smoke]]"))
-    // L1: digitar no capítulo novo refaz a prévia ao lado com o texto ainda não gravado.
-    ;(await until(() => document.querySelector("[data-panel-control='book-preview'] button")))?.click()
-    await until(() => document.querySelector(".book-side .book-preview-output[aria-busy=false]"), 200)
-    ;(await until(() => document.querySelector(".books-main .cm-content")))?.focus()
-    document.execCommand("insertText", false, "Texto da prévia ao lado. ")
-    // As páginas hifenizam (L5): os hífens suaves não contam na comparação.
-    result.bookSideTyping = Boolean(await until(() => document.querySelector(".book-side .book-preview-output[aria-busy=false]")?.textContent.replace(/\u00ad/g, "").includes("Texto da prévia ao lado"), 200))
-    document.querySelector("[data-panel-control='book-preview'] button")?.click()
+    // Fase 5 do Runas-Tome: o capítulo novo abre no Tome, com o nome dele na trilha da barra do livro.
+    result.bookTomeChapter = Boolean(await until(() => document.querySelector(".book-tome .tome-barra-titulo")?.textContent.includes("Capítulo do smoke") && document.querySelector(".book-tome .tome-superficie"), 200))
   }
 
   // Livros 8c: exportar o PDF pela prévia (no smoke ele vai para uma pasta temporária, sem diálogo); o processo
@@ -668,8 +666,8 @@ export function smokePassed(result: Record<string, unknown>, hasVault: boolean):
   if (!wikiCategory || Object.keys(wikiCategory).length !== 7 || !Object.values(wikiCategory).every(value => value === true)) return false
   const bookPreview = result.bookPreview as Record<string, unknown> | undefined
   if (!bookPreview || Number(bookPreview.pages) <= 1 || !bookPreview.math || !bookPreview.diagram || !bookPreview.columns || Number(bookPreview.images) < 1 || bookPreview.printShortcut !== true) return false
-  const bookSide = result.bookSidePreview as Record<string, unknown> | undefined
-  if (!bookSide || Number(bookSide.pages) <= 1 || bookSide.marked !== true || bookSide.decorative !== true) return false
+  const bookTome = result.bookTome as { trail?: string; binder?: boolean; markdown?: boolean } | undefined
+  if (!bookTome || !/^Livros›.+›.+/.test((bookTome.trail ?? "").replace(/\s+/g, "")) || bookTome.binder !== true || bookTome.markdown !== false) return false
   const campaign = result.campaign as Record<string, unknown> | undefined
   if (!campaign || campaign.clocks !== 1 || campaign.worldClock !== true || campaign.quest !== true || campaign.clue !== true || campaign.cards !== 3 || campaign.edges !== 1) return false
   if (result.migrationFound !== 4) return false
@@ -722,7 +720,7 @@ export function smokePassed(result: Record<string, unknown>, hasVault: boolean):
     (result.roomCheck as Record<string, unknown>).afterLeave === 401 &&
     (result.roomCheck as Record<string, unknown>).rejoin === 200 &&
     result.books === true &&
-    result.bookSideTyping === true &&
+    result.bookTomeChapter === true &&
     typeof result.campaignSession === "object" &&
     (result.campaignSession as Record<string, unknown>).note === "OK" &&
     (result.campaignSession as Record<string, unknown>).event === "OK" &&

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react"
 import { BookOpen } from "lucide-react"
 import { TomeApp, VERSAO, type ControleTome, type DocumentoSalvo, type ImagemParaGuardar, type LinkApontado } from "@runas/tome"
 import "@runas/tome/estilo.css"
@@ -22,12 +22,21 @@ export function tomeVaultOf(vault: VaultState): TomeChapterVault | null {
 }
 
 /**
- * Runas-Tome no Codex (ADR 0041), ainda em prévia: sem caminho, a lista dos capítulos que abrem no Tome (todo `.md` de
- * `Livros/` e os que têm a propriedade `tome`); com um, o capítulo aberto direto nas páginas, gravado como par.
+ * Runas-Tome no Codex (ADR 0041): sem caminho, a lista dos capítulos que abrem no Tome (todo `.md` de `Livros/` e os
+ * que têm a propriedade `tome`); com um, o capítulo aberto direto nas páginas, gravado como par. Os capítulos de um
+ * livro abrem no próprio livro (Livros); esta rota fica para os capítulos soltos.
  */
 export function TomeScreen({ path }: { path?: string }) {
   const vault = useOptionalVault()
-  return <div className="page">{path ? <TomeChapterView path={path} vault={vault} /> : <TomeChapterList vault={vault} />}</div>
+  if (!path) return <div className="page"><TomeChapterList vault={vault} /></div>
+  const name = noteName(path)
+  const folder = folderOf(path)
+  return <div className="page tome-page">
+    <TomeChapterEditor path={path} vault={vault} shell={{
+      titulo: <><a href="#/tome">Capítulos</a><span aria-hidden="true">›</span><span>{folder}</span><span aria-hidden="true">›</span><b>{name}</b></>,
+      acoes: <a className="btn sm ghost" href={`#${vaultRoute(path)}`}>Abrir em Notas</a>,
+    }} />
+  </div>
 }
 
 const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf("/"))) || "Raiz do cofre"
@@ -38,11 +47,7 @@ function TomeChapterList({ vault }: { vault: VaultState | null }) {
   const chapters = useMemo(() => (index?.allNotes() ?? []).filter(isTomeChapter).sort((a, b) => a.path.localeCompare(b.path, "pt-BR")), [index, version])
   return (
     <>
-      <PageHeader eyebrow="Prévia" title="Runas-Tome" meta={<>Editor instalado: versão <span data-tome-versao="">{VERSAO}</span></>} />
-      <Notice title="Em construção">
-        O editor novo dos livros, direto nas páginas. Os capítulos continuam abrindo também em Livros; os links do cofre
-        dentro do editor chegam nas próximas versões.
-      </Notice>
+      <PageHeader eyebrow="Capítulos" title="Runas-Tome" meta={<>Editor instalado: versão <span data-tome-versao="">{VERSAO}</span></>} />
       {!index ? (
         <>
           <Notice tone="warn" title="Nenhum cofre aberto">Abra um cofre para editar os capítulos no Tome.</Notice>
@@ -65,7 +70,24 @@ function TomeChapterList({ vault }: { vault: VaultState | null }) {
 type Pair = { md: string; aux: string | null }
 type Loaded = { status: "carregando" } | { status: "erro"; message: string } | { status: "pronto"; documento: Pair; imagens?: TomeImages }
 
-function TomeChapterView({ path, vault }: { path: string; vault: VaultState | null }) {
+/** O que envolve o capítulo na tela do Tome: a trilha da barra do livro, o painel de capítulos e as ações. */
+export type TomeShell = {
+  titulo: ReactNode
+  capitulos?: ReactNode
+  acoes?: ReactNode
+  capitulo?: { atual: number; total: number }
+}
+/** Para quem hospeda o capítulo: salvar o que mudou antes de trocar de capítulo ou de tela. */
+export type TomeChapterHandle = {
+  /** Salva se há mudanças; diz se pode seguir (sem mudanças, gravado, ou somente leitura). */
+  salvarSeMudou(): Promise<boolean>
+}
+
+/**
+ * O capítulo aberto no Tome, gravado como par (`.md` + auxiliar). `livro` abre qualquer nota da estrutura de um livro,
+ * mesmo fora de `Livros/` e sem a propriedade `tome`: ela ganha a propriedade ao ser salva no Tome.
+ */
+export function TomeChapterEditor({ path, vault, shell, livro = false, ref: handle }: { path: string; vault: VaultState | null; shell: TomeShell; livro?: boolean; ref?: Ref<TomeChapterHandle> }) {
   const toast = useToast()
   const [loaded, setLoaded] = useState<Loaded>({ status: "carregando" })
   // O par salvo por último: a próxima gravação confere que o `.md` não mudou fora do Tome desde então.
@@ -79,7 +101,7 @@ function TomeChapterView({ path, vault }: { path: string; vault: VaultState | nu
   addAttachmentRef.current = vault?.addAttachment
   const index = vault?.index ?? null
   const note = index?.note(path)
-  const eligible = note ? isTomeChapter(note) : false
+  const eligible = note ? livro || isTomeChapter(note) : false
 
   // Abre o par só ao trocar de capítulo ou de cofre: o que o próprio Tome grava não reabre o editor.
   useEffect(() => {
@@ -150,6 +172,12 @@ function TomeChapterView({ path, vault }: { path: string; vault: VaultState | nu
   canSaveRef.current = canSave
   const version = vault?.version
   // `version` muda a cada gravação no índice: um artigo novo da Wiki passa a ser link.
+  useImperativeHandle(handle, () => ({
+    async salvarSeMudou() {
+      if (!dirty.current || !canSaveRef.current || !control.current) return true
+      return control.current.salvar()
+    },
+  }), [])
   const linkNames = useMemo(() => tomeLinkNames(index?.allNotes() ?? [], path), [index, version, path])
   const openNote = useCallback(async (dest: string) => {
     if (dirty.current && canSaveRef.current && control.current && !(await control.current.salvar())) return
@@ -205,7 +233,6 @@ function TomeChapterView({ path, vault }: { path: string; vault: VaultState | nu
 
   return (
     <>
-      <PageHeader eyebrow="Runas-Tome · prévia" title={name} meta={folderOf(path)} primary={<a className="btn ghost" href={`#${vaultRoute(path)}`}>Abrir em Notas</a>} />
       {readOnly && <Notice tone="warn" title="Somente leitura">Libere a gravação em Configurações › Cofre para salvar o capítulo.</Notice>}
       {!readOnly && !tome && <Notice tone="warn" title="Sem gravação do Tome">Esta versão do app abre o capítulo, mas não grava a formatação dele. Atualize o app.</Notice>}
       {loaded.status === "carregando" && <p role="status">Abrindo o capítulo…</p>}
@@ -237,6 +264,10 @@ function TomeChapterView({ path, vault }: { path: string; vault: VaultState | nu
           linksAutomaticos={linksAutomaticos}
           linksDoCofre={linksDoCofre}
           aoApontarLink={aoApontarLink}
+          barraDoLivro={{ titulo: shell.titulo }}
+          acoes={shell.acoes}
+          capitulos={shell.capitulos}
+          capitulo={shell.capitulo}
         />
       )}
     </>
