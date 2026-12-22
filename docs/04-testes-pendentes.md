@@ -3325,3 +3325,12 @@ No PC e no celular, com um capítulo de livro aberto em **Livros**:
   aparece.
 - [ ] **Segredos**: um callout `> [!segredo]` do capítulo aparece, e **Ir para** leva à seção dele. Diagramar com
   **Versão dos jogadores** deixa o segredo de fora.
+
+## Renomear com o livro aberto no Tome (ADR 0041, fase 5)
+
+- [ ] Com um capítulo aberto em **Livros** que tem um `[[link]]` para outra nota, renomear a outra nota (pelo menu
+  do sumário ou pela árvore de Notas): o link no capítulo aberto muda para o nome novo, sem aviso de conflito, e
+  salvar depois funciona.
+- [ ] Renomear o próprio capítulo aberto: ele continua aberto, com o nome novo na trilha, e com o que estava escrito.
+- [ ] Digitar no capítulo e renomear outra nota logo em seguida, antes de a barra mostrar **Salvo**: o texto
+  digitado fica salvo.

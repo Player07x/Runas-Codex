@@ -260,6 +260,9 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 
   const rename = useCallback(
     async (from: string, to: string) => {
+      // O que está aberto sem gravar (uma nota, um capítulo no Tome) é gravado antes: a troca dos links reescreve as
+      // notas, e o editor aberto perderia o que mudou ou daria conflito ao gravar.
+      await flushOpenNotes()
       const current = requireIndex()
       const isFolder = !current.hasFile(from)
       const canvasPaths = current.allFiles().filter((f) => extname(f.path) === ".canvas").map((f) => f.path)

@@ -143,3 +143,16 @@ app sem mudar o texto.
 - **As cores do papel** vêm do próprio Tome. O papel do Tome 0.12 lê `--panel-2`, `--line`, `--line-strong` e
   `--highlight`, que no Codex são as cores do tema, e no tema escuro as caixas ficavam escuras com texto escuro.
   `tome-host.css` dá a essas variáveis as cores padrão do Tome dentro do papel, até o pacote ter nomes próprios.
+
+## Fase 5: renomear uma nota atualiza o livro (2026-12-22)
+
+- Renomear uma nota já reescrevia os `[[links]]` de todas as notas, inclusive o sumário do livro e os capítulos. O que
+  faltava era o Tome aberto acompanhar.
+- **Renomear salva o que está aberto antes** (`flushOpenNotes` no começo de `rename`, como já fazia a remoção). Um
+  capítulo com mudanças por salvar é salvo antes de os links serem reescritos.
+- **O Tome reabre o par quando o `.md` muda fora dele**: um link reescrito ao renomear, ou outra versão trazida pela
+  sincronização. Isso só acontece quando não há mudanças por salvar; com mudanças, o salvamento avisa do conflito,
+  como antes. As gravações do próprio Codex (salvar, mudar uma propriedade) não contam como mudança de fora.
+- **Livros segue o capítulo aberto pela posição no sumário** quando o nome dele muda (antes voltava ao primeiro
+  capítulo).
+- O auxiliar não muda ao renomear: ele é achado pelo id na propriedade `tome`, que vai junto com o `.md`.
