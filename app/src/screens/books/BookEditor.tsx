@@ -1,4 +1,4 @@
-import { ChevronLeft, FileDown, FileSearch, LayoutTemplate, Package, Plus, SlidersHorizontal, Trash2 } from "lucide-react"
+import { ChevronLeft, FileDown, FileText, FileSearch, LayoutTemplate, Package, Plus, SlidersHorizontal, Trash2 } from "lucide-react"
 import { lazy, Suspense, useEffect, useRef, useState } from "react"
 import { findBooks, readBook } from "../../core/books"
 import { dirname } from "../../core/text"
@@ -15,6 +15,9 @@ import { useVault } from "../../platform/VaultProvider"
 import { TomeChapterEditor, type TomeChapterHandle } from "../TomeScreen"
 import { BookBinder } from "./BookBinder"
 import { BookReviewDialog } from "./BookReviewDialog"
+import { TomeChapterPdf } from "./TomeChapterPdf"
+import { chapterPdfName } from "../../core/tome-print"
+import { useToast } from "../../components/ui"
 
 const BookPreview = lazy(() => import("./BookPreview"))
 
@@ -42,6 +45,8 @@ export function BookEditor({ book }: { book: IndexedNote }) {
   const [announcement, setAnnouncement] = useState("")
   const [deleting, setDeleting] = useState(false)
   const [reviewing, setReviewing] = useState(false)
+  const [printing, setPrinting] = useState<string | null>(null)
+  const toast = useToast()
   const narrow = useNarrow()
   const chapterEditor = useRef<TomeChapterHandle>(null)
   const locked = Boolean(vault.info?.readOnly || busy || structure.error)
@@ -85,11 +90,18 @@ export function BookEditor({ book }: { book: IndexedNote }) {
     setSelected(path)
   }
   const diagramar = () => { void leaveChapter().then((ok) => { if (ok) setView("previa") }) }
+  // O PDF do capítulo pelas páginas do Tome, cada folha no seu tamanho (seção em paisagem, folhas diferentes).
+  const chapterPdf = () => {
+    if (!current || printing) return
+    const path = current.path
+    void leaveChapter().then((ok) => { if (ok) setPrinting(path) })
+  }
 
   const bookMenu: MenuEntry[] = [
     { label: "Novo capítulo…", icon: <Plus size={16} />, disabled: locked, onSelect: () => { setCreating(true); setView("escrever") } },
     { label: "Metadados do livro…", icon: <SlidersHorizontal size={16} />, onSelect: () => navigate(vaultRoute(book.path)) },
     { label: "Diagramar e exportar…", icon: <FileDown size={16} />, onSelect: diagramar },
+    { label: "PDF do capítulo, como no Tome…", icon: <FileText size={16} />, disabled: !current || Boolean(printing) || view !== "escrever", onSelect: chapterPdf },
     { label: "Exportar livro como pacote…", icon: <Package size={16} />, onSelect: () => requestExport({ items: [bookItem(book.path)] }) },
     { label: "Revisar o livro…", icon: <FileSearch size={16} />, onSelect: () => setReviewing(true) },
   ]
@@ -183,6 +195,11 @@ export function BookEditor({ book }: { book: IndexedNote }) {
         </div>
       </div>}
     </>}
+    {printing && <TomeChapterPdf path={printing} name={index.note(printing)?.name ?? ""} fileName={chapterPdfName(book.name, index.note(printing)?.name ?? "")} onDone={(message, ok) => {
+      setPrinting(null)
+      if (!ok) toast.error(message)
+      else if (message) toast(message)
+    }} />}
     {reviewing && <BookReviewDialog book={book} items={structure.items} locked={locked} onClose={() => setReviewing(false)} onOpenChapter={(path) => { setReviewing(false); setView("escrever"); open(path) }} onOpenBook={() => navigate(vaultRoute(book.path))} />}
     {deleting && <ConfirmDialog title="Excluir livro" confirmLabel="Mandar para a lixeira" danger onClose={() => setDeleting(false)} onConfirm={async () => {
       await flushOpenNotes()

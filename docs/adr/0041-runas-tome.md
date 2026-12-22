@@ -167,3 +167,19 @@ app sem mudar o texto.
 - Usa os mesmos links resolvidos do índice do cofre (`core/book-check.ts`), então vale para o que o Tome grava e para
   o que foi escrito no Obsidian. As propriedades do capítulo ficam de fora, porque não vão para a página.
 - As trocas das gambiarras (U43, G2) continuam embaixo, como antes.
+
+## Fase 5: o PDF de um capítulo com folhas de tamanhos diferentes (2026-12-22)
+
+- O Diagramar (Paged.js) pagina o `.md` com o Estilo do livro: não lê o auxiliar. Um capítulo com uma seção em
+  paisagem, ou com folhas de outro tamanho, saía no PDF todo no tamanho do livro, e sem a formatação do Tome. Isso
+  fica assim até a fase 6, que troca o Diagramar.
+- Novo em **Ações do livro › PDF do capítulo, como no Tome…**: o capítulo aberto é salvo, as folhas que o Tome
+  compõe (`CapitulosPintados`, só leitura) são pintadas fora da tela e cada tamanho de folha vira uma página nomeada
+  do CSS (`@page tome-<largura>x<altura>`, `core/tome-print.ts`). O PDF sai com cada página no tamanho da sua folha.
+- No PC, o PDF sai pelo mesmo `exportPdf` do Diagramar (`printToPDF` com `preferCSSPageSize`), que agora também
+  aceita a superfície do Tome. O Chromium só põe cada folha na página nomeada quando ela está no fluxo normal da
+  página: a superfície vai direto no `<body>` e, na impressão, o resto do app sai com `display: none`.
+- No Android e no navegador, abre o diálogo de impressão do sistema. O Chrome do Android imprime numa folha só, do
+  tamanho escolhido no diálogo (fase 0, prova 4); o PDF fiel no Android fica para a fase 7.
+- O smoke com gravação (`checkTomePdf`) faz o caminho pela tela: põe "Seção na próxima página" num capítulo,
+  deixa só a seção em paisagem, salva, exporta e confere no PDF uma página A4 em pé e uma deitada.

@@ -3369,3 +3369,13 @@ No PC e no celular, com um capítulo de livro aberto em **Livros**:
 - [ ] Um item do sumário que aponta para uma nota apagada aparece como **Item do sumário sem nota**, com **Abrir os
   metadados do livro**.
 - [ ] No celular (ou a 375 px), o diálogo cabe sem rolar de lado e os botões têm 44 px.
+
+## PDF de um capítulo com folhas de tamanhos diferentes (ADR 0041, fase 5)
+
+- [ ] No PC, num capítulo aberto em **Livros**, pôr **Layout › Quebras › Seção na próxima página** no meio do texto
+  e, com o cursor depois da quebra, **Layout › Página › Vale para: Esta seção › Paisagem › Aplicar**.
+- [ ] **Ações do livro › PDF do capítulo, como no Tome…**: o PDF salvo tem as páginas de antes da quebra em pé e as
+  de depois deitadas, com o mesmo texto e a mesma formatação da tela.
+- [ ] Com o tema escuro do Codex, o papel do PDF continua claro.
+- [ ] No Android: o mesmo menu abre o diálogo de impressão (as folhas saem todas no papel escolhido ali; o PDF fiel
+  no celular é da fase 7).

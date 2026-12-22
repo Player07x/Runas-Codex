@@ -1,5 +1,6 @@
 import { checkTransfers } from "./transfer-smoke"
 import { checkTome } from "./tome-smoke"
+import { checkTomePdf } from "./tome-smoke"
 import { DesktopTray } from "./tray"
 import { trayStatusOf } from "./tray-menu"
 import { autostartStatus, refreshAutostart, setAutostart } from "./autostart"
@@ -315,6 +316,8 @@ async function runSmoke(window: BrowserWindow): Promise<void> {
     if (result.vault && !(result.vault as { readOnly: boolean }).readOnly) result.transfers = await checkTransfers(window)
     // ADR 0041: abrir, editar e salvar um capítulo no Runas-Tome (o par .md + auxiliar).
     if (result.vault && !(result.vault as { readOnly: boolean }).readOnly) result.tomeChapter = await checkTome(window)
+    // ADR 0041, fase 5: o PDF de um capítulo do Tome com uma seção em paisagem sai com cada página no seu tamanho.
+    if (result.vault && !(result.vault as { readOnly: boolean }).readOnly) result.tomePdf = await checkTomePdf(window)
     if (result.vault) result.sync = await checkSync(window, desktopSync)
     const shot = argValue("shot")
     if (shot) await writeFile(shot, (await window.webContents.capturePage()).toPNG())
@@ -329,6 +332,7 @@ async function runSmoke(window: BrowserWindow): Promise<void> {
     ok = ok && result.pagePermissions === true
     ok = ok && (!result.sync || (result.sync as { ok?: boolean }).ok === true)
     ok = ok && (!result.tomeChapter || (result.tomeChapter as { ok?: boolean }).ok === true)
+    ok = ok && (!result.tomePdf || (result.tomePdf as { ok?: boolean }).ok === true)
     // `--como-bandeja` (teste da sincronização com a janela fechada): depois do resultado, a janela passa a ser tratada
     // como a da bandeja: o Chromium segura os timers dela, e ela aparece e some (uma que nunca apareceu conta como visível).
     if (comoBandeja) {

@@ -1,0 +1,29 @@
+/* PDF de um capítulo do Tome (ADR 0041, fase 5): as folhas ficam fora da tela e só elas vão para a impressão, cada
+   uma na página nomeada do seu tamanho (as regras @page entram junto, em core/tome-print.ts). As cores do papel são as
+   do Tome, e não as do tema do Codex: no escuro, o papel continua claro. */
+.tome-print {
+  position: fixed; left: -200vw; top: 0; pointer-events: none;
+  --text: #30251e; --panel: #fffdf8; --panel-2: #f0e5cc; --line: #bea56f; --line-strong: #99814e; --highlight: #f3d37e;
+  color: #30251e;
+}
+.tome-print .tome-inteiro-cabecalho { display: none; }
+.tome-print .tome-pagina { margin: 0 0 16px; box-shadow: none; }
+
+/* No Android, enquanto o diálogo de impressão do sistema está aberto (TomeChapterPdf). */
+.tome-print-waiting {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 1000;
+  display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px);
+  padding: 10px 12px 10px 16px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--panel); color: var(--text); box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+}
+
+@media print {
+  /* A superfície fica direto no <body>: o resto do app sai do fluxo, e as folhas ficam no fluxo normal, que é onde o
+     Chromium respeita as páginas nomeadas (@page com o tamanho de cada folha). */
+  body.tome-print-open { background: white !important; margin: 0 !important; }
+  body.tome-print-open > :not(.tome-print) { display: none !important; }
+  body.tome-print-open .tome-print { position: static; left: auto; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  body.tome-print-open .tome-print .tome-paginas, body.tome-print-open .tome-print .tome-inteiro-paginas { overflow: visible; min-height: 0 !important; width: auto !important; }
+  body.tome-print-open .tome-print .tome-pagina { margin: 0; break-after: page; break-inside: avoid; }
+  body.tome-print-open .tome-print .tome-pagina:last-child { break-after: auto; }
+}
