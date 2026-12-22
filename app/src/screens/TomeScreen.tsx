@@ -2,6 +2,7 @@ import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState,
 import { BookOpen } from "lucide-react"
 import { TomeApp, VERSAO, type ControleTome, type DocumentoSalvo, type ImagemParaGuardar, type LinkApontado } from "@runas/tome"
 import "@runas/tome/estilo.css"
+import "./tome-host.css"
 import { ListRow, Notice, PageHeader } from "../components/kit/Layout"
 import { useToast } from "../components/ui"
 import { LinkPreviewCard } from "../components/vault/LinkPreview"
