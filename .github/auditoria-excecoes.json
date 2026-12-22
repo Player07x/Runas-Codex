@@ -1,1 +1,8 @@
-[]
+[
+  {
+    "aviso": "GHSA-rwwr-mcmf-whxp",
+    "pacote": "plist 3.1.0 e 3.1.1 (corrigido na linha 5, a partir da 5.0.1)",
+    "motivo": "plist: recursão sem limite no leitor de plist binário (um arquivo .plist malicioso trava quem o lê). Só entra nas ferramentas de build de macOS e iOS (electron-builder pelo app-builder-lib, @electron/osx-sign e @electron/universal; CLI do Capacitor e native-run), que o Codex não gera, e nenhuma delas lê plist de fora; não vai no app instalado (npm ls plist --omit=dev não acha nada). A correção é a linha 5, só ESM, que nenhum pai pede ainda: o override na raiz não entra pelo lockfile do npm 11.19 sem um npm dedupe, que puxa 13 pacotes com menos de duas semanas (regra 8). Revisar: override com o lockfile feito à mão ou pais que já peçam a linha 5.",
+    "revisarAte": "2027-01-12"
+  }
+]
