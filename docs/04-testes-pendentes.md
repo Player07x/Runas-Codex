@@ -3397,3 +3397,16 @@ No PC e no celular, com um capítulo de livro aberto em **Livros**:
   vermelho. **Sincronizar agora** mostra o motivo; o **X** dispensa o aviso, e com a barra recolhida o aviso fica só
   com o ícone, alinhado aos botões da navegação.
 - [ ] Mapas da Wiki: com mais mapas do que cabem na tela, a lista rola até o último, no PC e no celular.
+
+## Atualizar o Tome sozinho (ADR 0041, 22/12)
+
+Para ligar (depois da versão 1.14.0):
+
+- [x] Criar o token em github.com → Settings → Developer settings → Personal access tokens → **Fine-grained
+  tokens**: dono Player07x, só o repositório **Runas-Codex**, permissões **Contents: Read and write** e **Pull
+  requests: Read and write**. Guardar como o secret `TOME_PR_TOKEN` em Runas-Codex → Settings → Secrets and variables
+  → Actions. Feito em 22/12: o secret aparece no repositório (as permissões não foram conferidas).
+- [ ] Em Actions → **Atualizar o Tome** → **Run workflow**: com a main já no Tome mais novo, o resumo diz que está em
+  dia e nenhum PR abre.
+- [ ] Na próxima Release do Tome, em até uma hora aparece o PR `tome-auto/<versão>`, com o CI rodando e as notas da
+  Release no texto.

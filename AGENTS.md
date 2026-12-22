@@ -67,7 +67,8 @@ um VTT. Leia antes de mexer:
    novo. Prefira o que o projeto já usa. Explique cada dependência nova no PR. **Exceção (ADR 0041):** os pacotes do
    próprio Runas (`@runas/*`, hoje só o `@runas/tome`) vêm da Release do repositório deles, pelo endereço exato do
    arquivo, e não esperam as duas semanas. Continuam com o hash no `package-lock.json` e sem script de instalação, e
-   as dependências deles seguem esta regra inteira.
+   as dependências deles seguem esta regra inteira. Cada Release nova do Tome vira sozinha o PR `tome-auto/<versão>`
+   (workflow **Atualizar o Tome**, ADR 0041): adapte o código nesse branch em vez de abrir outro PR para a mesma versão.
 9. **Interface em português (pt-BR)**, no visual Órbita: cores pelas variáveis de `app/src/styles/tokens.css`
    (`--cyan`, `--gold`, `--panel`…), temas escuro e claro, funcionar a partir de 320 px de largura (celular) sem
    rolagem para os lados, alvos de toque de 44 px no celular.

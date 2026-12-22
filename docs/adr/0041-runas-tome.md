@@ -184,3 +184,24 @@ app sem mudar o texto.
   tamanho escolhido no diálogo (fase 0, prova 4); o PDF fiel no Android fica para a fase 7.
 - O smoke com gravação (`checkTomePdf`) faz o caminho pela tela: põe "Seção na próxima página" num capítulo,
   deixa só a seção em paisagem, salva, exporta e confere no PDF uma página A4 em pé e uma deitada.
+
+## Atualização automática (2026-12-22)
+
+- O workflow **Atualizar o Tome** (`.github/workflows/tome-atualizar.yml`, com o script `.github/tome-atualizar.mjs`)
+  abre sozinho o PR de cada versão nova do Tome. De hora em hora (e pelo botão **Run workflow**) ele compara a Release
+  mais nova do Runas-Tome com a do `app/package.json` da main. As Releases 0.x são pré-release, então ele lê a lista
+  inteira, e não o `/releases/latest`, que não as vê.
+- Havendo versão nova, ele baixa o `.tgz`, confere o SHA-256 publicado ao lado e troca só o endereço e o hash
+  (`npm install --package-lock-only --ignore-scripts`, nada instalado e nenhum script rodado). O hash que vai para o
+  lock tem de ser o do arquivo conferido. Os pacotes que mudarem junto no lock (dependências novas do Tome) aparecem
+  no PR com a data de publicação e o script de instalação, para conferir a regra 8.
+- O PR é o `tome-auto/<versão>`, com as notas das Releases puladas. **Ele não mescla nada:** quem mescla segue o
+  `AGENTS.md`, e se a API do Tome mudou e o CI ficar vermelho, o código se adapta nesse mesmo branch.
+- Ele não abre PR quando um PR feito à mão já leva o Codex à mesma versão ou a uma mais nova, nem quando o PR do robô
+  para essa versão foi fechado. Fecha os PRs dele que ficaram para trás (a main já chegou lá, um PR feito à mão cobre,
+  ou saiu uma versão mais nova), a não ser que alguém tenha posto commits neles.
+- **Token:** um PR aberto pelo `GITHUB_TOKEN` não dispara o CI, e o repositório não deixa o Actions abrir PR. O
+  workflow usa o secret `TOME_PR_TOKEN`: um token *fine-grained* do dono, só para o Player07x/Runas-Codex, com
+  **Contents** e **Pull requests** de escrita. Sem o secret, o workflow só avisa que está desligado. Quando o token
+  vencer, o aviso volta, e basta trocar o secret.
+- Nada mudou no Tome: o aviso não vem da Release dele. Uma hora de espera não atrapalha, e o token fica num lugar só.
