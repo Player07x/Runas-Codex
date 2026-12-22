@@ -65,8 +65,9 @@ function TrayRuntime() {
     if (background) void background.setTrayStatus(trayStatus(status, Date.now(), { readOnly, world: openWorld })).catch(() => undefined)
   }, [background, status, readOnly, openWorld, minute])
 
-  // O erro da rodada aparece na própria linha de estado (e no ícone): aqui não há mais o que avisar.
-  useEffect(() => background?.onTraySyncNow(() => { void service?.syncNow().catch(() => undefined) }), [background, service])
+  // "Sincronizar agora" da bandeja é um pedido da pessoa, como o botão da tela: um par fora de alcance vira erro na linha
+  // de estado (e no ícone). Por isso não há mais o que avisar aqui.
+  useEffect(() => background?.onTraySyncNow(() => { void service?.syncNow({ manual: true }).catch(() => undefined) }), [background, service])
 
   const peers = status?.peers.length ?? null
   const before = useRef<number | null>(null)
