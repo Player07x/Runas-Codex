@@ -155,6 +155,6 @@ Em 21/12 a auditoria acusou dois avisos altos novos, publicados no mesmo dia:
   - com eles, `parse5` 7.3.0 → 8.1.1 (07/11) e `entities` 6.0.1 → 9.0.0 (29/10).
   Todas têm mais de duas semanas e nenhuma tem script de instalação.
 - [GHSA-rwwr-mcmf-whxp](https://github.com/advisories/GHSA-rwwr-mcmf-whxp): plist 3.1, recursão sem limite no leitor
-  binário. Virou exceção até 12/01. Ele só entra nas ferramentas de build de macOS e iOS, que o Codex não gera, e não
+  binário. Virou exceção até 12/01, aprovada pelo João em 22/12. Ele só entra nas ferramentas de build de macOS e iOS, que o Codex não gera, e não
   vai no app instalado. A correção é a linha 5, só ESM. O override na raiz só entra no lockfile com um `npm dedupe`,
   que traz 13 pacotes com menos de duas semanas.
