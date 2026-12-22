@@ -156,3 +156,14 @@ app sem mudar o texto.
 - **Livros segue o capítulo aberto pela posição no sumário** quando o nome dele muda (antes voltava ao primeiro
   capítulo).
 - O auxiliar não muda ao renomear: ele é achado pelo id na propriedade `tome`, que vai junto com o `.md`.
+
+## Fase 5: a conferência do livro (2026-12-22)
+
+- **Revisar o livro** passa a começar pela conferência: itens do sumário que não acham a nota e, em cada capítulo,
+  links para notas que não existem, imagens e anexos que não estão no cofre, inclusões (`![[nota]]`) e títulos ou
+  blocos (`#título`, `#^bloco`) que não existem e nomes que valem para mais de uma nota. Cada lugar tem o botão
+  **Abrir o capítulo** (ou **Abrir os metadados do livro**, para o sumário).
+- Só lê: nada é trocado sozinho, porque o certo (criar a nota, trocar o nome, apagar o link) depende do livro.
+- Usa os mesmos links resolvidos do índice do cofre (`core/book-check.ts`), então vale para o que o Tome grava e para
+  o que foi escrito no Obsidian. As propriedades do capítulo ficam de fora, porque não vão para a página.
+- As trocas das gambiarras (U43, G2) continuam embaixo, como antes.

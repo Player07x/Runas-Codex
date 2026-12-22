@@ -3359,3 +3359,13 @@ No PC e no celular, com um capítulo de livro aberto em **Livros**:
 - [ ] Renomear o próprio capítulo aberto: ele continua aberto, com o nome novo na trilha, e com o que estava escrito.
 - [ ] Digitar no capítulo e renomear outra nota logo em seguida, antes de a barra mostrar **Salvo**: o texto
   digitado fica salvo.
+
+## Conferência do livro (ADR 0041, fase 5)
+
+- [ ] Num livro com um link para uma nota que não existe e uma imagem que não está no cofre, **Ações do livro ›
+  Revisar o livro…** mostra os dois em **Conferência**, com a linha de cada um.
+- [ ] **Abrir o capítulo** fecha o diálogo e abre o capítulo no Tome; corrigir o link e abrir Revisar de novo tira o
+  item da lista.
+- [ ] Um item do sumário que aponta para uma nota apagada aparece como **Item do sumário sem nota**, com **Abrir os
+  metadados do livro**.
+- [ ] No celular (ou a 375 px), o diálogo cabe sem rolar de lado e os botões têm 44 px.
