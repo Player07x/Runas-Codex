@@ -6,7 +6,7 @@ Quem está trabalhando em quê, para dois agentes não mexerem nos mesmos arquiv
 
 | Tarefa | Pedido | Situação |
 |---|---|---|
-| Runas-Tome no Codex, fase 5: Livros abre cada capítulo no Tome | [ADR 0041](../adr/0041-runas-tome.md) | quase toda lançada na 1.14.0 em 22/12 (Tome 0.12.2); falta o PR #291 (Tome 0.13.0: inclusões de nota e Estilo do livro no Tome), aberto em 24/12. Depois vêm a fase 6 (o Tome exporta EPUB, DOCX e os outros formatos, no lugar do Diagramar) e a fase 7 (o PDF fiel no Android) |
+| Runas-Tome no Codex, fase 5: Livros abre cada capítulo no Tome | [ADR 0041](../adr/0041-runas-tome.md) | quase toda lançada na 1.14.0 em 22/12 (Tome 0.12.2); o resto (#291, Tome 0.13.0: inclusões de nota e Estilo do livro no Tome) foi mesclado em 24/12 e sai na próxima versão. Depois vêm a fase 6 (o Tome exporta EPUB, DOCX e os outros formatos, no lugar do Diagramar) e a fase 7 (o PDF fiel no Android) |
 
 ### Lançadas, com o pedido ainda nesta pasta
 
