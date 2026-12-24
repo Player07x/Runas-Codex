@@ -185,6 +185,22 @@ app sem mudar o texto.
 - O smoke com gravação (`checkTomePdf`) faz o caminho pela tela: põe "Seção na próxima página" num capítulo,
   deixa só a seção em paisagem, salva, exporta e confere no PDF uma página A4 em pé e uma deitada.
 
+## Fase 5: inclusões e Estilo do livro no Tome (2026-12-24)
+
+- **Inclusões (`![[Nota]]` sozinho na linha).** O Tome 0.13.0 compõe o texto da nota na página, como no livro, e
+  pede o Markdown ao Codex (`resolverInclusao`). O Codex lê a nota pelo índice (`core/tome-book.ts`,
+  `tomeInclusion`): sem o frontmatter, só o trecho de `#Título` ou `#^bloco` (as mesmas regras de `core/sections.ts`),
+  nada para o próprio capítulo, anexos e notas de `Notas/` com o PIN fechado (aparece "Nota incluída não encontrada").
+- O Tome compõe de novo quando a função troca. Para não recompor a cada gravação do cofre, `TomeInclusions` devolve a
+  mesma função enquanto as notas que o capítulo mostra dão o mesmo texto: só a mudança de uma delas refaz a página.
+- No Tome, `[[Nota]]`, `[[#Título]]` e `![[Nota]]` digitados viram link, referência e inclusão ao fechar os colchetes.
+- **Estilo do livro.** Em Livros, o Estilo do livro (ADR 0033: modelo e o que o livro muda) vira o tema e o texto que
+  os capítulos usam enquanto não escolhem os seus (`tomeBookStyle`): fontes, cor do texto e do papel, colunas, página
+  e margens do tamanho do livro (`pagina:`), corpo, entrelinha, alinhamento, recuo, espaço entre parágrafos,
+  hifenização e largura das tabelas. O auxiliar do capítulo guarda só o que o capítulo muda por cima. O estilo vale ao
+  abrir o capítulo; o PDF do capítulo usa o mesmo estilo e as mesmas inclusões.
+- Fora de Livros (`/tome/<nota>`), o capítulo abre sem o estilo do livro, como antes.
+
 ## Atualização automática (2026-12-22)
 
 - O workflow **Atualizar o Tome** (`.github/workflows/tome-atualizar.yml`, com o script `.github/tome-atualizar.mjs`)

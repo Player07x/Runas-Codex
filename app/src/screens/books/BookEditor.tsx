@@ -1,6 +1,10 @@
 import { ChevronLeft, FileDown, FileText, FileSearch, LayoutTemplate, Package, Plus, SlidersHorizontal, Trash2 } from "lucide-react"
-import { lazy, Suspense, useEffect, useRef, useState } from "react"
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
+import type { EstiloDoLivro } from "@runas/tome"
 import { findBooks, readBook } from "../../core/books"
+import { bookStyle } from "../../core/book-style"
+import { previewSettings } from "../../core/books-preview"
+import { tomeBookStyle } from "../../core/tome-book"
 import { dirname } from "../../core/text"
 import type { IndexedNote } from "../../core/vault-index"
 import { useNarrow } from "../../components/editor/use-narrow"
@@ -34,6 +38,10 @@ type View = "escrever" | "previa"
 export function BookEditor({ book }: { book: IndexedNote }) {
   const vault = useVault(), index = vault.index!
   const structure = readBook(index, book)
+  // O Estilo do livro vale no Tome por baixo do tema de cada capítulo; a chave em texto mantém o objeto enquanto ele
+  // não muda (o Tome usa o que valia ao abrir o capítulo).
+  const styleKey = JSON.stringify(tomeBookStyle(bookStyle(index, book), previewSettings(book).size))
+  const estilo = useMemo(() => JSON.parse(styleKey) as EstiloDoLivro, [styleKey])
   const chapters = structure.items.flatMap((item) => (item.note ? [item.note.path] : []))
   const [selected, setSelected] = useState<string | undefined>(() => chapters[0])
   const [view, setView] = useState<View>("escrever")
@@ -181,6 +189,7 @@ export function BookEditor({ book }: { book: IndexedNote }) {
           path={current.path}
           vault={vault}
           livro
+          estilo={estilo}
           shell={{ titulo: trail, capitulos: binder, acoes: actions, capitulo: position >= 0 ? { atual: position + 1, total: chapters.length } : undefined }}
         />
       </div> : <div className="book-empty">
@@ -195,7 +204,7 @@ export function BookEditor({ book }: { book: IndexedNote }) {
         </div>
       </div>}
     </>}
-    {printing && <TomeChapterPdf path={printing} name={index.note(printing)?.name ?? ""} fileName={chapterPdfName(book.name, index.note(printing)?.name ?? "")} onDone={(message, ok) => {
+    {printing && <TomeChapterPdf path={printing} estilo={estilo} name={index.note(printing)?.name ?? ""} fileName={chapterPdfName(book.name, index.note(printing)?.name ?? "")} onDone={(message, ok) => {
       setPrinting(null)
       if (!ok) toast.error(message)
       else if (message) toast(message)
