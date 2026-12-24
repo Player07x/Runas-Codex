@@ -201,6 +201,22 @@ app sem mudar o texto.
   abrir o capítulo; o PDF do capítulo usa o mesmo estilo e as mesmas inclusões.
 - Fora de Livros (`/tome/<nota>`), o capítulo abre sem o estilo do livro, como antes.
 
+## Fase 6: o livro inteiro em PDF e em Word pelo Tome (2026-12-24)
+
+- Em Livros, **Exportar o livro (PDF ou Word)…** exporta o livro inteiro pelo Tome 0.15.0
+  (`screens/books/TomeBookExport.tsx`, `core/tome-export.ts`). Os capítulos vêm da estrutura do livro, na ordem, como
+  o Tome os abre (o `.md` e o auxiliar). O Estilo do livro vale por baixo, e as inclusões e as imagens do cofre entram.
+- **Word**: `exportarDocx`. As imagens são lidas antes (o Tome pede cada uma na hora, sem esperar). PNG, JPEG e GIF
+  entram; WebP, AVIF e SVG ficam de fora.
+- **PDF**: o `LivroImpresso` do Tome pinta o livro inteiro fora da tela, com a numeração seguindo de um capítulo ao
+  outro, e o PDF sai pelo mesmo caminho do PDF do capítulo (`printToPDF` no PC, o diálogo de impressão do sistema nas
+  outras plataformas). Há dois perfis:
+  - **Tela**: a folha do tamanho final, com marcadores e tags.
+  - **Gráfica**: sangria de 0 a 10 mm e marcas de corte. O livro que já tem `sangria_mm` ou `marcas_corte` (Estilo do
+    livro) abre a janela na Gráfica, com os valores dele.
+- O Diagramar (Paged.js) continua para os outros formatos (EPUB, HTML, RTF, site, Markdown) e para a versão dos
+  jogadores, que tira os segredos do mestre. A exportação pelo Tome leva o livro como o autor o vê.
+
 ## Atualização automática (2026-12-22)
 
 - O workflow **Atualizar o Tome** (`.github/workflows/tome-atualizar.yml`, com o script `.github/tome-atualizar.mjs`)
