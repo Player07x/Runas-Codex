@@ -3410,3 +3410,21 @@ Para ligar (depois da versão 1.14.0):
   dia e nenhum PR abre.
 - [ ] Na próxima Release do Tome, em até uma hora aparece o PR `tome-auto/<versão>`, com o CI rodando e as notas da
   Release no texto.
+
+## Inclusões e Estilo do livro no Tome (ADR 0041, fase 5, Tome 0.13.0)
+
+- [ ] Num capítulo de um livro, digitar `![[<nome de um artigo da Wiki>]]` numa linha sozinha: ao fechar os
+  colchetes, o texto do artigo aparece na página (títulos, texto, tabelas). Um clique nele seleciona a inclusão
+  inteira; Delete apaga. Salvar e abrir o `.md` em Notas: a linha continua `![[…]]`.
+- [ ] Com o capítulo aberto, mudar o artigo incluído em Notas (outra janela ou o celular, pela sincronização): a página
+  do Tome mostra o texto novo sem fechar o capítulo.
+- [ ] `![[Artigo#Seção]]` mostra só a seção; `![[Nota que não existe]]` mostra "Nota incluída não encontrada"; uma
+  nota de `Notas/` com o PIN fechado também não aparece.
+- [ ] `[[Artigo]]` e `[[Artigo|outro texto]]` digitados viram link do cofre (Ctrl+clique abre a nota);
+  `[[#Título do capítulo]]` vira referência cruzada. Ctrl+Z volta ao texto digitado.
+- [ ] Estilo do livro: num livro com o modelo trocado nos metadados (por exemplo `modelo: romance`), os capítulos
+  abrem no Tome com as fontes, o papel, o corpo e o alinhamento do modelo. Um capítulo com fonte própria continua com
+  a dele. Mudar `pagina: A5` no livro: o capítulo abre de novo em A5.
+- [ ] **PDF do capítulo, como no Tome…** sai com a nota incluída e com o estilo do livro.
+- [ ] **PC ↔ celular:** com o mesmo cofre sincronizado, salvar um capítulo com uma inclusão e formatação no PC e abrir
+  no celular (e o contrário): o capítulo abre igual dos dois lados, com a inclusão e a formatação.

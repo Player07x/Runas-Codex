@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react"
 import { BookOpen } from "lucide-react"
-import { TomeApp, VERSAO, type ControleTome, type DocumentoSalvo, type ImagemParaGuardar, type LinkApontado } from "@runas/tome"
+import { TomeApp, VERSAO, type ControleTome, type DocumentoSalvo, type EstiloDoLivro, type ImagemParaGuardar, type LinkApontado } from "@runas/tome"
 import "@runas/tome/estilo.css"
 import "./tome-host.css"
 import { ListRow, Notice, PageHeader } from "../components/kit/Layout"
@@ -10,6 +10,7 @@ import type { PropertyValue } from "../core/properties"
 import { noteName } from "../core/text"
 import { chapterSecrets, type ChapterSecret } from "../core/tome-secrets"
 import { resolveTomeLink, tomeLinkNames } from "../core/tome-links"
+import { TomeInclusions, tomeInclusion } from "../core/tome-book"
 import { loadTomeImages, tomeImageFileName, type TomeImages } from "../core/tome-images"
 import { editorPair, isTomeChapter, openTomeChapter, saveTomeChapter, tomeIdUsedByOther, type TomeChapter, type TomeChapterVault } from "../core/tome-chapters"
 import { isNotesLocked } from "../lib/notes-lock"
@@ -94,7 +95,11 @@ export type TomeChapterHandle = {
  * O capítulo aberto no Tome, gravado como par (`.md` + auxiliar). `livro` abre qualquer nota da estrutura de um livro,
  * mesmo fora de `Livros/` e sem a propriedade `tome`: ela ganha a propriedade ao ser salva no Tome.
  */
-export function TomeChapterEditor({ path, vault, shell, livro = false, ref: handle }: { path: string; vault: VaultState | null; shell: TomeShell; livro?: boolean; ref?: Ref<TomeChapterHandle> }) {
+/**
+ * `estilo`: o Estilo do livro do capítulo (Livros), que o Tome usa por baixo do tema do capítulo; vale ao abrir o
+ * capítulo.
+ */
+export function TomeChapterEditor({ path, vault, shell, livro = false, estilo, ref: handle }: { path: string; vault: VaultState | null; shell: TomeShell; livro?: boolean; estilo?: EstiloDoLivro; ref?: Ref<TomeChapterHandle> }) {
   const toast = useToast()
   const [loaded, setLoaded] = useState<Loaded>({ status: "carregando" })
   // O par salvo por último: a próxima gravação confere que o `.md` não mudou fora do Tome desde então.
@@ -227,6 +232,11 @@ export function TomeChapterEditor({ path, vault, shell, livro = false, ref: hand
     saveTomeChapter(writer, chapter, saved).catch((error: unknown) => toastRef.current.error(error))
   }, [])
   const linkNames = useMemo(() => tomeLinkNames(index?.allNotes() ?? [], path), [index, version, path])
+  // As inclusões (`![[Nota]]` sozinho na linha): o texto da nota pelo índice. A função só troca (e o Tome só compõe de
+  // novo) quando uma nota que o capítulo mostra muda.
+  const inclusions = useRef(new TomeInclusions())
+  const resolverInclusao = useMemo(() => index ? inclusions.current.resolver(path, (target) => tomeInclusion(index, path, target, isNotesLocked)) : undefined,
+    [index, version, path])
   const openNote = useCallback(async (dest: string) => {
     if (dirty.current && canSaveRef.current && control.current && !(await control.current.salvar())) return
     navigate(noteRoute(dest))
@@ -348,6 +358,8 @@ export function TomeChapterEditor({ path, vault, shell, livro = false, ref: hand
           aoSalvar={tome && !readOnly ? aoSalvar : undefined}
           idDeOutro={idDeOutro}
           resolverImagem={resolverImagem}
+          resolverInclusao={resolverInclusao}
+          estiloDoLivro={estilo}
           guardarImagem={tome && !readOnly ? guardarImagem : undefined}
           ref={control}
           aoMudar={aoMudar}
