@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { CapitulosPintados, type CapituloInteiro } from "@runas/tome"
+import { CapitulosPintados, type CapituloInteiro, type EstiloDoLivro } from "@runas/tome"
 import "@runas/tome/estilo.css"
 import { editorPair, openTomeChapter } from "../../core/tome-chapters"
+import { tomeInclusion } from "../../core/tome-book"
+import { isNotesLocked } from "../../lib/notes-lock"
 import { loadTomeImages, type TomeImages } from "../../core/tome-images"
 import { sheetPageCss, sheetPageName, sheetSizeOf } from "../../core/tome-print"
 import { useVault } from "../../platform/VaultProvider"
@@ -17,7 +19,8 @@ const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => r
  * (`core/tome-print.ts`). No PC, o PDF sai pelo `printToPDF` do Electron, que respeita as páginas nomeadas; nas outras
  * plataformas, abre o diálogo de impressão do sistema. O capítulo já foi salvo antes (Livros salva ao sair dele).
  */
-export function TomeChapterPdf({ path, name, fileName, onDone }: { path: string; name: string; fileName: string; onDone(message: string, ok: boolean): void }) {
+/** `estilo`: o Estilo do livro, por baixo do tema do capítulo, como no editor. */
+export function TomeChapterPdf({ path, name, fileName, estilo, onDone }: { path: string; name: string; fileName: string; estilo?: EstiloDoLivro; onDone(message: string, ok: boolean): void }) {
   const vault = useVault()
   const surface = useRef<HTMLDivElement>(null)
   const [chapter, setChapter] = useState<{ capitulo: CapituloInteiro; images?: TomeImages } | null>(null)
@@ -30,6 +33,9 @@ export function TomeChapterPdf({ path, name, fileName, onDone }: { path: string;
   // Uma função nova a cada desenho faria o Tome compor e pintar as folhas de novo, sem as marcas de tamanho.
   const images = chapter?.images
   const resolverImagem = useMemo(() => images && ((src: string) => images.resolve(src)), [images])
+  // As inclusões saem com o texto que as notas têm agora (o PDF é feito de uma vez, sem esperar mudanças).
+  const index = vault.index
+  const resolverInclusao = useMemo(() => index ? (target: string) => tomeInclusion(index, path, target, isNotesLocked) : undefined, [index, path])
 
   useEffect(() => {
     const index = vault.index
@@ -95,7 +101,7 @@ export function TomeChapterPdf({ path, name, fileName, onDone }: { path: string;
   // O aviso de espera fica dentro do app, não no <body>: na impressão, ele some junto com o resto do app.
   return <>
     {createPortal(<div ref={surface} className="tome-print" aria-hidden="true" aria-busy={busy}>
-      {chapter && <CapitulosPintados capitulos={[chapter.capitulo]} aoClicar={() => {}} resolverImagem={resolverImagem} />}
+      {chapter && <CapitulosPintados capitulos={[chapter.capitulo]} aoClicar={() => {}} resolverImagem={resolverImagem} resolverInclusao={resolverInclusao} estiloDoLivro={estilo} />}
     </div>, document.body)}
     {waiting && <div className="tome-print-waiting" role="status">
       <span>No diálogo de impressão, escolha Salvar como PDF. Quando terminar, volte aqui.</span>
