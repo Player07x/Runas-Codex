@@ -3428,3 +3428,15 @@ Para ligar (depois da versão 1.14.0):
 - [ ] **PDF do capítulo, como no Tome…** sai com a nota incluída e com o estilo do livro.
 - [ ] **PC ↔ celular:** com o mesmo cofre sincronizado, salvar um capítulo com uma inclusão e formatação no PC e abrir
   no celular (e o contrário): o capítulo abre igual dos dois lados, com a inclusão e a formatação.
+
+## O livro inteiro em PDF e em Word pelo Tome (ADR 0041, fase 6, Tome 0.15.0)
+
+- [ ] Num livro, **⋯ › Exportar o livro (PDF ou Word)…**, Word: o `.docx` abre no Word ou no LibreOffice com todos
+  os capítulos, na ordem do livro, cada um numa página nova, com as imagens, as fichas, as tabelas e as notas incluídas.
+- [ ] PDF, **Tela**: o PDF tem as páginas do tamanho do livro, a numeração seguindo de um capítulo ao outro e, no
+  painel do leitor de PDF, os títulos como marcadores.
+- [ ] PDF, **Gráfica**, com 3 mm e marcas de corte: cada página fica maior que o livro. O papel passa da linha do
+  corte, e as oito marcas ficam nos cantos, fora dela. Num livro com `sangria_mm` no Estilo do livro, a janela já abre na
+  Gráfica com esse valor.
+- [ ] Com o Codex no tema escuro, o PDF sai com o papel do livro (claro), não com o fundo do app.
+- [ ] No celular: o diálogo de impressão do sistema abre com o livro inteiro, e **Concluir** volta ao livro.

@@ -20,6 +20,7 @@ import { TomeChapterEditor, type TomeChapterHandle } from "../TomeScreen"
 import { BookBinder } from "./BookBinder"
 import { BookReviewDialog } from "./BookReviewDialog"
 import { TomeChapterPdf } from "./TomeChapterPdf"
+import { TomeBookExport } from "./TomeBookExport"
 import { chapterPdfName } from "../../core/tome-print"
 import { useToast } from "../../components/ui"
 
@@ -53,6 +54,7 @@ export function BookEditor({ book }: { book: IndexedNote }) {
   const [announcement, setAnnouncement] = useState("")
   const [deleting, setDeleting] = useState(false)
   const [reviewing, setReviewing] = useState(false)
+  const [exportingBook, setExportingBook] = useState(false)
   const [printing, setPrinting] = useState<string | null>(null)
   const toast = useToast()
   const narrow = useNarrow()
@@ -109,6 +111,7 @@ export function BookEditor({ book }: { book: IndexedNote }) {
     { label: "Novo capítulo…", icon: <Plus size={16} />, disabled: locked, onSelect: () => { setCreating(true); setView("escrever") } },
     { label: "Metadados do livro…", icon: <SlidersHorizontal size={16} />, onSelect: () => navigate(vaultRoute(book.path)) },
     { label: "Diagramar e exportar…", icon: <FileDown size={16} />, onSelect: diagramar },
+    { label: "Exportar o livro (PDF ou Word)…", icon: <FileDown size={16} />, disabled: Boolean(printing) || exportingBook, onSelect: () => { void leaveChapter().then((ok) => { if (ok) setExportingBook(true) }) } },
     { label: "PDF do capítulo, como no Tome…", icon: <FileText size={16} />, disabled: !current || Boolean(printing) || view !== "escrever", onSelect: chapterPdf },
     { label: "Exportar livro como pacote…", icon: <Package size={16} />, onSelect: () => requestExport({ items: [bookItem(book.path)] }) },
     { label: "Revisar o livro…", icon: <FileSearch size={16} />, onSelect: () => setReviewing(true) },
@@ -206,6 +209,11 @@ export function BookEditor({ book }: { book: IndexedNote }) {
     </>}
     {printing && <TomeChapterPdf path={printing} estilo={estilo} name={index.note(printing)?.name ?? ""} fileName={chapterPdfName(book.name, index.note(printing)?.name ?? "")} onDone={(message, ok) => {
       setPrinting(null)
+      if (!ok) toast.error(message)
+      else if (message) toast(message)
+    }} />}
+    {exportingBook && <TomeBookExport book={book} estilo={estilo} onDone={(message, ok) => {
+      setExportingBook(false)
       if (!ok) toast.error(message)
       else if (message) toast(message)
     }} />}
