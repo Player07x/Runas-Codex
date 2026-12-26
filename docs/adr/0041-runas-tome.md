@@ -203,7 +203,7 @@ app sem mudar o texto.
 
 ## Fase 6: o livro inteiro em PDF e em Word pelo Tome (2026-12-24)
 
-- Em Livros, **Exportar o livro (PDF ou Word)…** exporta o livro inteiro pelo Tome 0.15.0
+- Em Livros, **Exportar o livro (PDF ou Word)…** (o nome até a 0.15.0) exporta o livro inteiro pelo Tome 0.15.0
   (`screens/books/TomeBookExport.tsx`, `core/tome-export.ts`). Os capítulos vêm da estrutura do livro, na ordem, como
   o Tome os abre (o `.md` e o auxiliar). O Estilo do livro vale por baixo, e as inclusões e as imagens do cofre entram.
 - **Word**: `exportarDocx`. As imagens são lidas antes (o Tome pede cada uma na hora, sem esperar). PNG, JPEG e GIF
@@ -216,6 +216,17 @@ app sem mudar o texto.
     livro) abre a janela na Gráfica, com os valores dele.
 - O Diagramar (Paged.js) continua para os outros formatos (EPUB, HTML, RTF, site, Markdown) e para a versão dos
   jogadores, que tira os segredos do mestre. A exportação pelo Tome leva o livro como o autor o vê.
+
+### EPUB, HTML, Markdown e texto pelo Tome (2026-12-25)
+
+- O item passa a ser **Exportar o livro…**, com o Tome 0.16.0: além do PDF e do Word, `exportarEpub`, `exportarHtml`,
+  `exportarMarkdown` e `exportarTexto`, com os mesmos capítulos, o mesmo Estilo do livro e as mesmas inclusões. O EPUB
+  e o HTML levam as imagens (as mesmas do Word: PNG, JPEG e GIF, e as formas em SVG); o Markdown e o texto, não.
+- O EPUB e o HTML se ajustam à tela: sem as páginas do livro (colunas, cabeçalho, rodapé, números), com as notas no fim
+  de cada capítulo. O Markdown sai num `.md` só, sem as propriedades dos capítulos, com os links do cofre só com o
+  texto, para abrir fora do Obsidian.
+- O Diagramar continua para a versão dos jogadores, o RTF e o site; os formatos dele que o Tome já faz saem do
+  Diagramar quando ele passar a usar o Tome (o resto da fase 6).
 
 ## Atualização automática (2026-12-22)
 

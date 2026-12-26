@@ -3431,7 +3431,7 @@ Para ligar (depois da versão 1.14.0):
 
 ## O livro inteiro em PDF e em Word pelo Tome (ADR 0041, fase 6, Tome 0.15.0)
 
-- [ ] Num livro, **⋯ › Exportar o livro (PDF ou Word)…**, Word: o `.docx` abre no Word ou no LibreOffice com todos
+- [ ] Num livro, **⋯ › Exportar o livro…**, Word: o `.docx` abre no Word ou no LibreOffice com todos
   os capítulos, na ordem do livro, cada um numa página nova, com as imagens, as fichas, as tabelas e as notas incluídas.
 - [ ] PDF, **Tela**: o PDF tem as páginas do tamanho do livro, a numeração seguindo de um capítulo ao outro e, no
   painel do leitor de PDF, os títulos como marcadores.
@@ -3440,3 +3440,16 @@ Para ligar (depois da versão 1.14.0):
   Gráfica com esse valor.
 - [ ] Com o Codex no tema escuro, o PDF sai com o papel do livro (claro), não com o fundo do app.
 - [ ] No celular: o diálogo de impressão do sistema abre com o livro inteiro, e **Concluir** volta ao livro.
+
+## O livro em EPUB, HTML, Markdown e texto pelo Tome (ADR 0041, fase 6, Tome 0.16.0)
+
+- [ ] Num livro, **⋯ › Exportar o livro…**, EPUB: o arquivo abre num leitor de livros (Calibre, Kobo, Apple Books ou
+  Google Play Livros) com todos os capítulos na ordem, o sumário do leitor com os capítulos e os títulos de nível 2, as
+  imagens e as notas no fim de cada capítulo, com o link de volta. No modo noturno do leitor, o texto das caixas e das
+  fichas continua legível.
+- [ ] HTML: o arquivo abre no navegador sem internet, com as imagens, as fontes do Estilo do livro (se instaladas) e o
+  sumário com links.
+- [ ] Markdown: o `.md` abre em outro editor com os títulos, as listas, as tabelas e as notas; os links do cofre
+  aparecem só com o texto, e as notas incluídas (`![[Nota]]`) aparecem no lugar.
+- [ ] Texto: o `.txt` tem só as palavras, com os títulos sublinhados e as notas no fim de cada capítulo.
+- [ ] No celular, cada formato vai para onde o Android salva os arquivos (o mesmo caminho do Word).

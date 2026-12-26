@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { exportarDocx, LivroImpresso, type EstiloDoLivro, type OpcoesImpressao, type RecursoImagem } from "@runas/tome"
+import { exportarDocx, exportarEpub, exportarHtml, exportarMarkdown, exportarTexto, LivroImpresso, type EstiloDoLivro, type OpcoesImpressao, type RecursoImagem } from "@runas/tome"
 import "@runas/tome/estilo.css"
 import { ChoiceGroup } from "../../components/kit/ChoiceGroup"
 import { Modal } from "../../components/ui"
@@ -13,12 +13,24 @@ import { useVault } from "../../platform/VaultProvider"
 import { tomeVaultOf } from "../TomeScreen"
 import "./tome-print.css"
 
-type Format = "pdf" | "docx"
+type Format = "pdf" | "docx" | "epub" | "html" | "md" | "txt"
+type FileFormat = Exclude<Format, "pdf">
+
+/** Os formatos que saem como arquivo (o PDF passa pela impressão): o rótulo, o tipo MIME e o que cada um leva. */
+const FILES: Record<FileFormat, { label: string; mime: string; note: string }> = {
+  docx: { label: "Word (.docx)", mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", note: "O Word pagina de novo: as quebras podem cair em outro lugar, e as fontes vêm das instaladas no computador." },
+  epub: { label: "EPUB", mime: "application/epub+zip", note: "Para ler num leitor de livros digitais: o texto se ajusta à tela, sem as páginas do livro. As notas ficam no fim de cada capítulo." },
+  html: { label: "Página da web (.html)", mime: "text/html", note: "Um arquivo só, que abre em qualquer navegador sem internet, com as imagens dentro. O texto se ajusta à tela, sem as páginas do livro." },
+  md: { label: "Markdown (.md)", mime: "text/markdown", note: "O livro num .md só, sem as propriedades dos capítulos. Os links do cofre ficam só com o texto, e a formatação do Tome (estilos, cores, a página) não vai." },
+  txt: { label: "Texto (.txt)", mime: "text/plain", note: "Só as palavras, com os títulos sublinhados e as notas no fim de cada capítulo." },
+}
+const EXTENSION: Record<FileFormat, string> = { docx: "docx", epub: "epub", html: "html", md: "md", txt: "txt" }
 
 /**
- * Exportar o livro inteiro pelo Runas-Tome (ADR 0041, fase 6): o Word ou o PDF, com os capítulos como o Tome os mostra
- * e o Estilo do livro por baixo. O PDF é para a tela (marcadores e tags) ou para a gráfica (sangria e marcas de corte).
- * No PC, o PDF sai pelo `printToPDF`; nas outras plataformas, pelo diálogo de impressão do sistema.
+ * Exportar o livro inteiro pelo Runas-Tome (ADR 0041, fase 6): o PDF, o Word, o EPUB, o HTML, o Markdown ou o texto,
+ * com os capítulos como o Tome os mostra e o Estilo do livro por baixo. O PDF é para a tela (marcadores e tags) ou para
+ * a gráfica (sangria e marcas de corte). No PC, o PDF sai pelo `printToPDF`; nas outras plataformas, pelo diálogo de
+ * impressão do sistema.
  */
 export function TomeBookExport({ book, estilo, onDone }: { book: IndexedNote; estilo?: EstiloDoLivro; onDone(message: string, ok: boolean): void }) {
   const vault = useVault()
@@ -34,14 +46,23 @@ export function TomeBookExport({ book, estilo, onDone }: { book: IndexedNote; es
   const name = bookExportName(book.name)
   const formatLabel = useId(), profileLabel = useId()
 
-  async function exportWord() {
+  async function exportFile(kind: FileFormat) {
     if (!index) return
     const chapters = await readBookChapters(index, book, reader())
     const readBinary = vault.platform.readBinary?.bind(vault.platform)
-    const imagem = readBinary ? await docxImages(index, chapters, readBinary) : undefined
-    const bytes = exportarDocx(docxChapters(chapters), { livro: estilo, titulo: book.name, ...imagem ? { imagem } : {}, ...inclusion ? { inclusao: inclusion } : {} })
-    const path = await vault.platform.saveBytes(`${name}.docx`, bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
-    onDone(path ? `Exportado para o Word: ${path}` : "Exportação cancelada.", Boolean(path))
+    // O Markdown e o texto não levam imagens: não há por que ler os arquivos.
+    const comImagens = kind === "docx" || kind === "epub" || kind === "html"
+    const imagem = comImagens ? readBinary ? await docxImages(index, chapters, readBinary) : undefined : undefined
+    const capitulos = docxChapters(chapters)
+    const opcoes = { livro: estilo, titulo: book.name, ...imagem ? { imagem } : {}, ...inclusion ? { inclusao: inclusion } : {} }
+    const text = (s: string) => new TextEncoder().encode(s)
+    const bytes = kind === "docx" ? exportarDocx(capitulos, opcoes)
+      : kind === "epub" ? exportarEpub(capitulos, opcoes)
+      : kind === "html" ? text(exportarHtml(capitulos, opcoes))
+      : kind === "md" ? text(exportarMarkdown(capitulos, inclusion ? { inclusao: inclusion } : {}))
+      : text(exportarTexto(capitulos, inclusion ? { inclusao: inclusion } : {}))
+    const path = await vault.platform.saveBytes(`${name}.${EXTENSION[kind]}`, bytes, FILES[kind].mime)
+    onDone(path ? `Livro exportado (${FILES[kind].label}): ${path}` : "Exportação cancelada.", Boolean(path))
   }
 
   async function startPdf() {
@@ -57,8 +78,8 @@ export function TomeBookExport({ book, estilo, onDone }: { book: IndexedNote; es
     setBusy(true)
     setError("")
     try {
-      if (format === "docx") await exportWord()
-      else await startPdf()
+      if (format === "pdf") await startPdf()
+      else await exportFile(format)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
       setBusy(false)
@@ -71,9 +92,9 @@ export function TomeBookExport({ book, estilo, onDone }: { book: IndexedNote; es
     <button type="button" className="btn primary" onClick={() => void run()} disabled={busy}>{busy ? "Preparando…" : "Exportar"}</button>
   </>}>
     <form className="stack" onSubmit={(e) => { e.preventDefault(); void run() }}>
-      <p className="small muted">O livro inteiro como no Tome, com o Estilo do livro. A versão dos jogadores e os outros formatos ficam em Diagramar.</p>
+      <p className="small muted">O livro inteiro como no Tome, com o Estilo do livro. A versão dos jogadores fica em Diagramar.</p>
       <div className="field"><span id={formatLabel}>Formato</span>
-        <ChoiceGroup labelledBy={formatLabel} value={format} onChange={setFormat} options={[{ value: "pdf", label: "PDF" }, { value: "docx", label: "Word (.docx)" }]} /></div>
+        <ChoiceGroup labelledBy={formatLabel} value={format} onChange={setFormat} options={[{ value: "pdf", label: "PDF" }, { value: "docx", label: "Word" }, { value: "epub", label: "EPUB" }, { value: "html", label: "HTML" }, { value: "md", label: "Markdown" }, { value: "txt", label: "Texto" }]} /></div>
       {format === "pdf" && <>
         <div className="field"><span id={profileLabel}>Para onde vai o PDF</span>
           <ChoiceGroup labelledBy={profileLabel} value={print.perfil} onChange={(perfil) => setPrint({ ...print, perfil })} options={[{ value: "tela", label: "Tela" }, { value: "grafica", label: "Gráfica" }]} /></div>
@@ -84,7 +105,7 @@ export function TomeBookExport({ book, estilo, onDone }: { book: IndexedNote; es
           <label className="check"><input type="checkbox" checked={print.marcas !== false} onChange={(e) => setPrint({ ...print, marcas: e.target.checked })} />Marcas de corte nos cantos</label>
         </>}
       </>}
-      {format === "docx" && <p className="small muted">O Word pagina de novo: as quebras podem cair em outro lugar, e as fontes vêm das instaladas no computador.</p>}
+      {format !== "pdf" && <p className="small muted">{FILES[format].note}</p>}
       {error && <p className="small" role="alert">{error}</p>}
     </form>
   </Modal>
